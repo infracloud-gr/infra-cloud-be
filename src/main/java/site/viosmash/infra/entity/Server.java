@@ -1,0 +1,55 @@
+package site.viosmash.infra.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import lombok.Data;
+
+@Table(name = "server")
+@Entity
+@Data
+public class Server extends BaseEntity {
+
+    /**
+     * Note:
+     * username: default is root(if admin don't provide)
+     * password and sshPrivateKey can null but one of them must have value
+     * ram: unit is MB
+     * disk: unit is GB
+     */
+
+    @Column(unique = true)
+    private String ip;
+
+    private String name;
+
+    private String username;
+
+    private String password;
+
+    @Column(name = "ssh_private_key")
+    private String sshPrivateKey;
+
+    private Float ram;
+
+    private Integer cpu;
+
+    @Column(name = "root_disk")
+    private Float rootDisk;
+
+    @Column(name = "used_ram")
+    private Float usedRam;
+
+    @Column(name = "used_cpu")
+    private Integer usedCpu;
+
+    @Column(name = "ssh_port")
+    private Integer sshPort;
+
+    @Column(name = "mac_address")
+    private String macAddress;
+
+    private String domain;
+
+    private Integer type;
+}

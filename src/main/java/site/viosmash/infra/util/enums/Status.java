@@ -1,0 +1,13 @@
+package site.viosmash.infra.util.enums;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+@AllArgsConstructor
+public enum Status {
+    DELETED(-1), FAILED(-2), INACTIVE(0),
+    ACTIVE(1), CREATING(2);
+
+    @Getter
+    private final int value;
+}

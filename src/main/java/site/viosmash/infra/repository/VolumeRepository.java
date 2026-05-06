@@ -1,0 +1,26 @@
+package site.viosmash.infra.repository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import site.viosmash.infra.dto.response.VolumeResponse;
+import site.viosmash.infra.entity.Volume;
+
+public interface VolumeRepository extends JpaRepository<Volume, String>{
+
+    @Query("""
+        SELECT new site.viosmash.infra.dto.response.VolumeResponse(
+            v.id, v.sizeGB, v.status, v.storageServerId, v.virtualMachineId
+        )
+        FROM Volume v
+        WHERE (:vmId IS NULL OR v.virtualMachineId = :vmId)
+            AND (:status IS NULL OR v.status = :status)
+            AND (:userId IS NULL OR v.createdUser = :userId)
+    """)
+    Page<VolumeResponse> findAllByKeyword(Pageable pageable, Integer status, String vmId, String userId);
+
+    @Modifying
+    void deleteAllByVirtualMachineId(String vmId);
+}

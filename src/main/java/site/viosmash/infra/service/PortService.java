@@ -1,0 +1,328 @@
+package site.viosmash.infra.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.Yaml;
+import site.viosmash.infra.dto.request.VMInterfaceConfigRequest;
+import site.viosmash.infra.dto.response.PortResponse;
+import site.viosmash.infra.entity.Port;
+import site.viosmash.infra.repository.NetworkRepository;
+import site.viosmash.infra.repository.PortRepository;
+import site.viosmash.infra.repository.RouterRepository;
+import site.viosmash.infra.repository.SubnetRepository;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class PortService {
+
+    private final NetworkRepository networkRepository;
+
+    private final RouterRepository routerRepository;
+
+    private final PortRepository portRepository;
+
+    private final NetworkAgentService networkAgentService;
+
+    private final SubnetRepository subnetRepository;
+
+    private final ComputeServerApi computeServerApi;
+
+    private final VirtualMachineApi virtualMachineApi;
+
+    private final SshService sshService;
+
+    public Port createVMPort(String subnetId, String vmId) {
+
+        Subnet subnet = subnetRepository.findById(subnetId).orElseThrow(() -> exception(404, "not found subnet: " + subnetId));
+        String macAddress = NetworkUtils.randomMacAddress().toLowerCase();
+        while (portRepository.findByMacAddress(macAddress).isPresent()) {
+            macAddress = NetworkUtils.randomMacAddress();
+        }
+
+        String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
+        while (this.portRepository.findByIface(iface).isPresent()) {
+            iface = "_" + UUID.randomUUID().toString().substring(0, 10);
+        }
+
+        Port port = new Port().setSubnetId(subnetId)
+                .setDeviceId(vmId)
+                .setIface(iface)
+                .setDeviceType(DeviceEnum.VM_INSTANCE.getValue())
+                .setPortType(PortType.NORMAL.getValue())
+                .setMacAddress(macAddress);
+
+        try {
+            List<String> usableIpsInRange = NetworkUtils.getUsableIpsInRange(subnet.getCidr(), subnet.getStartIp(), subnet.getEndIp());
+            for (String usuableIp : usableIpsInRange) {
+                if (!validateExistIp(usuableIp, subnet.getId())) {
+                    if (usuableIp.isEmpty()) {
+                        throw exception(500, String.format("Ran out for this subnet: (%s)[%s]",
+                                subnet.getId(), subnet.getCidr()));
+                    }
+                    log.info("ip address: {}", usuableIp);
+                    port.setIp(usuableIp);
+                    break;
+                }
+            }
+
+        } catch (Exception ex) {
+            throw new RuntimeException(ex);
+        }
+
+        this.portRepository.save(port);
+
+        return port;
+    }
+
+    public Port createRouterPort(String subnetId, String routerId) {
+        Optional<Port> portOp = portRepository.findAllByDeviceIdAndDeviceTypeAndSubnetId(
+                routerId,
+                DeviceEnum.ROUTER.getValue(),
+                subnetId
+        );
+
+        if (portOp.isPresent()) {
+            return portOp.get();
+        }
+
+        Router router = this.routerRepository.findById(routerId)
+                .orElseThrow(() -> exception(404, "not found router"));
+        Subnet subnet = subnetRepository.findById(subnetId)
+                .orElseThrow(() -> exception(404, "not found subnet"));
+        Network network = networkRepository.findById(subnet.getNetworkId())
+                .orElseThrow(() -> exception(404, "not found network"));
+        List<ComputeServerDTO> computeServers = this.computeServerApi.getList();
+        String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
+        while (this.portRepository.findByIface(iface).isPresent()) {
+            iface = "_" + UUID.randomUUID().toString().substring(0, 10);
+        }
+        String mac = NetworkUtils.randomMacAddress();
+        while (this.portRepository.findByMacAddress(mac).isPresent()) {
+            mac = NetworkUtils.randomMacAddress();
+        }
+        String prefixSubnet = subnet.getCidr().split("/")[1];
+
+        Port port = new Port().setMacAddress(mac)
+                .setIface(iface).setDeviceId(routerId)
+                .setDeviceType(DeviceEnum.ROUTER.getValue())
+                .setPortType(PortType.NORMAL.getValue())
+                .setIp(subnet.getGatewayIp())
+                .setSubnetId(subnetId);
+        this.portRepository.save(port);
+        for (ComputeServerDTO server : computeServers) {
+
+            networkAgentService.attachPortRouter(
+                    ObjectUtils.copy(server, Node.class),
+                    iface, mac, "ovs-" + iface,
+                    router.getInstanceName(),
+                    String.format("%s/%s", subnet.getGatewayIp(), prefixSubnet),
+                    subnet.getVlanId(),
+                    network.getOvsName()
+            );
+        }
+        return port;
+    }
+
+    public List<PortResponse> getList(String deviceId, Integer deviceType) {
+        return this.portRepository.findAllByKeyword(deviceId, deviceType);
+    }
+
+    @Transactional
+    public void delete(String portId) {
+        Port port = this.portRepository.findById(portId)
+                .orElseThrow(() -> exception(404, "not found port"));
+
+        this.portRepository.deleteById(portId);
+
+        if (port.getDeviceType() == DeviceEnum.ROUTER.getValue()) {
+            deletePortRouter(port);
+        } else {
+
+        }
+
+    }
+
+    @Transactional
+    public void attachNewVMPort(String vmId, String subnetId) {
+        VirtualMachineDTO vm = virtualMachineApi.findById(vmId);
+        List<VMInterfaceConfig> ifaceConfigs = new ArrayList<>();
+        List<PortRespVO> ports = portRepository.findAllByKeyword(
+                vm.getId(),
+                DeviceEnum.VM_INSTANCE.getValue()
+        );
+
+        if (!ports.isEmpty()) {
+            for (PortRespVO port : ports) {
+                ifaceConfigs.add(new VMInterfaceConfig()
+                        .setIp(port.getIp())
+                        .setOvs(port.getSubnet().getNetwork().getOvsName())
+                        .setMac(port.getMacAddress()).setVlanId(port.getSubnet().getVlanId())
+                        .setGateway(port.getSubnet().getGatewayIp()).setName(port.getIface())
+                        .setDnses(port.getSubnet().getDnsNameServers()));
+            }
+        }
+
+        Node node = ObjectUtils.copy(vm.getComputeServer(), Node.class);
+
+        Subnet attachSubnet = subnetRepository.findById(subnetId)
+                .orElseThrow(() -> new ServiceException(404, "not found subnet: " + subnetId));
+
+        Port newPort = createVMPort(attachSubnet.getId(), vmId);
+
+
+        Network network = networkRepository.findById(attachSubnet.getNetworkId())
+                .orElseThrow(() -> new ServiceException(404, "not found network"));
+
+        VMInterfaceConfig attachedInterface = new VMInterfaceConfig()
+                .setOvs(network.getOvsName())
+                .setDnses(attachSubnet.getDnsNameServers())
+                .setMac(newPort.getMacAddress()).setVlanId(attachSubnet.getVlanId())
+                .setGateway(attachSubnet.getGatewayIp()).setName(newPort.getIface())
+                .setIp(newPort.getIp());
+        ifaceConfigs.add(attachedInterface);
+
+        Router router = this.routerRepository.findByNetworkId(network.getId())
+                .orElseThrow(() -> new ServiceException(404, "not found router with router for network: " + network.getId()));
+
+        //create new interface
+        sshService.executeCommand(node, String.format("""
+                        virsh attach-interface \\
+                          --domain %s \\
+                          --type network \\
+                          --source %s \\
+                          --model virtio \\
+                          --mac %s \\
+                          --config --live
+                        
+                        OVS_PORT=$(sudo virsh domiflist %s | awk '$5=="%s" {print $1}')
+                        ovs-vsctl set port "$OVS_PORT" tag=%d
+                        """,
+                vm.getId(), network.getLibvirtNetworkName(), newPort.getMacAddress(),
+                vm.getId(), newPort.getMacAddress(), attachSubnet.getVlanId()));
+
+        reinitVMInstanceNetwork(ifaceConfigs, node, vm, router.getInstanceName());
+    }
+
+    private void reinitVMInstanceNetwork(List<VMInterfaceConfig> ifaceConfigs,
+                                         Node node,
+                                         VirtualMachineDTO vm,
+                                         String networkRouter) {
+        String netPlan = generateNetworkConfigContentYml(ifaceConfigs);
+
+        String innerScript = String.format("""
+                #!/bin/bash
+                set -euo pipefail
+                
+                echo "[INFO] Writing Netplan config..."
+                
+                cat <<'EOF' > /etc/netplan/01-netcfg.yaml
+                %s
+                EOF
+                
+                chmod 600 /etc/netplan/01-netcfg.yaml
+                
+                echo "[INFO] Disabling cloud-init networking..."
+                mkdir -p /etc/cloud/cloud.cfg.d
+                cat <<'EOF' > /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+                network: {config: disabled}
+                EOF
+                
+                rm -f /etc/netplan/50-cloud-init.yaml
+                
+                echo "[INFO] Generating Netplan..."
+                netplan generate
+                
+                echo "[INFO] Applying Netplan..."
+                netplan apply
+                
+                echo "[INFO] Netplan applied successfully"
+                ip addr show
+                """, netPlan);
+
+
+        String base64Script = Base64.getEncoder()
+                .encodeToString(innerScript.getBytes(StandardCharsets.UTF_8));
+
+        String finalCommand = String.format(
+                "ip netns exec %s sshpass -p '%s' ssh -o StrictHostKeyChecking=no root@%s " +
+                        "\"echo '%s' | base64 -d | bash\"",
+                networkRouter,
+                vm.getPassword(),
+                vm.getIp(),
+                base64Script
+        );
+
+        sshService.executeCommand(node, finalCommand);
+    }
+
+    public void detachVMPort(String portId) {
+
+    }
+
+    private void deletePortRouter(Port port) {
+        Router router = this.routerRepository.findById(port.getDeviceId())
+                .orElseThrow(() -> exception(404, "not found router"));
+
+        List<ComputeServerDTO> servers = computeServerApi.getList();
+        for (ComputeServerDTO server : servers) {
+            networkAgentService.removePortRouter(
+                    ObjectUtils.copy(server, Node.class),
+                    router.getInstanceName(),
+                    port.getIface(),
+                    "ovs-" + port.getIface()
+            );
+        }
+
+    }
+
+
+    private String generateNetworkConfigContentYml(List<VMInterfaceConfigRequest> interfaceConfigs) {
+        Map<String, Object> root = new LinkedHashMap<>();
+
+        Map<String, Object> network = new LinkedHashMap<>();
+        network.put("version", 2);
+
+        Map<String, Object> ethernets = new LinkedHashMap<>();
+
+        for (int i = 0; i < interfaceConfigs.size(); i++) {
+            VMInterfaceConfigRequest iface = interfaceConfigs.get(i);
+            Map<String, Object> ifaceConfig = new LinkedHashMap<>();
+
+            ifaceConfig.put("match", Map.of("macaddress", iface.getMac()));
+
+            String ifaceName = "eth" + i;
+            ifaceConfig.put("addresses", List.of(iface.getIp() + "/24"));
+
+            // Only first interface gets default route
+            if (i == 0 && iface.getGateway() != null && !iface.getGateway().isEmpty()) {
+                ifaceConfig.put("routes", List.of(Map.of("to", "default", "via", iface.getGateway())));
+            }
+
+            ifaceConfig.put("nameservers", Map.of("addresses", iface.getDnses()));
+
+            ethernets.put(ifaceName, ifaceConfig);
+        }
+
+        network.put("ethernets", ethernets);
+        root.put("network", network);
+
+        // YAML formatting
+        DumperOptions options = new DumperOptions();
+        options.setIndent(2);
+        options.setPrettyFlow(true);
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+
+        return new Yaml(options).dump(root);
+    }
+
+    public Boolean validateExistIp(String ip, String subnetId) {
+        return portRepository.findByIpAndSubnetId(ip, subnetId).isPresent();
+    }
+}

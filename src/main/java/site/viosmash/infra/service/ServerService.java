@@ -16,14 +16,28 @@ public class ServerService {
 
     private final ServerRepository serverRepository;
 
-    public Server create(ServerCreateRequest req) {
-        return null;
+    public void create(ServerCreateRequest req) {
+
+        Server server = new Server();
+        server.setCpu(req.getCpu());
+        server.setIp(req.getIp());
+        server.setName(req.getName());
+        server.setRam(req.getRam());
+        server.setDomain(req.getDomain());
+        server.setPassword(req.getPassword());
+        server.setType(req.getType());
+        server.setMacAddress(req.getMacAddress());
+        server.setRootDisk(req.getRootDisk());
+        server.setSshPort(req.getSshPort());
+        server.setSshPrivateKey(req.getSshPrivateKey());
+
+        serverRepository.save(server);
     }
 
-    public void delete(String computeServerId) {
+    public void delete(String id) {
     }
 
-    public Server update(String computeServerId, ServerUpdateRequest req) {
+    public Server update(String id, ServerUpdateRequest req) {
         return null;
     }
 
@@ -33,6 +47,7 @@ public class ServerService {
         } else {
             keyword = "%%";
         }
+
         return serverRepository.findAllByKeyword(pageable, type, keyword, status);
     }
 

@@ -1,0 +1,180 @@
+package site.viosmash.infra.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class FirewallApplyRuleService {
+
+    private final FirewallApplyRuleRepository firewallApplyRulesRepository;
+
+    private final FirewallRuleRepository firewallRuleRepository;
+
+    private final SshService sshService;
+
+    private final RouterRepository routerRepository;
+
+    private final FirewallRepository firewallRepository;
+
+    private final VirtualMachineApi virtualMachineApi;
+
+    private final SubnetRepository subnetRepository;
+
+    private final NetworkRepository networkRepository;
+
+    private final PortRepository portRepository;
+
+    private final ComputeServerApi computeServerApi;
+
+    @Override
+    public void apply(String firewallId, String deviceId, Integer deviceEnum) {
+        List<FirewallRule> firewallRules = firewallRuleRepository.findAllByFirewallId(firewallId);
+        if(firewallRules.isEmpty()) return;
+
+        if (deviceEnum == DeviceEnum.ROUTER.getValue()) {
+            Router router = routerRepository.findById(deviceId).orElseThrow(() -> exception(404, "not found router with id: " + deviceId));
+            String commands = firewallRules.stream().map(rule -> {
+                return buildCommand(rule, "ip netns exec " + router.getInstanceName() + " ");
+            }).collect(Collectors.joining("; "));
+
+            computeServerApi.getList().forEach(server -> {
+                sshService.executeCommand(ObjectUtils.copy(server, Node.class), commands);
+            });
+            log.info("Apply firewall for router: {}", commands);
+        }
+
+        FirewallApplyRule applyRule = new FirewallApplyRule();
+        applyRule.setFirewallId(firewallId);
+        applyRule.setDeviceId(deviceId);
+        applyRule.setDeviceType(deviceEnum);
+        firewallApplyRulesRepository.save(applyRule);
+    }
+
+    @Override
+    public void removeApplyRules(String firewallId, String deviceId, DeviceEnum deviceType) {
+
+    }
+
+    @Override
+    public void applyNat(String virtualMachineId) {
+        VirtualMachineDTO vm = virtualMachineApi.findById(virtualMachineId);
+        Node node = ObjectUtils.copy(vm.getComputeServer(), Node.class);
+        Subnet subnet = subnetRepository.findById(vm.getSubnetId())
+                .orElseThrow(() -> exception(404, "not found subnet id: " + vm.getSubnetId()));
+        Network net = networkRepository.findById(subnet.getNetworkId())
+                .orElseThrow(() -> new ServiceException(404, "not found network id: " + subnet.getNetworkId()));
+        Router router = routerRepository.findByNetworkId(net.getId())
+                .orElseThrow(() -> exception(404, "not found router with code: " + "router-network-" + net.getCode()));
+
+        String scriptPath = "scripts/nat.sh";
+        InputStream localScriptStream = FirewallApplyRuleService.class
+                .getClassLoader()
+                .getResourceAsStream(scriptPath);
+        String parameters = String.format(
+                "%s %s",
+                router.getInstanceName(),
+                node.getIp()
+        );
+
+
+        try {
+            String routerRandomIp = sshService.executeScript(node, localScriptStream, parameters, "apply-nat.sh");
+
+            while(portRepository.findByIpAndDeviceTypeAndDeviceId(
+                    routerRandomIp,
+                    DeviceEnum.ROUTER.getValue(),
+                    router.getId()
+            ).isEmpty()) {
+                Port port = new Port().setIp(routerRandomIp)
+                        .setDeviceType(DeviceEnum.ROUTER.getValue())
+                        .setPortType(PortType.NAT.getValue())
+                        .setDeviceId(router.getId());
+                portRepository.save(port);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Override
+    public void applyPortForwarding(String virtualMachineId) {
+
+    }
+
+    @Override
+    public List<FirewallApplyRuleRespVO> getListByDevice(Integer device, String deviceId) {
+        List<FirewallApplyRuleRespVO> firewallApplyRules = firewallApplyRulesRepository.findByDevice(device, deviceId);
+        firewallApplyRules.forEach(firewallRule -> {
+            firewallRule.setFirewallRules(firewallRuleRepository.findAllByFirewallId(firewallRule.getFirewallId()));
+        });
+        return firewallApplyRules;
+    }
+
+    public String buildCommand(FirewallRule rule, String prefixCommand) {
+
+        String chain = FirewallRuleType.getName(rule.getType());
+        String proto = "";
+
+        if (rule.getProtocol() == Protocol.TCP.getValue()) proto = "tcp";
+        else if (rule.getProtocol() == Protocol.UDP.getValue()) proto = "udp";
+        else if (rule.getProtocol() == Protocol.ICMP.getValue()) proto = "icmp";
+
+        StringBuilder ruleSpec = new StringBuilder();
+
+        if (!proto.isEmpty()) {
+            ruleSpec.append("-p ").append(proto).append(" ");
+        }
+
+        if (rule.getSourceIp() != null && !rule.getSourceIp().trim().isEmpty()) {
+            ruleSpec.append("-s ").append(rule.getSourceIp().trim()).append(" ");
+        }
+
+        if (rule.getDestinationIp() != null && !rule.getDestinationIp().trim().isEmpty()) {
+            ruleSpec.append("-d ").append(rule.getDestinationIp().trim()).append(" ");
+        }
+
+        if (!proto.equals("icmp")
+                && rule.getPortRange() != null
+                && !rule.getPortRange().trim().isEmpty()
+                && !rule.getPortRange().toLowerCase().contains("all")) {
+
+            String pr = rule.getPortRange().trim();
+
+            if (pr.contains("-")) {
+                String[] parts = pr.split("-");
+                ruleSpec.append("--dport ")
+                        .append(parts[0])
+                        .append(":")
+                        .append(parts[1])
+                        .append(" ");
+            } else {
+                ruleSpec.append("--dport ").append(pr).append(" ");
+            }
+        }
+
+        String spec = ruleSpec.toString().trim();
+
+        StringBuilder cmd = new StringBuilder();
+
+        cmd.append(prefixCommand)
+                .append(" iptables -D ").append(chain)
+                .append(" ").append(spec)
+                .append(String.format(" -j %s 2>/dev/null; ", rule.getAction()));
+
+        cmd.append(prefixCommand)
+                .append(" iptables -I ").append(chain)
+                .append(" ").append(spec)
+                .append(" -j ")
+                .append(rule.getAction());
+
+        return cmd.toString();
+    }
+}

@@ -1,62 +1,50 @@
 package site.viosmash.infra.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import site.viosmash.controller.flavor.vo.FlavorCreateReqVO;
-import site.viosmash.controller.flavor.vo.FlavorRespVO;
-import site.viosmash.controller.flavor.vo.FlavorUpdateReqVO;
-import site.viosmash.service.flavor.FlavorService;
-import viosmash.common.constants.api.ApiPath;
-import viosmash.common.pojo.CommonResult;
-
-/**
- * @author Nguyen Quang Phu
- */
+import site.viosmash.infra.dto.request.FlavorCreateRequest;
+import site.viosmash.infra.dto.request.FlavorUpdateRequest;
+import site.viosmash.infra.dto.response.CommonResult;
+import site.viosmash.infra.service.FlavorService;
 
 @RestController
-@RequestMapping(ApiPath.COMPUTE_SERVICE_PATH + "/flavor")
+@RequestMapping("/api/flavor")
 @RequiredArgsConstructor
-@Tag(name = "Flavor", description = "Endpoint for managing virtual machine package")
 public class FlavorController {
+
     private final FlavorService flavorService;
 
     @PostMapping("/v1")
-    @Operation(summary = "Create package")
-    public CommonResult<Boolean> createFlavor(@RequestBody FlavorCreateReqVO req) {
-        flavorService.createNewFlavor(req);
-        return CommonResult.success(true);
+    public ResponseEntity<CommonResult<?>> createFlavor(@Valid @RequestBody FlavorCreateRequest req) {
+        flavorService.create(req);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @GetMapping("/v1")
-    @Operation(summary = "get page flavor")
-    public CommonResult<Page<FlavorRespVO>> getList(@PageableDefault()Pageable pageable,
-                                                          @RequestParam(required = false) String keyword) {
-        return CommonResult.success(flavorService.getList(pageable, keyword));
+    public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
+                                                   @RequestParam(required = false) String keyword) {
+        return ResponseEntity.ok(CommonResult.success(flavorService.getList(pageable, keyword)));
     }
 
     @PutMapping("/v1/{id}")
-    @Operation(summary = "update")
-    public CommonResult<Boolean> updateFlavor(@PathVariable("id") String id,
-                                                   @RequestBody FlavorUpdateReqVO req) {
-        flavorService.updateFlavor(id, req);
-        return CommonResult.success(true);
+    public ResponseEntity<CommonResult<?>> updateFlavor(@PathVariable("id") String id,
+                                                        @Valid @RequestBody FlavorUpdateRequest req) {
+        flavorService.update(id, req);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @DeleteMapping("/v1/{id}")
-    @Operation(summary = "delete")
-    public CommonResult<Boolean> delete(@PathVariable("id") String id) {
+    public ResponseEntity<CommonResult<?>> delete(@PathVariable("id") String id) {
         flavorService.delete(id);
-        return CommonResult.success(true);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @GetMapping("/v1/{id}")
-    @Operation(summary = "get by id")
-    public CommonResult<FlavorRespVO> getById(@PathVariable("id") String id) {
-        return CommonResult.success(flavorService.getById(id));
+    public ResponseEntity<CommonResult<?>> getById(@PathVariable("id") String id) {
+        return ResponseEntity.ok(CommonResult.success(flavorService.getById(id)));
     }
 }

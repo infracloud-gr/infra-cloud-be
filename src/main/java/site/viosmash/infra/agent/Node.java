@@ -1,4 +1,4 @@
-package site.viosmash.infra.dto.request;
+package site.viosmash.infra.agent;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -9,7 +9,7 @@ import lombok.experimental.Accessors;
 @AllArgsConstructor
 @NoArgsConstructor
 @Accessors(chain = true)
-public class NodeRequest {
+public class Node {
 
     private String username;
 

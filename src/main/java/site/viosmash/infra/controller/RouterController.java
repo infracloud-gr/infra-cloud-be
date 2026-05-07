@@ -1,60 +1,49 @@
 package site.viosmash.infra.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import site.viosmash.controller.router.vo.RouterCreateReqVO;
-import site.viosmash.dal.dataobject.Router;
-import site.viosmash.service.router.RouterService;
-import viosmash.common.constants.api.ApiPath;
-import viosmash.common.pojo.CommonResult;
+import site.viosmash.infra.dto.request.RouterCreateRequest;
+import site.viosmash.infra.dto.response.CommonResult;
+import site.viosmash.infra.service.RouterService;
 
-/**
- * @author Nguyen Quang Phu
- * @since 30/09/2025
- */
 @RestController
-@RequestMapping(ApiPath.NETWORK_SERVICE_PATH + "/router")
+@RequestMapping("/api/router")
 @RequiredArgsConstructor
-@Tag(name = "Router", description = "endpoint for managing router")
 public class RouterController {
 
     private final RouterService routerService;
 
     @PostMapping("/v1")
-    @Operation(summary = "create router")
-    public CommonResult<String> createRouter(@RequestBody RouterCreateReqVO req) {
-        Router router = routerService.createRouter(req.getName(), req.getType(), null );
-        return CommonResult.success(router.getId());
+    public ResponseEntity<CommonResult<?>> create(@Valid @RequestBody RouterCreateRequest req) {
+        routerService.create(req);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @GetMapping("/v1")
-    @Operation(summary = "get list router")
-    public CommonResult<?> getList(@PageableDefault()Pageable pageable,
+    public ResponseEntity<CommonResult<?>> getList(@PageableDefault()Pageable pageable,
                                    @RequestParam(required = false) String keyword,
                                    @RequestParam(required = false) Integer type) {
-        return CommonResult.success(routerService.getList(pageable, keyword, type));
+        return ResponseEntity.ok(CommonResult.success(routerService.getList(pageable, keyword, type)));
     }
 
     @PatchMapping("/v1/{id}")
-    @Operation(summary = "update router name")
-    public CommonResult<String> updateRouterName(@PathVariable("id") String id, @RequestParam("name") String name) {
-        routerService.updateRouter(id, name);
-        return CommonResult.success(null);
+    public ResponseEntity<CommonResult<?>> update(@PathVariable("id") String id, @RequestParam("name") String name) {
+        routerService.update(id, name);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @GetMapping("/v1/{id}")
-    public CommonResult<?> getDetail(@PathVariable("id") String id) {
-        return CommonResult.success(routerService.getById(id));
+    public ResponseEntity<CommonResult<?>> getById(@PathVariable("id") String id) {
+        return ResponseEntity.ok(CommonResult.success(routerService.getById(id)));
     }
 
     @DeleteMapping("/v1/{id}")
-    @Operation(summary = "delete router")
-    public CommonResult<Boolean> delete(@PathVariable("id") String id) {
+    public ResponseEntity<CommonResult<?>>delete(@PathVariable("id") String id) {
         routerService.delete(id);
-        return CommonResult.success(true);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 }

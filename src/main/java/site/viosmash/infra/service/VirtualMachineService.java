@@ -6,13 +6,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.viosmash.infra.agent.VirtualMachineAgent;
+import site.viosmash.infra.repository.FlavorRepository;
+import site.viosmash.infra.repository.SSHKeyRepository;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
-import static viosmash.common.exception.utils.ServiceUtils.exception;
 
 @Slf4j
 @Service
@@ -41,9 +42,8 @@ public class VirtualMachineService {
 
     private final RouterApi routerApi;
 
-    @Override
     @Transactional(rollbackFor = ServiceException.class)
-    public VirtualMachine createVirtualMachine(VirtualMachineCreateReqVO req) {
+    public VirtualMachine create(VirtualMachineCreateReqVO req) {
         List<RollbackExecution<String>> rollbackExecutions = new ArrayList<>();
         try {
             Flavor flavor = flavorRepository.findById(req.getFlavorId())
@@ -236,7 +236,6 @@ public class VirtualMachineService {
         return url;
     }
 
-    @Override
     @Transactional
     public void updateConfig(String vmId, String flavorId) throws IOException {
         Flavor flavor = this.flavorRepository.findById(flavorId).orElseThrow(() -> exception(404, "not found flavor"));

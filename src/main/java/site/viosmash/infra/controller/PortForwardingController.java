@@ -1,40 +1,35 @@
 package site.viosmash.infra.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import site.viosmash.controller.port.vo.PortForwardingReqVO;
-import site.viosmash.service.portForwarding.PortForwardingService;
-import viosmash.common.constants.api.ApiPath;
-import viosmash.common.pojo.CommonResult;
+import site.viosmash.infra.dto.request.PortForwardingRequest;
+import site.viosmash.infra.dto.response.CommonResult;
+import site.viosmash.infra.service.PortForwardingService;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping(ApiPath.NETWORK_SERVICE_PATH + "/port-forwarding")
-@Tag(name = "Port forwarding")
+@RequestMapping("/api/port-forwarding")
 public class PortForwardingController {
 
     private final PortForwardingService portForwardingService;
 
     @PostMapping("/v1")
-    @Operation(summary = "create port forwarding")
-    public CommonResult<?> create(@RequestBody PortForwardingReqVO req) {
+    public ResponseEntity<CommonResult<?>> create(@RequestBody PortForwardingRequest req) {
         portForwardingService.create(req);
-        return CommonResult.success(true);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @GetMapping("/v1/vm/{vmId}")
-    @Operation(summary = "get list forwarding of vm")
-    public CommonResult<?> getList(@PathVariable("vmId") String vmId, @PageableDefault()Pageable pageable) {
-        return CommonResult.success(portForwardingService.getList(pageable, vmId));
+    public ResponseEntity<CommonResult<?>> getList(@PathVariable("vmId") String vmId, @PageableDefault() Pageable pageable) {
+        return ResponseEntity.ok(CommonResult.success(portForwardingService.getList(pageable, vmId)));
     }
 
     @DeleteMapping("/v1/{id}")
-    public CommonResult<?> delete(@PathVariable("id") String id) {
+    public ResponseEntity<CommonResult<?>> delete(@PathVariable("id") String id) {
         portForwardingService.delete(id);
-        return CommonResult.success(null);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 }

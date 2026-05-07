@@ -33,7 +33,7 @@ public class UserService {
     private final Util util;
 
     @Transactional
-    public User createUser(UserCreateRequest req) {
+    public User create(UserCreateRequest req) {
 
         boolean isPresent = userRepository
                 .findByEmail(req.getEmail())

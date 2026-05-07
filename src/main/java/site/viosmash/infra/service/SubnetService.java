@@ -54,6 +54,10 @@ public class SubnetService {
         } else {
             keyword = "%%";
         }
-        return subnetRepository.findAllByNetworkId(networkId, keyword, pageable);
+
+        if (networkId != null && networkId.isEmpty()) {
+            networkId = null;
+        }
+        return subnetRepository.findAllByKeyword(networkId, keyword, pageable);
     }
 }

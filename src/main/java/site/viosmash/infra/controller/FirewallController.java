@@ -1,28 +1,20 @@
 package site.viosmash.infra.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import site.viosmash.controller.firewall.vo.firewall.FirewallCreateReqVO;
-import site.viosmash.controller.firewall.vo.firewall.FirewallRespVO;
-import site.viosmash.controller.firewall.vo.firewall.FirewallUpdateReqVO;
-import site.viosmash.controller.port.vo.PortForwardingReqVO;
-import site.viosmash.network.enums.DeviceEnum;
-import site.viosmash.service.firewall.FirewallApplyRuleService;
-import site.viosmash.service.firewall.FirewallService;
-import site.viosmash.service.portForwarding.PortForwardingService;
-import viosmash.common.constants.api.ApiPath;
-import viosmash.common.pojo.CommonResult;
+import site.viosmash.infra.dto.request.FirewallCreateRequest;
+import site.viosmash.infra.dto.request.FirewallUpdateRequest;
+import site.viosmash.infra.dto.response.CommonResult;
+import site.viosmash.infra.service.FirewallApplyRuleService;
+import site.viosmash.infra.service.FirewallService;
 
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "Firewall")
-@RequestMapping(ApiPath.NETWORK_SERVICE_PATH + "/firewall")
+@RequestMapping("/api/firewall")
 public class FirewallController {
 
     private final FirewallService firewallService;
@@ -30,39 +22,34 @@ public class FirewallController {
     private final FirewallApplyRuleService firewallApplyRuleService;
 
     @PostMapping("/v1")
-    @Operation(summary = "create new firewall")
-    public CommonResult<Boolean> create(@Valid @RequestBody FirewallCreateReqVO req) {
+    public ResponseEntity<CommonResult<?>> create(@Valid @RequestBody FirewallCreateRequest req) {
         firewallService.create(req);
-        return CommonResult.success(true);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @GetMapping("/v1")
-    @Operation(summary = "get list firewall")
-    public CommonResult<Page<FirewallRespVO>> getList(@PageableDefault() Pageable pageable,
-                                                      @RequestParam(required = false) String keyword,
-                                                      @RequestParam(required = false) Integer isApply) {
-        return CommonResult.success(firewallService.getList(pageable, keyword, isApply));
+    public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(required = false) Integer isApply) {
+        return ResponseEntity.ok(CommonResult.success(firewallService.getList(pageable, keyword, isApply)));
     }
 
     @PutMapping("/v1/{id}")
-    @Operation(summary = "update firewall by id")
-    public CommonResult<?> updateFirewall(@PathVariable("id") String firewallId,
-                                          @RequestBody FirewallUpdateReqVO req) {
+    public ResponseEntity<CommonResult<?>> update(@PathVariable("id") String firewallId,
+                                                  @RequestBody FirewallUpdateRequest req) {
         firewallService.update(firewallId, req);
-        return CommonResult.success(null);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
 
     @GetMapping("/v1/{id}")
-    @Operation(summary = "get by id")
-    public CommonResult<?> updateFirewall(@PathVariable("id") String firewallId) {
-        return CommonResult.success(firewallService.getById(firewallId));
+    public CommonResult<?> getById(@PathVariable("id") String id) {
+        return CommonResult.success(firewallService.getById(id));
     }
 
 
     @DeleteMapping("/v1/{id}")
-    @Operation(summary = "delete firewall by id")
-    public CommonResult<String> deleteById(@PathVariable("id") String firewallId) {
+    public CommonResult<String> delete(@PathVariable("id") String firewallId) {
         firewallService.deleteById(firewallId);
         return CommonResult.success(firewallId);
     }
@@ -96,7 +83,6 @@ public class FirewallController {
     }
 
     @GetMapping("/v1/device/{device}/id/{deviceId}")
-    @Operation(summary = "get list firewall have applied to device")
     public CommonResult<?> getListByDevice(@PathVariable("device") Integer device,
                                            @PathVariable("deviceId") String deviceId) {
         return CommonResult.success(firewallApplyRuleService.getListByDevice(device, deviceId));

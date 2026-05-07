@@ -17,11 +17,11 @@ public interface SubnetRepository extends JpaRepository<Subnet, String> {
             s.id, s.name, s.networkId, s.cidr, s.gatewayIp, s.dnsNameServers, s.startIp, s.endIp, s.vlanId
         )
         FROM Subnet s
-        WHERE s.networkId = :networkId
-            AND (LOWER(s.name) LIKE :keyword
+        WHERE (LOWER(s.name) LIKE :keyword
                    OR LOWER(s.cidr) LIKE :keyword)
+              AND (:network IS NULL OR s.networkId = :networkId)
     """)
-    Page<SubnetResponse> findAllByNetworkId(String networkId, String keyword, Pageable pageable);
+    Page<SubnetResponse> findAllByKeyword(String networkId, String keyword, Pageable pageable);
 
 
     @Query("""

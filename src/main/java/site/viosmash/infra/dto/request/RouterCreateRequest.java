@@ -8,4 +8,6 @@ public class RouterCreateRequest {
     private String name;
 
     private Integer type;
+
+    private String networkId;
 }

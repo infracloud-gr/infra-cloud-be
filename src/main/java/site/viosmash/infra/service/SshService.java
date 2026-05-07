@@ -6,7 +6,7 @@ import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.Session;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import site.viosmash.infra.dto.request.NodeRequest;
+import site.viosmash.infra.agent.Node;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -18,7 +18,7 @@ import java.util.Properties;
 @Service
 public class SshService {
 
-    public String executeScript(NodeRequest nodeRequest,
+    public String executeScript(Node node,
                                 InputStream localScriptStream,
                                 String parameters,
                                 String remoteFileName) throws IOException {
@@ -42,12 +42,12 @@ public class SshService {
 
 
         try {
-            if(nodeRequest.getSshPrivateKey() != null && !nodeRequest.getSshPrivateKey().isEmpty()) {
-                jsch.addIdentity(nodeRequest.getSshPrivateKey());
+            if(node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
+                jsch.addIdentity(node.getSshPrivateKey());
             }
-            session = jsch.getSession(nodeRequest.getUsername(), nodeRequest.getIp(), nodeRequest.getSshPort());
-            if(nodeRequest.getPassword() != null) {
-                session.setPassword(nodeRequest.getPassword());
+            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            if(node.getPassword() != null) {
+                session.setPassword(node.getPassword());
             }
             Properties config = new Properties();
             config.put("StrictHostKeyChecking", "no");
@@ -88,33 +88,33 @@ public class SshService {
                 Thread.sleep(100);
             }
 
-            log.info("[Success][SshService][executeScript](nodeHost: {})", nodeRequest.getIp());
+            log.info("[Success][SshService][executeScript](nodeHost: {})", node.getIp());
             return output.toString();
 
         } catch (Exception e) {
             e.printStackTrace();
-            log.error("[Error][SshService][executeScript](nodeHost: {})", nodeRequest.getIp());
+            log.error("[Error][SshService][executeScript](nodeHost: {})", node.getIp());
             throw new RuntimeException(e);
         } finally {
             if (channel != null) channel.disconnect();
             if (session != null) session.disconnect();
         }
     }
-    public String executeCommand(NodeRequest nodeRequest, String command) {
+    public String executeCommand(Node node, String command) {
         JSch jsch = new JSch();
         Session session = null;
         ChannelExec channel = null;
 
         try {
             // Load the private key
-            if(nodeRequest.getSshPrivateKey() != null && !nodeRequest.getSshPrivateKey().isEmpty()) {
-                jsch.addIdentity(nodeRequest.getSshPrivateKey());
+            if(node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
+                jsch.addIdentity(node.getSshPrivateKey());
             }
 
             // Create SSH session
-            session = jsch.getSession(nodeRequest.getUsername(), nodeRequest.getIp(), nodeRequest.getSshPort());
-            if(nodeRequest.getPassword() != null) {
-                session.setPassword(nodeRequest.getPassword());
+            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            if(node.getPassword() != null) {
+                session.setPassword(node.getPassword());
             }
             // Avoid asking for key confirmation
             Properties config = new Properties();
@@ -146,12 +146,12 @@ public class SshService {
                 }
                 Thread.sleep(100);
             }
-            log.info("[Success][SshService][executeCommand](nodeHost: {}, command: {})", nodeRequest.getIp(), command);
+            log.info("[Success][SshService][executeCommand](nodeHost: {}, command: {})", node.getIp(), command);
             return output.toString();
 
         } catch (Exception e) {
             e.printStackTrace();
-            log.error("[Error][SshService][executeCommand](nodeHost: {}, command: {})", nodeRequest.getIp(), command);
+            log.error("[Error][SshService][executeCommand](nodeHost: {}, command: {})", node.getIp(), command);
             throw new RuntimeException(e);
         } finally {
             if (channel != null) channel.disconnect();
@@ -159,19 +159,19 @@ public class SshService {
         }
     }
 
-    public int isServerAlive(NodeRequest nodeRequest, int timeoutMs) {
+    public int isServerAlive(Node node, int timeoutMs) {
         JSch jsch = new JSch();
         Session session = null;
         try {
             // Load the private key
-            if(nodeRequest.getSshPrivateKey() != null && !nodeRequest.getSshPrivateKey().isEmpty()) {
-                jsch.addIdentity(nodeRequest.getSshPrivateKey());
+            if(node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
+                jsch.addIdentity(node.getSshPrivateKey());
             }
 
             // Create SSH session
-            session = jsch.getSession(nodeRequest.getUsername(), nodeRequest.getIp(), nodeRequest.getSshPort());
-            if(nodeRequest.getPassword() != null) {
-                session.setPassword(nodeRequest.getPassword());
+            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            if(node.getPassword() != null) {
+                session.setPassword(node.getPassword());
             }
             // Avoid asking for key confirmation
             Properties config = new Properties();

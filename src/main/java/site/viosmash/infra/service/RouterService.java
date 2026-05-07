@@ -3,10 +3,10 @@ package site.viosmash.infra.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.viosmash.infra.dto.request.RouterCreateRequest;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.RouterResponse;
 import site.viosmash.infra.entity.Router;
@@ -19,7 +19,7 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class RouterServiceImpl implements RouterService{
+public class RouterService {
 
     private final NetworkAgentService networkAgentService;
 
@@ -33,15 +33,14 @@ public class RouterServiceImpl implements RouterService{
 
     private final PortService portService;
 
-    @Override
     @Transactional
-    public Router createRouter(String name, RouterType type, String networkId) {
-        Optional<Router> routerOp = this.routerRepository.findByNetworkId(networkId);
+    public Router create(RouterCreateRequest request) {
+        Optional<Router> routerOp = this.routerRepository.findByNetworkId(request.getNetworkId());
         if(routerOp.isPresent()) return routerOp.get();
 
-        Router router = new Router().setName(name)
-                .setType(type.getValue())
-                .setNetworkId(networkId);
+        Router router = new Router().setName(request.getName())
+                .setType(request.getType())
+                .setNetworkId(request.getNetworkId());
         this.routerRepository.save(router);
 
         return router;
@@ -49,8 +48,7 @@ public class RouterServiceImpl implements RouterService{
 
 
 
-    @Override
-    public Router updateRouter(String id, String name) {
+    public Router update(String id, String name) {
         Router router = routerRepository.findById(id).orElseThrow(() -> exception(404, "not found router with id: " + id));
 
         if(name != null && !name.isEmpty()) router.setName(name);
@@ -59,14 +57,6 @@ public class RouterServiceImpl implements RouterService{
         return router;
     }
 
-    @Override
-    public Page<Router> getPage(int page, int limit) {
-        return this.routerRepository.findAll(
-                PageRequest.of(page - 1, limit)
-        );
-    }
-
-    @Override
     public void delete(String id) {
         Router router = routerRepository.findById(id).orElseThrow(() -> exception(404, "not found router with id: " + id));
         List<PortResponse> ports = this.portRepository.findAllByKeyword(
@@ -84,13 +74,11 @@ public class RouterServiceImpl implements RouterService{
 
     }
 
-    @Override
     public RouterResponse getById(String id) {
         return this.routerRepository.findOneById(id)
                 .orElseThrow(() -> exception(404, "not found router with id: " + id));
     }
 
-    @Override
     public Page<RouterResponse> getList(Pageable pageable, String keyword, Integer type) {
         String user = null;
         if(keyword == null) {

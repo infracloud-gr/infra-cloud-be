@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.dto.request.VolumeCreatedRequest;
 import site.viosmash.infra.dto.response.VolumeResponse;
 import site.viosmash.infra.entity.Volume;
+import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VolumeRepository;
 
 
@@ -20,7 +21,7 @@ public class VolumeService {
     @Getter
     private final VolumeRepository volumeRepository;
 
-    private final StorageServerRepository storageServerRepository;
+    private final ServerRepository serverRepository;
 
     private final VolumeAgent volumeAgent;
 

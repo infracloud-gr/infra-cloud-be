@@ -3,6 +3,8 @@ package site.viosmash.infra.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import site.viosmash.infra.entity.FirewallRule;
+import site.viosmash.infra.repository.*;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,7 +36,6 @@ public class FirewallApplyRuleService {
 
     private final ComputeServerApi computeServerApi;
 
-    @Override
     public void apply(String firewallId, String deviceId, Integer deviceEnum) {
         List<FirewallRule> firewallRules = firewallRuleRepository.findAllByFirewallId(firewallId);
         if(firewallRules.isEmpty()) return;
@@ -58,12 +59,10 @@ public class FirewallApplyRuleService {
         firewallApplyRulesRepository.save(applyRule);
     }
 
-    @Override
     public void removeApplyRules(String firewallId, String deviceId, DeviceEnum deviceType) {
 
     }
 
-    @Override
     public void applyNat(String virtualMachineId) {
         VirtualMachineDTO vm = virtualMachineApi.findById(virtualMachineId);
         Node node = ObjectUtils.copy(vm.getComputeServer(), Node.class);
@@ -104,12 +103,6 @@ public class FirewallApplyRuleService {
         }
     }
 
-    @Override
-    public void applyPortForwarding(String virtualMachineId) {
-
-    }
-
-    @Override
     public List<FirewallApplyRuleRespVO> getListByDevice(Integer device, String deviceId) {
         List<FirewallApplyRuleRespVO> firewallApplyRules = firewallApplyRulesRepository.findByDevice(device, deviceId);
         firewallApplyRules.forEach(firewallRule -> {

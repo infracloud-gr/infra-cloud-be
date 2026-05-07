@@ -25,7 +25,7 @@ public class SSHKeyService {
     private final SSHKeyRepository sshKeyRepository;
 
     @Transactional
-    public SSHKey createSSHKey(String name) throws IllegalAccessException {
+    public SSHKey create(String name) throws IllegalAccessException {
         try {
             JSch jsch = new JSch();
 

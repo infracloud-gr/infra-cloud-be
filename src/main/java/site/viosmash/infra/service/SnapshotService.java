@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import site.viosmash.infra.agent.SnapshotAgent;
 import site.viosmash.infra.dto.request.SnapshotCreateRequest;
 import site.viosmash.infra.dto.request.SnapshotUpdateRequest;
 import site.viosmash.infra.dto.response.SnapshotResponse;
@@ -15,6 +16,8 @@ import site.viosmash.infra.repository.SnapshotRepository;
 public class SnapshotService {
 
     private final SnapshotRepository snapshotRepository;
+
+    private final SnapshotAgent snapshotAgent;
 
     public String create(SnapshotCreateRequest req) {
 

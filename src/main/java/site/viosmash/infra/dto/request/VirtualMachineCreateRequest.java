@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
-public class VirtualMachineCreateReqVO {
+public class VirtualMachineCreateRequest {
 
     @NotEmpty(message = "name of vm can't be empty")
     private String name;

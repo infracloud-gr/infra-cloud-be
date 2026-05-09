@@ -4,33 +4,25 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
-import site.viosmash.cli.Node;
-import site.viosmash.cli.SshService;
-import site.viosmash.compute.api.computeServer.ComputeServerApi;
-import site.viosmash.compute.api.computeServer.ComputeServerDTO;
-import site.viosmash.compute.api.virtualMachine.VirtualMachineApi;
-import site.viosmash.compute.api.virtualMachine.VirtualMachineDTO;
-import site.viosmash.controller.port.vo.PortRespVO;
-import site.viosmash.dal.dataobject.Network;
-import site.viosmash.dal.dataobject.PortForwarding;
-import site.viosmash.dal.dataobject.Router;
-import site.viosmash.dal.repository.NetworkRepository;
-import site.viosmash.dal.repository.PortRepository;
-import site.viosmash.dal.repository.PortForwardingRepository;
-import site.viosmash.dal.repository.RouterRepository;
-import site.viosmash.network.agent.NetworkAgentService;
-import site.viosmash.network.enums.DeviceEnum;
-import site.viosmash.network.enums.PortType;
-import site.viosmash.service.network.NetworkServiceImpl;
-import site.viosmash.service.portForwarding.PortForwardingServiceImpl;
-import viosmash.common.exception.Exceptional;
-import viosmash.common.object.ObjectUtils;
+import site.viosmash.infra.agent.NetworkAgentService;
+import site.viosmash.infra.agent.Node;
+import site.viosmash.infra.dto.response.PortResponse;
+import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.dto.response.VirtualMachineResponse;
+import site.viosmash.infra.entity.*;
+import site.viosmash.infra.repository.*;
+import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.DeviceType;
+import site.viosmash.infra.util.enums.PortType;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.UUID;
 
-import static viosmash.common.exception.utils.ServiceUtils.exception;
 
 /**
  * @author Nguyen Quang Phu
@@ -40,7 +32,7 @@ import static viosmash.common.exception.utils.ServiceUtils.exception;
 @RequiredArgsConstructor
 public class NetworkScheduleJob {
 
-    private final ComputeServerApi computeServerApi;
+    private final ServerRepository serverRepository;
 
     private final RouterRepository routerRepository;
 
@@ -54,17 +46,20 @@ public class NetworkScheduleJob {
 
     private final PortForwardingRepository portForwardingRepository;
 
-    private final VirtualMachineApi virtualMachineApi;
+    private final VirtualMachineRepository virtualMachineRepository;
+
+    private final Util util;
 
     @Scheduled(fixedRate = 30_000)
     public void checkRouter() {
-        List<ComputeServerDTO> computeServers = computeServerApi.getList();
+        List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         if (CollectionUtils.isEmpty(computeServers)) return;
+
         List<Router> routers = routerRepository.findAll();
         if (CollectionUtils.isEmpty(routers)) return;
 
-        for (ComputeServerDTO server : computeServers) {
-            Node node = ObjectUtils.copy(server, Node.class);
+        for (Server server : computeServers) {
+            Node node = util.copy(server, Node.class);
             for (Router router : routers) {
                 String resultMessage = sshService.executeCommand(node, String.format("""
                             OUTPUT=$(ip netns add %s 2>&1)
@@ -82,14 +77,13 @@ public class NetworkScheduleJob {
     public void checkOvsNetwork() {
         List<Network> networks = this.networkRepository.findAll();
         for(Network network : networks) {
-            List<ComputeServerDTO> computeServers = Exceptional.process(null, (x) -> {
-                return computeServerApi.getList();
-            }, List.of());
-            for(ComputeServerDTO compute : computeServers) {
-                Node node = ObjectUtils.copy(compute, Node.class);
+            List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+
+            for(Server compute : computeServers) {
+                Node node = util.copy(compute, Node.class);
 
                 String scriptPath = "scripts/ovs-libvirt.sh";
-                InputStream scriptStream = NetworkServiceImpl.class
+                InputStream scriptStream = NetworkScheduleJob.class
                         .getClassLoader()
                         .getResourceAsStream(scriptPath);
 
@@ -114,17 +108,12 @@ public class NetworkScheduleJob {
         List<PortForwarding> portForwardings = portForwardingRepository.findAll();
         for(PortForwarding forwarding : portForwardings) {
             String scriptPath = "scripts/port-forwarding.sh";
-            InputStream localScriptStream = PortForwardingServiceImpl.class
+            InputStream localScriptStream = NetworkScheduleJob.class
                     .getClassLoader()
                     .getResourceAsStream(scriptPath);
 
-            VirtualMachineDTO vm = virtualMachineApi.findById(forwarding.getVmId());
-            PortRespVO port = portRepository.findAllByKeyword(
-                            router.getId(),
-                            DeviceEnum.ROUTER.getValue()
-                    ).stream().filter(r -> r.getIp() != null).findFirst()
-                    .orElseThrow(() -> exception(404, "nat setup not implemented yet"));
-
+            VirtualMachineResponse vm = virtualMachineRepository.findOneById(forwarding.getVmId()).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + forwarding.getVmId()));
+            Port port = portRepository.findById(forwarding.getRouterPortId()).orElseThrow(() -> new IllegalArgumentException("not found port with id: " + forwarding.getRouterPortId()));
 
             String parameters = String.format(
                     "%d %d %s %s %s",
@@ -137,7 +126,11 @@ public class NetworkScheduleJob {
 
 
             try {
-                sshService.executeScript(ObjectUtils.copy(vm.getComputeServer(), Node.class), localScriptStream, parameters, "auto-port-forwarding.sh");
+                sshService.executeScript(
+                        util.copy(vm.getComputeServer(), Node.class),
+                        localScriptStream,
+                        parameters,
+                        UUID.randomUUID() + "-auto-port-forwarding.sh");
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
@@ -145,8 +138,8 @@ public class NetworkScheduleJob {
     }
 
     private void createRouterPort(Router router, Node node) {
-        List<PortRespVO> ports = this.portRepository.findAllByKeyword(router.getId(), DeviceEnum.ROUTER.getValue());
-        for (PortRespVO port : ports) {
+        List<PortResponse> ports = this.portRepository.findAllByKeyword(router.getId(), DeviceType.ROUTER.getValue(), null);
+        for (PortResponse port : ports) {
             if (port.getPortType().equals(PortType.NORMAL.getValue())) {
                 String prefixSubnet = port.getCidr().split("/")[1];
                 networkAgentService.attachPortRouter(
@@ -181,18 +174,18 @@ public class NetworkScheduleJob {
     public void autoMountVxlan() {
 
         List<Network> networks = this.networkRepository.findAll();
-        List<ComputeServerDTO> servers = this.computeServerApi.getList();
+        List<Server> servers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
 
         for (int i = 0; i < networks.size(); i++) {
             Network network = networks.get(i);
 
             for (int j = 0; j < servers.size(); j++) {
-                ComputeServerDTO source = servers.get(j);
+                Server source = servers.get(j);
 
                 StringBuilder commands = new StringBuilder();
 
                 for (int k = 0; k < servers.size(); k++) {
-                    ComputeServerDTO target = servers.get(k);
+                    Server target = servers.get(k);
 
                     if (source.getId().equals(target.getId()))
                         continue;
@@ -216,7 +209,7 @@ public class NetworkScheduleJob {
 
                 if (commands.length() > 0) {
                     sshService.executeCommand(
-                            ObjectUtils.copy(source, Node.class),
+                            util.copy(source, Node.class),
                             commands.toString()
                     );
                 }

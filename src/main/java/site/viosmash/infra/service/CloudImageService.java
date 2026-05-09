@@ -7,8 +7,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.dto.request.CloudImageCreateRequest;
 import site.viosmash.infra.dto.response.CloudImageResponse;
+import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.entity.CloudImage;
+import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.repository.CloudImageRepository;
+import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.OperatingSystemType;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
 import java.util.List;
 
@@ -18,23 +25,29 @@ public class CloudImageService {
 
     private final CloudImageRepository cloudImageRepository;
 
+    private final ServerRepository serverRepository;
+
+    private final Util util;
+
     public CloudImage create(CloudImageCreateRequest req) {
-        List<StorageServer> servers = storageServerRepository.findAllByStatus(Status.ACTIVE.getValue());
-        if(CollectionUtils.isEmpty(servers)) {
-            throw exception(400, "Không tìm thấy máy chủ lưu chữ để tải cloud image");
+        List<Server> servers = serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue());
+
+        if (CollectionUtils.isEmpty(servers)) {
+            throw new IllegalArgumentException("Không tìm thấy máy chủ lưu chữ để tải cloud image");
         }
-        StorageServer storageServer = servers.get(0);
-        CloudImage cloudImage = ObjectUtils.copy(
-                req, CloudImage.class
-        ).setName(OperatingSystem.of(req.getOs()).name().toLowerCase() + "-" + req.getVersion() + ".img")
+
+        Server storageServer = servers.get(0);
+        CloudImage cloudImage = util.copy(req, CloudImage.class)
+                .setName(OperatingSystemType.of(req.getOs()).name().toLowerCase() + "-" + req.getVersion() + ".img")
                 .setIsDownloaded(false)
                 .setStorageServerDownloadId(storageServer.getId());
+
         cloudImageRepository.save(cloudImage);
         return cloudImage;
     }
 
     public Page<CloudImageResponse> getList(Pageable pageable, String keyword, Integer os, Boolean isDownloaded) {
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
@@ -49,7 +62,6 @@ public class CloudImageService {
     }
 
     public CloudImage getById(String id) {
-        return this.cloudImageRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(404, "not found cloud image"));
+        return this.cloudImageRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found cloud image"));
     }
 }

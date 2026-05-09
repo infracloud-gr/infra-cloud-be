@@ -4,7 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import site.viosmash.infra.dto.request.FirewallRuleCreateRequest;
+import site.viosmash.infra.dto.request.FirewallUpdateRequest;
+import site.viosmash.infra.dto.response.FirewallRuleResponse;
+import site.viosmash.infra.entity.FirewallRule;
 import site.viosmash.infra.repository.FirewallRuleRepository;
+import site.viosmash.infra.util.Util;
 
 @Service
 @RequiredArgsConstructor
@@ -12,18 +17,16 @@ public class FirewallRuleService {
 
     private final FirewallRuleRepository firewallRuleRepository;
 
-    public FirewallRule create(FirewallRuleCreateReqVO req) {
-        FirewallRule rules = ObjectUtils.copy(req, FirewallRule.class);
+    private final Util util;
+
+    public FirewallRule create(FirewallRuleCreateRequest req) {
+        FirewallRule rules = util.copy(req, FirewallRule.class);
         this.firewallRuleRepository.save(rules);
         return rules;
     }
 
-    public FirewallRule update(String id, FirewallRulesUpdateReqVO req) {
-        FirewallRule firewallRule = this.firewallRuleRepository.findById(id)
-                .orElseThrow(() -> exception(404, "Not found firewallRules"));
-
-
-
+    public FirewallRule update(String id, FirewallUpdateRequest req) {
+        FirewallRule firewallRule = this.firewallRuleRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Not found firewall rule with id: " + id));
         return firewallRuleRepository.save(firewallRule);
     }
 
@@ -32,11 +35,11 @@ public class FirewallRuleService {
         this.firewallRuleRepository.deleteById(firewallRulesId);
     }
 
-    public Page<FirewallRuleRespVO> getList(Pageable pageable, String firewallId, Integer protocol) {
+    public Page<FirewallRuleResponse> getList(Pageable pageable, String firewallId, Integer protocol) {
         return this.firewallRuleRepository.findAllByFirewallId(pageable, firewallId, protocol);
     }
 
-    public FirewallRuleRespVO getById(String id) {
+    public FirewallRuleResponse getById(String id) {
         return this.firewallRuleRepository.findOneById(id);
     }
 }

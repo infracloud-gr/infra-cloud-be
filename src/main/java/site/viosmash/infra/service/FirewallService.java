@@ -5,8 +5,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.viosmash.infra.dto.request.FirewallCreateRequest;
+import site.viosmash.infra.dto.request.FirewallUpdateRequest;
+import site.viosmash.infra.dto.response.FirewallResponse;
+import site.viosmash.infra.entity.Firewall;
+import site.viosmash.infra.entity.FirewallRule;
 import site.viosmash.infra.repository.FirewallRepository;
 import site.viosmash.infra.repository.FirewallRuleRepository;
+import site.viosmash.infra.util.Util;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -16,29 +24,27 @@ public class FirewallService {
 
     private final FirewallRuleRepository firewallRuleRepository;
 
-    public Firewall create(FirewallCreateReqVO req) {
-        Firewall firewall = ObjectUtils.copy(req, Firewall.class);
-        firewallRepository.save(firewall);
+    private final Util util;
 
+    public Firewall create(FirewallCreateRequest req) {
+        Firewall firewall = util.copy(req, Firewall.class);
+        firewallRepository.save(firewall);
         return firewall;
     }
 
-    public Firewall update(String id, FirewallUpdateReqVO req) {
+    public Firewall update(String id, FirewallUpdateRequest req) {
         Firewall firewall = this.firewallRepository.findById(id)
-                .orElseThrow(() -> exception(404, "not found firewall"));
+                .orElseThrow(() -> new IllegalArgumentException("not found firewall"));
 
-        if(!ObjectUtils.isNull(req.getDescription())
-                && !req.getDescription().isEmpty()) {
+        if (req.getDescription() != null && !req.getDescription().isEmpty()) {
             firewall.setDescription(req.getDescription());
         }
 
-        if(!ObjectUtils.isNull(req.getName())
-                && !req.getName().isEmpty()) {
+        if (req.getName() != null && !req.getName().isEmpty()) {
             firewall.setName(req.getName());
         }
 
         this.firewallRepository.save(firewall);
-
         return firewall;
     }
 
@@ -48,9 +54,9 @@ public class FirewallService {
         this.firewallRuleRepository.deleteAllByFirewallId(firewallId);
     }
 
-    public Page<FirewallRespVO> getList(Pageable pageable, String keyword, Integer isApply) {
+    public Page<FirewallResponse> getList(Pageable pageable, String keyword, Integer isApply) {
         String userId = null;
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
@@ -59,13 +65,13 @@ public class FirewallService {
         return firewallRepository.findAllByKeyword(pageable, keyword, userId, isApply);
     }
 
-    public FirewallRespVO getById(String firewallId) {
+    public FirewallResponse getById(String firewallId) {
         return this.firewallRepository.findOneById(firewallId);
     }
 
     public Firewall copyFromDefault() {
         Firewall firewall = this.firewallRepository.findByIsDefault(true);
-        if(firewall == null) return null;
+        if (firewall == null) return null;
 
         List<FirewallRule> firewallRules = firewallRuleRepository.findAllByFirewallId(firewall.getId());
         Firewall copyFirewall = new Firewall();
@@ -87,5 +93,4 @@ public class FirewallService {
         this.firewallRuleRepository.saveAll(copyRules);
         return firewall;
     }
-
 }

@@ -2,7 +2,6 @@ package site.viosmash.infra.dto.response;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import site.viosmash.controller.computeServer.vo.ComputeServerRespVO;
 
 import java.time.LocalDateTime;
 
@@ -36,9 +35,9 @@ public class VirtualMachineResponse {
 
     private LocalDateTime createdAt;
 
-    private ComputeServerRespVO computeServer;
+    private ServerResponse computeServer;
 
-    public VirtualMachineResponse(String id, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ComputeServerRespVO computeServer) {
+    public VirtualMachineResponse(String id, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
         this.id = id;
         this.name = name;
         this.ram = ram;
@@ -53,7 +52,7 @@ public class VirtualMachineResponse {
         this.computeServer = computeServer;
     }
 
-    public VirtualMachineResponse(String id, String subnetId, String ip, String sshPrivateKey, String password, ComputeServerRespVO computeServer) {
+    public VirtualMachineResponse(String id, String subnetId, String ip, String sshPrivateKey, String password, ServerResponse computeServer) {
         this.id = id;
         this.subnetId = subnetId;
         this.ip = ip;

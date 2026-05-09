@@ -5,14 +5,22 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.PortForwardingRequest;
-import site.viosmash.infra.entity.Port;
-import site.viosmash.infra.entity.PortForwarding;
-import site.viosmash.infra.entity.Router;
+import site.viosmash.infra.dto.response.PortResponse;
+import site.viosmash.infra.dto.response.VirtualMachineResponse;
+import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.DeviceType;
+import site.viosmash.infra.util.enums.PortType;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -22,7 +30,7 @@ public class PortForwardingService {
 
     private final PortForwardingRepository portForwardingRepository;
 
-    private final VirtualMachineApi virtualMachineApi;
+    private final VirtualMachineRepository virtualMachineRepository;
 
     private final SshService sshService;
 
@@ -32,17 +40,20 @@ public class PortForwardingService {
 
     private final NetworkRepository networkRepository;
 
+    private final Util util;
+
     @Transactional
     public void create(PortForwardingRequest req) {
 
-        VirtualMachineDTO vm = virtualMachineApi.findById(req.getVmId());
+        VirtualMachineResponse vm = virtualMachineRepository.findOneById(req.getVmId()).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + req.getVmId()));
+
         boolean isExists = portForwardingRepository.findByComputeServerIdAndServerPort(
                 vm.getComputeServer().getId(),
                 req.getServerPort()
         ).isPresent();
 
-        if(isExists) {
-            throw new ServiceException(500, "Port: " + req.getServerPort() + " had been used");
+        if (isExists) {
+            throw new IllegalArgumentException("Port: " + req.getServerPort() + " had been used");
         }
 
 
@@ -52,10 +63,9 @@ public class PortForwardingService {
         portForwarding.setVmId(req.getVmId());
         portForwarding.setComputeServerId(vm.getComputeServer().getId());
 
-        String scriptPath = "scripts/port-forwarding.sh";
         InputStream localScriptStream = PortForwardingService.class
                 .getClassLoader()
-                .getResourceAsStream(scriptPath);
+                .getResourceAsStream(Constant.PORT_FORWARDING_SCRIPT);
         /**
          * HOST_PORT=$1
          * VM_PORT=$2
@@ -63,39 +73,39 @@ public class PortForwardingService {
          * ROUTER_IP=$4
          * VM_IP=$5
          */
-        Subnet subnet = subnetRepository.findById(vm.getSubnetId()).orElseThrow(() -> exception(404, "not found subnet"));
-        Network network = networkRepository.findById(subnet.getNetworkId()).orElseThrow(() -> exception(404, "not found network"));
+        Subnet subnet = subnetRepository.findById(vm.getSubnetId()).orElseThrow(() -> new IllegalArgumentException("not found subnet with id: " + vm.getSubnetId()));
+        Network network = networkRepository.findById(subnet.getNetworkId()).orElseThrow(() -> new IllegalArgumentException("not found network with id: " + subnet.getNetworkId()));
 
-        Router router = this.routerRepository.findByNetworkId(network.getId())
-                .orElseThrow(() -> new ServiceException(404, "not found router code for network: " + network.getId()));
+        Router router = this.routerRepository.findByNetworkId(network.getId()).orElseThrow(() -> new IllegalArgumentException("not found router by network id: " + network.getId()));
 
-        PortRespVO port = portRepository.findAllByKeyword(
-                        router.getId(),
-                        DeviceEnum.ROUTER.getValue()
-                ).stream().filter(p -> p.getPortType() == PortType.NAT.getValue()).findFirst()
-                .orElseThrow(() -> exception(404, "nat setup not implemented yet"));
-
+        List<PortResponse> ports = portRepository.findAllByKeyword(router.getId(), DeviceType.ROUTER.getValue(), PortType.NAT.getValue());
+        if (CollectionUtils.isEmpty(ports)) {
+            throw new IllegalArgumentException("nat setup not implemented yet");
+        }
 
         String parameters = String.format(
                 "%d %d %s %s %s",
                 req.getServerPort(),
                 req.getVmPort(),
                 router.getInstanceName(),
-                port.getIp(),
+                ports.get(0).getIp(),
                 vm.getIp()
         );
 
 
         try {
-            sshService.executeScript(ObjectUtils.copy(vm.getComputeServer(), Node.class), localScriptStream, parameters, UUID.randomUUID() + "-create-port-forwarding.sh");
+            sshService.executeScript(
+                    util.copy(vm.getComputeServer(), Node.class),
+                    localScriptStream,
+                    parameters,
+                    UUID.randomUUID() + "-create-port-forwarding.sh");
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
 
         portForwarding.setRouterId(router.getId());
-        portForwarding.setRouterPortId(port.getId());
+        portForwarding.setRouterPortId(ports.get(0).getId());
         this.portForwardingRepository.save(portForwarding);
-
     }
 
     public Page<PortForwarding> getList(Pageable pageable, String vmId) {
@@ -103,10 +113,12 @@ public class PortForwardingService {
     }
 
     public void delete(String id) {
-        PortForwarding portForwarding = this.portForwardingRepository.findById(id).orElseThrow(() -> exception(404, "Không tìm thấy chuyển tiếp cổng với id: " + id));
+        PortForwarding portForwarding = this.portForwardingRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chuyển tiếp cổng với id: " + id));
         Router router = routerRepository.findById(portForwarding.getRouterId()).get();
-        VirtualMachineDTO vm = virtualMachineApi.findById(portForwarding.getVmId());
-        Port port = portRepository.findById(portForwarding.getRouterPortId()).get();
+
+        VirtualMachineResponse vm = virtualMachineRepository.findOneById(portForwarding.getVmId()).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + portForwarding.getVmId()));
+        Port port = portRepository.findById(portForwarding.getRouterPortId()).orElseThrow(() -> new IllegalArgumentException("not found port with id: " + portForwarding.getRouterPortId()));
+
         String parameters = String.format(
                 "%d %d %s %s %s",
                 portForwarding.getServerPort(),
@@ -117,11 +129,15 @@ public class PortForwardingService {
         );
 
         try {
-            String scriptPath = "scripts/port-forwarding-delete.sh";
             InputStream localScriptStream = PortForwardingService.class
                     .getClassLoader()
-                    .getResourceAsStream(scriptPath);
-            sshService.executeScript(ObjectUtils.copy(vm.getComputeServer(), Node.class), localScriptStream, parameters, UUID.randomUUID() + "-delete-port-forwarding.sh");
+                    .getResourceAsStream(Constant.PORT_FORWARDING_DELETE_SCRIPT);
+
+            sshService.executeScript(
+                    util.copy(vm.getComputeServer(), Node.class),
+                    localScriptStream,
+                    parameters,
+                    UUID.randomUUID() + "-delete-port-forwarding.sh");
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

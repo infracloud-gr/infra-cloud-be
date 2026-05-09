@@ -132,18 +132,47 @@ public class SshService {
             channel.connect();
 
             // Read the output
-            byte[] tmp = new byte[1024];
+            BufferedReader reader =
+                    new BufferedReader(
+                            new InputStreamReader(inputStream)
+                    );
+
             StringBuilder output = new StringBuilder();
+
+            String line;
+
             while (true) {
-                while (inputStream.available() > 0) {
-                    int i = inputStream.read(tmp, 0, 1024);
-                    if (i < 0) break;
-                    output.append(new String(tmp, 0, i));
+
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append("\n");
+                    if (line.startsWith("PROGRESS:")) {
+
+                        String[] parts = line.split(":", 3);
+
+                        int percent = Integer.parseInt(parts[1]);
+                        String message = parts[2];
+
+                        log.info("[VM_PROGRESS] {}% - {}", percent, message);
+
+                        // ===== SEND TO FRONTEND =====
+                        // websocketService.send(...)
+                    }
+
+                    else if (line.startsWith("STATUS:FAILED:")) {
+
+                        String errorMessage =
+                                line.replace("STATUS:FAILED:", "");
+
+                        log.error("[VM_FAILED] {}", errorMessage);
+
+                        // websocketService.sendError(...)
+                    }
                 }
 
                 if (channel.isClosed()) {
                     break;
                 }
+
                 Thread.sleep(100);
             }
             log.info("[Success][SshService][executeCommand](nodeHost: {}, command: {})", node.getIp(), command);

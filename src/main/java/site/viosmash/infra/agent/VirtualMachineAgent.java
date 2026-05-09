@@ -25,7 +25,10 @@ public class VirtualMachineAgent {
     private final SshService sshService;
 
     @Async("taskExecutor")
-    public void createInstance(Node node, VirtualMachineInstanceCreateRequest request, Executioner executioner) {
+    public void createInstance(Node node,
+                               VirtualMachineInstanceCreateRequest request,
+                               Executioner successExecution,
+                               Executioner failedExecution) {
         log.info("Thread: {}", Thread.currentThread().getName());
         try {
             String scriptPath = "scripts/createInstance.sh";
@@ -53,11 +56,14 @@ public class VirtualMachineAgent {
 
 
             String result = sshService.executeScript(node, localScriptStream, parameters, "setup-vm.sh");
-            if (executioner != null) {
-                executioner.execute();
+            if (successExecution != null) {
+                successExecution.execute();
             }
             log.info("[success][VirtualMachineAgent][createInstance](vmInstanceProperties: {})(result: {})", request, result);
         } catch (Exception ex) {
+            if (failedExecution != null) {
+                failedExecution.execute();
+            }
             log.error("[error][VirtualMachineAgent][createInstance](vmInstanceProperties: {})", request);
             throw new RuntimeException(ex);
         }

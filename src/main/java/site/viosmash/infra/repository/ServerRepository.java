@@ -9,10 +9,9 @@ import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.entity.Server;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ServerRepository extends JpaRepository<Server, String> {
-
-    List<Server> findAllByTypeAndStatus(Integer type, Integer status);
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.ServerResponse(
@@ -30,6 +29,15 @@ public interface ServerRepository extends JpaRepository<Server, String> {
             AND (:type IS NULL OR cs.type = :type)
     """)
     Page<ServerResponse> findAllByKeyword(Pageable pageable, Integer type, String keyword, Integer status);
+
+    @Query("""
+        SELECT cs
+        FROM Server cs
+        WHERE (:keyword IS NULL OR (LOWER(cs.name) LIKE :keyword OR cs.ip LIKE :keyword))
+            AND (:status IS NULL OR cs.status = :status)
+            AND (:type IS NULL OR cs.type = :type)
+    """)
+    List<Server> findAllByKeyword(Integer type, String keyword, Integer status);
 
 
     @Query("""
@@ -64,4 +72,15 @@ public interface ServerRepository extends JpaRepository<Server, String> {
         LIMIT 1
     """)
     Server findBestComputeServer(@Param("cpu") int cpu, @Param("ram") float ram);
+
+    @Query("""
+        SELECT c
+        FROM Server c
+        WHERE c.status = 1
+            AND (c.rootDisk - c.usedDisk) >= :size
+            AND c.type = 1
+        ORDER BY (c.rootDisk - c.usedDisk) DESC
+        LIMIT 1
+    """)
+    Optional<Server> findBestStorageServerBySize(int size);
 }

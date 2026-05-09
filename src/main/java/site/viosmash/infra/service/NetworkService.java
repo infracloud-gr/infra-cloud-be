@@ -9,6 +9,8 @@ import site.viosmash.infra.dto.request.NetworkUpdateRequest;
 import site.viosmash.infra.dto.response.NetworkResponse;
 import site.viosmash.infra.entity.Network;
 import site.viosmash.infra.repository.NetworkRepository;
+import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.util.Util;
 
 import java.security.SecureRandom;
 import java.util.UUID;
@@ -19,12 +21,14 @@ public class NetworkService {
 
     private final NetworkRepository networkRepository;
 
-    private final ComputeServerApi computeServerApi;
+    private final ServerRepository serverRepository;
 
     private final SshService sshService;
 
+    private final Util util;
+
     public Network create(NetworkCreateRequest req) {
-        Network network = ObjectUtils.copy(req, Network.class);
+        Network network = util.copy(req, Network.class);
         String code = UUID.randomUUID().toString().substring(0, 6);
         while(networkRepository.findByCode(code).isPresent()) {
             code = UUID.randomUUID().toString().substring(0, 6);
@@ -62,8 +66,7 @@ public class NetworkService {
 
 
     public Network update(String networkId, NetworkUpdateRequest req) {
-        Network network = this.networkRepository.findById(networkId)
-                .orElseThrow(() -> exception(404, "mot found network: " + networkId));
+        Network network = this.networkRepository.findById(networkId).orElseThrow(() -> new IllegalArgumentException("not found network with id: " + networkId));
 
         if(req.getName() != null && !req.getName().isEmpty()) {
             network.setName(req.getName());

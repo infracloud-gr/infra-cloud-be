@@ -21,10 +21,10 @@ public interface PortRepository extends JpaRepository<Port, String> {
         FROM Port p
         JOIN Subnet s ON p.subnetId = s.id
         JOIN Network n ON s.networkId = n.id
-        WHERE p.deviceId = :deviceId
-          AND p.deviceType = :deviceType
+        WHERE (:deviceType IS NULL OR (p.deviceId = :deviceId AND p.deviceType = :deviceType))
+            AND (:portType IS NULL OR p.portType = :portType)
     """)
-    List<PortResponse> findAllByKeyword(@Param("deviceId") String deviceId, @Param("deviceType") Integer deviceType);
+    List<PortResponse> findAllByKeyword(String deviceId, Integer deviceType, Integer portType);
 
     Optional<Port> findByIface(String iface);
 

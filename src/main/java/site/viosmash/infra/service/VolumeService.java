@@ -9,8 +9,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.dto.request.VolumeCreatedRequest;
 import site.viosmash.infra.dto.response.VolumeResponse;
+import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.Volume;
 import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.repository.VolumeRepository;
 
 
@@ -27,35 +29,22 @@ public class VolumeService {
 
     private final VirtualMachineAgent virtualAgentService;
 
-    private final VirtualMachineApi virtualMachineApi;
+    private final VirtualMachineRepository virtualMachineRepository;
 
+    @Transactional
     public Volume create(VolumeCreatedRequest req) {
 
-        StorageServer storageServer = storageServerRepository
-                .findAllBySize(req.getSizeGB())
-                .stream()
-                .findFirst()
-                .orElseThrow(() -> new ServiceException(404, "not found server fits requirement"));
+        Server storageServer = serverRepository.findBestStorageServerBySize(req.getSizeGB())
+                .orElseThrow(() -> new IllegalArgumentException("Not found storage server fit requirements"));
 
-        Volume volume = ObjectUtils.copy(req, Volume.class).setStorageServerId(storageServer.getId());
+        Volume volume = new Volume().setSizeGB(req.getSizeGB())
+                .setStorageServerId(storageServer.getId())
+                .setName(req.getName()).setDescription(req.getDescription());
 
-        if(req.getVmId() != null && req.getVmId().isEmpty()) {
-            volume.setStatus(VolumeStatus.AVAILABLE.getValue());
-        } else {
-            volume.setVirtualMachineId(req.getVmId())
-                    .setStatus(VolumeStatus.IN_USE.getValue());
-        }
+        storageServer.setUsedDisk(storageServer.getRootDisk() - volume.getSizeGB());
 
         this.volumeRepository.save(volume);
-        if(req.getType() == VolumeType.DATA_DISK.getValue()) {
-            this.volumeAgent.create(
-                    ObjectUtils.copy(storageServer, Node.class),
-                    volume.getFullPath(),
-                    volume.getSizeGB()
-            );
-            storageServer.setUsedDisk(storageServer.getUsedDisk() + volume.getSizeGB());
-            this.storageServerRepository.save(storageServer);
-        }
+        this.serverRepository.save(storageServer);
         return volume;
     }
 

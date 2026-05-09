@@ -1,9 +1,11 @@
 package site.viosmash.infra.dto.request;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 import site.viosmash.infra.util.enums.VolumeType;
 
 @Data
+@Accessors(chain = true)
 public class VolumeCreatedRequest {
 
     private String name;
@@ -13,6 +15,4 @@ public class VolumeCreatedRequest {
     private String vmId;
 
     private String description;
-
-    private Integer type = VolumeType.DATA_DISK.getValue();
 }

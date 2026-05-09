@@ -43,6 +43,9 @@ public class Server extends BaseEntity {
     @Column(name = "used_cpu")
     private Integer usedCpu;
 
+    @Column(name = "used_disk")
+    private Float usedDisk;
+
     @Column(name = "ssh_port")
     private Integer sshPort;
 

@@ -4,7 +4,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.entity.FirewallRule;
+import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.repository.*;
+import site.viosmash.infra.util.enums.DeviceType;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,7 +28,7 @@ public class FirewallApplyRuleService {
 
     private final FirewallRepository firewallRepository;
 
-    private final VirtualMachineApi virtualMachineApi;
+    private final VirtualMachineRepository virtualMachineRepository;
 
     private final SubnetRepository subnetRepository;
 
@@ -34,13 +36,13 @@ public class FirewallApplyRuleService {
 
     private final PortRepository portRepository;
 
-    private final ComputeServerApi computeServerApi;
+    private final ServerRepository serverRepository;
 
     public void apply(String firewallId, String deviceId, Integer deviceEnum) {
         List<FirewallRule> firewallRules = firewallRuleRepository.findAllByFirewallId(firewallId);
         if(firewallRules.isEmpty()) return;
 
-        if (deviceEnum == DeviceEnum.ROUTER.getValue()) {
+        if (deviceEnum == DeviceType.ROUTER.getValue()) {
             Router router = routerRepository.findById(deviceId).orElseThrow(() -> exception(404, "not found router with id: " + deviceId));
             String commands = firewallRules.stream().map(rule -> {
                 return buildCommand(rule, "ip netns exec " + router.getInstanceName() + " ");

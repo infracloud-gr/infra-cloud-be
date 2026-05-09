@@ -22,12 +22,16 @@ public class SubnetService {
                 .isPresent();
 
         if(isPresent) {
-            throw exception(400, "VlanId hoặc Cidr đã tồn tại trong network này.");
+            throw new IllegalArgumentException("VlanId hoặc Cidr đã tồn tại trong network này.");
         }
 
-        Subnet subnet = ObjectUtils.copy(req, Subnet.class);
-        this.subnetRepository.save(subnet);
+        Subnet subnet = new Subnet().setName(req.getName())
+                .setCidr(req.getCidr()).setVlanId(req.getVlanId())
+                .setEndIp(req.getEndIp()).setGatewayIp(req.getGatewayIp())
+                .setNetworkId(req.getNetworkId()).setDnsNameServers(req.getDnsNameServers())
+                .setStartIp(req.getStartIp());
 
+        this.subnetRepository.save(subnet);
         return subnet;
     }
 

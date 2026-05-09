@@ -46,8 +46,6 @@ public class RouterService {
         return router;
     }
 
-
-
     public Router update(String id, String name) {
         Router router = routerRepository.findById(id).orElseThrow(() -> exception(404, "not found router with id: " + id));
 

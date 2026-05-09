@@ -7,13 +7,17 @@ import org.springframework.transaction.annotation.Transactional;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 import site.viosmash.infra.agent.NetworkAgentService;
+import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.VMInterfaceConfigRequest;
 import site.viosmash.infra.dto.response.PortResponse;
-import site.viosmash.infra.entity.Port;
-import site.viosmash.infra.repository.NetworkRepository;
-import site.viosmash.infra.repository.PortRepository;
-import site.viosmash.infra.repository.RouterRepository;
-import site.viosmash.infra.repository.SubnetRepository;
+import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.entity.*;
+import site.viosmash.infra.repository.*;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.DeviceType;
+import site.viosmash.infra.util.enums.PortType;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -33,18 +37,21 @@ public class PortService {
 
     private final SubnetRepository subnetRepository;
 
-    private final ComputeServerApi computeServerApi;
+    private final ServerRepository serverRepository;
 
-    private final VirtualMachineApi virtualMachineApi;
+    private final VirtualMachineRepository virtualMachineRepository;
 
     private final SshService sshService;
 
+    private final Util util;
+
     public Port createVMPort(String subnetId, String vmId) {
 
-        Subnet subnet = subnetRepository.findById(subnetId).orElseThrow(() -> exception(404, "not found subnet: " + subnetId));
-        String macAddress = NetworkUtils.randomMacAddress().toLowerCase();
+        Subnet subnet = subnetRepository.findById(subnetId).orElseThrow(() -> new IllegalArgumentException("not found subnet: " + subnetId));
+
+        String macAddress = util.randomMacAddress().toLowerCase();
         while (portRepository.findByMacAddress(macAddress).isPresent()) {
-            macAddress = NetworkUtils.randomMacAddress();
+            macAddress = util.randomMacAddress();
         }
 
         String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
@@ -55,17 +62,16 @@ public class PortService {
         Port port = new Port().setSubnetId(subnetId)
                 .setDeviceId(vmId)
                 .setIface(iface)
-                .setDeviceType(DeviceEnum.VM_INSTANCE.getValue())
+                .setDeviceType(DeviceType.VM_INSTANCE.getValue())
                 .setPortType(PortType.NORMAL.getValue())
                 .setMacAddress(macAddress);
 
         try {
-            List<String> usableIpsInRange = NetworkUtils.getUsableIpsInRange(subnet.getCidr(), subnet.getStartIp(), subnet.getEndIp());
+            List<String> usableIpsInRange = util.getUsableIpsInRange(subnet.getCidr(), subnet.getStartIp(), subnet.getEndIp());
             for (String usuableIp : usableIpsInRange) {
                 if (!validateExistIp(usuableIp, subnet.getId())) {
                     if (usuableIp.isEmpty()) {
-                        throw exception(500, String.format("Ran out for this subnet: (%s)[%s]",
-                                subnet.getId(), subnet.getCidr()));
+                        throw new IllegalArgumentException(String.format("Ran out for this subnet: (%s)[%s]", subnet.getId(), subnet.getCidr()));
                     }
                     log.info("ip address: {}", usuableIp);
                     port.setIp(usuableIp);
@@ -82,10 +88,11 @@ public class PortService {
         return port;
     }
 
+    @Transactional
     public Port createRouterPort(String subnetId, String routerId) {
         Optional<Port> portOp = portRepository.findAllByDeviceIdAndDeviceTypeAndSubnetId(
                 routerId,
-                DeviceEnum.ROUTER.getValue(),
+                DeviceType.ROUTER.getValue(),
                 subnetId
         );
 
@@ -93,34 +100,33 @@ public class PortService {
             return portOp.get();
         }
 
-        Router router = this.routerRepository.findById(routerId)
-                .orElseThrow(() -> exception(404, "not found router"));
-        Subnet subnet = subnetRepository.findById(subnetId)
-                .orElseThrow(() -> exception(404, "not found subnet"));
-        Network network = networkRepository.findById(subnet.getNetworkId())
-                .orElseThrow(() -> exception(404, "not found network"));
-        List<ComputeServerDTO> computeServers = this.computeServerApi.getList();
+        Router router = this.routerRepository.findById(routerId).orElseThrow(() -> new IllegalArgumentException("not found router with id: " + routerId));
+        Subnet subnet = subnetRepository.findById(subnetId).orElseThrow(() -> new IllegalArgumentException("not found subnet subnet with id: " + subnetId));
+        Network network = networkRepository.findById(subnet.getNetworkId()).orElseThrow(() -> new IllegalArgumentException("not found network with id: " + subnet.getNetworkId()));
+
+        List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
         while (this.portRepository.findByIface(iface).isPresent()) {
             iface = "_" + UUID.randomUUID().toString().substring(0, 10);
         }
-        String mac = NetworkUtils.randomMacAddress();
+        String mac = util.randomMacAddress();
         while (this.portRepository.findByMacAddress(mac).isPresent()) {
-            mac = NetworkUtils.randomMacAddress();
+            mac = util.randomMacAddress();
         }
         String prefixSubnet = subnet.getCidr().split("/")[1];
 
         Port port = new Port().setMacAddress(mac)
                 .setIface(iface).setDeviceId(routerId)
-                .setDeviceType(DeviceEnum.ROUTER.getValue())
+                .setDeviceType(DeviceType.ROUTER.getValue())
                 .setPortType(PortType.NORMAL.getValue())
                 .setIp(subnet.getGatewayIp())
                 .setSubnetId(subnetId);
         this.portRepository.save(port);
-        for (ComputeServerDTO server : computeServers) {
+
+        for (Server server : computeServers) {
 
             networkAgentService.attachPortRouter(
-                    ObjectUtils.copy(server, Node.class),
+                    util.copy(server, Node.class),
                     iface, mac, "ovs-" + iface,
                     router.getInstanceName(),
                     String.format("%s/%s", subnet.getGatewayIp(), prefixSubnet),
@@ -132,7 +138,7 @@ public class PortService {
     }
 
     public List<PortResponse> getList(String deviceId, Integer deviceType) {
-        return this.portRepository.findAllByKeyword(deviceId, deviceType);
+        return this.portRepository.findAllByKeyword(deviceId, deviceType, null);
     }
 
     @Transactional
@@ -152,7 +158,8 @@ public class PortService {
 
     @Transactional
     public void attachNewVMPort(String vmId, String subnetId) {
-        VirtualMachineDTO vm = virtualMachineApi.findById(vmId);
+        VirtualMachine vm = virtualMachineRepository.findById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id"  + vmId));
+
         List<VMInterfaceConfig> ifaceConfigs = new ArrayList<>();
         List<PortRespVO> ports = portRepository.findAllByKeyword(
                 vm.getId(),

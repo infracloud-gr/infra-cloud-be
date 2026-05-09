@@ -6,13 +6,21 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
-import site.viosmash.infra.repository.FlavorRepository;
-import site.viosmash.infra.repository.SSHKeyRepository;
+import site.viosmash.infra.dto.request.RouterCreateRequest;
+import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
+import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
+import site.viosmash.infra.dto.request.VolumeCreatedRequest;
+import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.dto.response.SubnetResponse;
+import site.viosmash.infra.dto.response.VirtualMachineResponse;
+import site.viosmash.infra.entity.*;
+import site.viosmash.infra.repository.*;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Status;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -24,147 +32,121 @@ public class VirtualMachineService {
 
     private final FlavorRepository flavorRepository;
 
-    private final ComputeServerRepository computeServerRepository;
+    private final ServerRepository serverRepository;
 
     private final SSHKeyRepository sshKeyRepository;
 
-    private final SubnetApi subnetApi;
+    private final SubnetRepository subnetRepository;
 
-    private final PortApi portApi;
+    private final PortService portService;
 
     private final VirtualMachineAgent virtualMachineAgent;
 
-    private final VolumeApi volumeApi;
+    private final VolumeService volumeService;
 
-    private final CloudImageApi cloudImageApi;
+    private final CloudImageRepository cloudImageRepository;
 
-    private final NetworkApi networkApi;
+    private final NetworkRepository networkRepository;
 
-    private final RouterApi routerApi;
+    private final RouterService routerService;
 
-    @Transactional(rollbackFor = ServiceException.class)
-    public VirtualMachine create(VirtualMachineCreateReqVO req) {
-        List<RollbackExecution<String>> rollbackExecutions = new ArrayList<>();
-        try {
-            Flavor flavor = flavorRepository.findById(req.getFlavorId())
-                    .orElseThrow(() -> exception(404, "not found flavor: " + req.getFlavorId()));
-            ComputeServer computeServer = computeServerRepository.findBestComputeServer(
-                    flavor.getVcpu(),
-                    flavor.getRam()
-            );
+    private final Util util;
 
-            if(computeServer == null) {
-                throw exception(404, "Không tìm thấy máy chủ phù hợp để tạo máy ảo");
-            }
-            VirtualMachine virtualMachine = new VirtualMachine()
-                    .setName(req.getName())
-                    .setSubnetId(req.getSubnetId())
-                    .setRam(flavor.getRam())
-                    .setRootDisk(flavor.getRootDisk())
-                    .setComputeServerId(computeServer.getId())
-                    .setPassword((req.getPassword() == null || req.getPassword().isEmpty()) ? UUID.randomUUID().toString().substring(0, 8) : req.getPassword())
-                    .setVCpu(flavor.getVcpu());
+    @Transactional
+    public void create(VirtualMachineCreateRequest req) {
+        Flavor flavor = flavorRepository.findById(req.getFlavorId())
+                .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
+        Server computeServer = serverRepository.findBestComputeServer(
+                flavor.getVcpu(),
+                flavor.getRam()
+        );
+
+        if (computeServer == null) {
+            throw new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo");
+        }
+        VirtualMachine virtualMachine = new VirtualMachine()
+                .setName(req.getName())
+                .setSubnetId(req.getSubnetId())
+                .setRam(flavor.getRam())
+                .setRootDisk(flavor.getRootDisk())
+                .setServerId(computeServer.getId())
+                .setPassword((req.getPassword() == null || req.getPassword().isEmpty()) ? UUID.randomUUID().toString().substring(0, 8) : req.getPassword())
+                .setVcpu(flavor.getVcpu());
 
 
-            SSHKey sshKey = sshKeyRepository.findById(req.getSshKeyId()).orElse(null);
-            if (sshKey != null) {
-                virtualMachine.setSshPrivateKey(sshKey.getPrivateKey());
-            }
-
-            /**
-             * create a port and allocate ip to virtual machine
-             */
-
-            SubnetDTO subnet = subnetApi.getById(req.getSubnetId());
-            NetworkDTO networkDTO = networkApi.checkNetwork(subnet.getNetworkId());
-
-            PortDTO port = portApi.createPort(new PortReqVO()
-                    .setDeviceId(virtualMachine.getId())
-                    .setSubnetId(subnet.getId())
-                    .setDeviceType(DeviceEnum.VM_INSTANCE));
-            rollbackExecutions.add(new RollbackExecution<>(port.getId(), (id) -> portApi.deleteById(id)));
-            virtualMachine.setIp(port.getIp());
-
-            /**
-             * volume will attach
-             */
-            VolumeDTO volume = volumeApi.createVolume(new VolumeCreateReqVO()
-                    .setSizeGB(flavor.getRootDisk())
-                    .setVmId(virtualMachine.getId())
-                    .setName("root disk - " + virtualMachine.getId()));
-            rollbackExecutions.add(new RollbackExecution<>(volume.getId(), (id) -> volumeApi.deleteById(id, true)));
-            virtualMachine.setVolumeId(volume.getId());
-
-            /**
-             * path of os cloud image
-             */
-            CloudImageDTO cloudImage = cloudImageApi.getById(req.getCloudImageId());
-
-            /**
-             * test
-             */
-            virtualMachineAgent.createInstance(
-                    ObjectUtils.copy(computeServer, Node.class),
-                    new VirtualMachineInstanceCreateRequest()
-                            .setMac(port.getMacAddress())
-                            .setIp(port.getIp())
-                            .setCloudImagePath(cloudImage.getRemoteAbsolutePath())
-                            .setGateway(subnet.getGatewayIp())
-                            .setName(virtualMachine.getName())
-                            .setPassword(virtualMachine.getPassword())
-                            .setVlanId(subnet.getVlanId())
-                            .setLibvirtNetwork(networkDTO.getLibvirtNetworkName())
-                            .setRam(virtualMachine.getRam())
-                            .setVCpu(virtualMachine.getVCpu())
-                            .setDomainNameServers(subnet.getDnsNameServers())
-                            .setId(virtualMachine.getId())
-                            .setRootDisk(flavor.getRootDisk())
-                            .setStorageServerId(volume.getStorageServer().getId())
-                            .setRootDiskPath(volume.getMountPath()),
-                    () -> {
-                        virtualMachineRepository.updateStatus(virtualMachine.getId(), Status.ACTIVE.getValue());
-                    }
-            );
-            createInternalRouterAndPortIfNotExist(subnet, rollbackExecutions);
-
-            this.virtualMachineRepository.save(virtualMachine);
-
-            computeServer.setUsedCpu(computeServer.getUsedCpu() + flavor.getVcpu());
-            computeServer.setUsedRam(computeServer.getUsedRam() + flavor.getRam());
-            this.computeServerRepository.save(computeServer);
-            return virtualMachine;
-        } catch (Exception ex) {
-            ex.printStackTrace();
-            log.error("[error][VirtualMachineService][createVirtualMachine]({})", req);
-            rollbackExecutions.forEach(RollbackExecution::executeRollback);
-            throw exception(500, ex.getMessage());
+        SSHKey sshKey = sshKeyRepository.findById(req.getSshKeyId()).orElse(null);
+        if (sshKey != null) {
+            virtualMachine.setSshPrivateKey(sshKey.getPrivateKey());
         }
 
+        /**
+         * create a port and allocate ip to virtual machine
+         */
+
+        SubnetResponse subnet = subnetRepository.findOneById(req.getSubnetId());
+        Network network = networkRepository.findById(subnet.getNetworkId())
+                .orElseThrow(() -> new IllegalArgumentException("not found network with id: " + subnet.getNetworkId()));
+
+        Port port = portService.createVMPort(subnet.getId(), virtualMachine.getId());
+        virtualMachine.setIp(port.getIp());
+
+
+        Volume volume = volumeService.create(new VolumeCreatedRequest()
+                .setSizeGB(flavor.getRootDisk())
+                .setVmId(virtualMachine.getId())
+                .setName("root disk - " + virtualMachine.getId()));
+        virtualMachine.setVolumeId(volume.getId());
+
+        /**
+         * path of os cloud image
+         */
+        CloudImage cloudImage = cloudImageRepository.findById(req.getCloudImageId())
+                .orElseThrow(() -> new IllegalArgumentException("not found cloud image with id: " + req.getCloudImageId()));
+
+        virtualMachineAgent.createInstance(
+                util.copy(computeServer, Node.class),
+                new VirtualMachineInstanceCreateRequest()
+                        .setMac(port.getMacAddress())
+                        .setIp(port.getIp())
+                        .setCloudImagePath(cloudImage.getFullMountPath())
+                        .setGateway(subnet.getGatewayIp())
+                        .setName(virtualMachine.getName())
+                        .setPassword(virtualMachine.getPassword())
+                        .setVlanId(subnet.getVlanId())
+                        .setLibvirtNetwork(network.getLibvirtNetworkName())
+                        .setRam(virtualMachine.getRam())
+                        .setVCpu(virtualMachine.getVcpu())
+                        .setDomainNameServers(subnet.getDnsNameServers())
+                        .setId(virtualMachine.getId())
+                        .setRootDisk(flavor.getRootDisk())
+                        .setStorageServerId(volume.getStorageServerId())
+                        .setRootDiskPath(volume.getFullMountPath()),
+                () -> {
+                    virtualMachineRepository.updateStatus(virtualMachine.getId(), Status.ACTIVE.getValue());
+                },
+                () -> {
+
+                }
+        );
+
+        Router router = routerService.create(new RouterCreateRequest().setType(1)
+                .setNetworkId(subnet.getNetworkId())
+                .setName("internal-router"));
+        portService.createRouterPort(subnet.getId(), router.getId());
+
+        virtualMachine.setStatus(Status.CREATING.getValue());
+        this.virtualMachineRepository.save(virtualMachine);
+
+        computeServer.setUsedCpu(computeServer.getUsedCpu() + flavor.getVcpu());
+        computeServer.setUsedRam(computeServer.getUsedRam() + flavor.getRam());
+        this.serverRepository.save(computeServer);
     }
 
-
-    public void createInternalRouterAndPortIfNotExist(SubnetDTO subnet,
-                                                      List<RollbackExecution<String>> rollbackExecutions) {
-        RouterDTO router = routerApi.createRouter(
-                "internal-router",
-                RouterType.INTERNAL,
-                subnet.getNetworkId());
-        rollbackExecutions.add(new RollbackExecution<>(router.getId(), (id) -> routerApi.deleteById(id)));
-
-        PortDTO port = portApi.createPort(
-                new PortReqVO()
-                        .setDeviceType(DeviceEnum.ROUTER)
-                        .setDeviceId(router.getId())
-                        .setSubnetId(subnet.getId()));
-        rollbackExecutions.add(new RollbackExecution<>(port.getId(), (id) -> portApi.deleteById(id)));
-    }
-
-    @Override
     public void delete(String vmId) {
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(vmId)
                 .orElseThrow(() -> new ServiceException(404, "not found vm"));
 
-        ComputeServerRespVO computeServer = computeServerRepository.findOneById(virtualMachine.getComputeServerId());
+        ComputeServerRespVO computeServer = serverRepository.findOneById(virtualMachine.getComputeServerId());
 
         virtualMachineAgent.deleteInstance(
                 ObjectUtils.copy(computeServer, Node.class),
@@ -174,8 +156,7 @@ public class VirtualMachineService {
         this.virtualMachineRepository.delete(virtualMachine);
     }
 
-    @Override
-    public Page<VirtualMachineRespVO> getList(Pageable pageable, String keyword, Integer status) {
+    public Page<VirtualMachineResponse> getList(Pageable pageable, String keyword, Integer status) {
         String userId = null;
 
         if (keyword != null) {
@@ -187,44 +168,40 @@ public class VirtualMachineService {
         return virtualMachineRepository.findAllByKeyword(pageable, keyword, status, userId);
     }
 
-    @Override
     public void turnOff(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(404, "not found vm"));
-        ComputeServerRespVO computeServer = computeServerRepository.findOneById(virtualMachine.getComputeServerId());
+                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
+        ServerResponse computeServer = serverRepository.findOneById(virtualMachine.getServerId());
 
         virtualMachineAgent.shutdownInstance(
-                ObjectUtils.copy(computeServer, Node.class),
+                util.copy(computeServer, Node.class),
                 virtualMachine.getId()
         );
 
-        virtualMachine.setStatus(VirtualMachineStatus.SHUTDOWN.getValue());
+        virtualMachine.setStatus(Status.INACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
     }
 
-    @Override
     public void turnOn(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(id)
-                .orElseThrow(() -> new ServiceException(404, "not found vm"));
-        ComputeServerRespVO computeServer = computeServerRepository.findOneById(virtualMachine.getComputeServerId());
+                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
+        ServerResponse serverResponse = serverRepository.findOneById(virtualMachine.getServerId());
 
         virtualMachineAgent.startInstance(
-                ObjectUtils.copy(computeServer, Node.class),
+                util.copy(serverResponse, Node.class),
                 virtualMachine.getId()
         );
 
-        virtualMachine.setStatus(VirtualMachineStatus.RUNNING.getValue());
+        virtualMachine.setStatus(Status.ACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
     }
 
-    @Override
-    public VirtualMachineRespVO getById(String vmId) {
-        return this.virtualMachineRepository.findOneById(vmId);
+    public VirtualMachineResponse getById(String vmId) {
+        return this.virtualMachineRepository.findOneById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
     }
 
-    @Override
     public String console(String vmId) {
-        VirtualMachineRespVO vm = this.virtualMachineRepository.findOneById(vmId);
+        VirtualMachineResponse vm = this.virtualMachineRepository.findOneById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
         String url = "http://";
         if (vm.getComputeServer().getDomain() != null && !vm.getComputeServer().getDomain().isEmpty()) {
             url += vm.getComputeServer().getDomain();
@@ -253,7 +230,7 @@ public class VirtualMachineService {
         }
 
 
-        ComputeServer server = computeServerRepository.findById(virtualMachine.getComputeServerId())
+        ComputeServer server = serverRepository.findById(virtualMachine.getComputeServerId())
                 .orElseThrow(() -> exception(404, "not found server with id: " + virtualMachine.getComputeServerId()));
 
         int diffRam = flavor.getRam() - virtualMachine.getRam();
@@ -266,7 +243,7 @@ public class VirtualMachineService {
 
         ComputeServer migrateServer = null;
         if (!(server.getRam() - server.getUsedRam() >= diffRam && server.getCpu() - server.getUsedRam() >= diffCpu)) {
-            migrateServer = computeServerRepository.findBestComputeServer(
+            migrateServer = serverRepository.findBestComputeServer(
                     flavor.getVcpu(),
                     flavor.getRam()
             );
@@ -276,7 +253,7 @@ public class VirtualMachineService {
             }
         }
 
-        if(migrateServer == null) {
+        if (migrateServer == null) {
             // storage server doesn't enough
             if (volume.getStorageServer() != null) {
                 virtualMachineAgent.updateConfig(
@@ -304,7 +281,7 @@ public class VirtualMachineService {
             server.setUsedRam(server.getUsedRam() + diffRam);
             server.setUsedCpu(server.getUsedCpu() + diffCpu);
         } else {
-            if(volume.getStorageServer() != null) {
+            if (volume.getStorageServer() != null) {
                 //update config1
                 virtualMachineAgent.updateConfig(
                         Util.copyObject(server, Node.class),
@@ -338,7 +315,7 @@ public class VirtualMachineService {
         virtualMachine.setVCpu(flavor.getVcpu());
         virtualMachine.setRootDisk(flavor.getRootDisk());
         virtualMachineRepository.save(virtualMachine);
-        computeServerRepository.save(server);
-        if(migrateServer != null) computeServerRepository.save(migrateServer);
+        serverRepository.save(server);
+        if (migrateServer != null) serverRepository.save(migrateServer);
     }
 }

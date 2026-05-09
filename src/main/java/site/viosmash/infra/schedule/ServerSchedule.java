@@ -4,20 +4,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import site.viosmash.cli.Node;
-import site.viosmash.cli.SshService;
-import site.viosmash.controller.virutalMachine.vo.VirtualMachineRespVO;
-import site.viosmash.dal.dataobject.ComputeServer;
-import site.viosmash.dal.dataobject.VirtualMachine;
-import site.viosmash.dal.repository.ComputeServerRepository;
-import site.viosmash.dal.repository.VirtualMachineRepository;
-import site.viosmash.network.api.port.PortApi;
-import site.viosmash.network.api.port.vo.PortDTO;
-import site.viosmash.storage.api.storageServer.StorageServerApi;
-import site.viosmash.storage.api.storageServer.StorageServerDTO;
-import site.viosmash.storage.enums.StoragePath;
-import viosmash.common.constants.Status;
-import viosmash.common.object.ObjectUtils;
+import site.viosmash.infra.agent.Node;
+import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.dto.response.VirtualMachineResponse;
+import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.repository.*;
+import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
 import java.util.List;
 
@@ -26,37 +22,35 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ServerSchedule {
 
-    private final ComputeServerRepository computeServerRepository;
-
-    private final StorageServerApi storageServerApi;
+    private final ServerRepository serverRepository;
 
     private final SshService sshService;
 
     private final VirtualMachineRepository virtualMachineRepository;
 
-    private final PortApi portApi;
+    private final PortRepository portApi;
 
-    private final StorageServerRepository storageServerRepository;
-
-    private final VolumeAgent volumeAgent;
+    private final VolumeRepository volumeRepository;
 
     private final CloudImageRepository cloudImageRepository;
+
+    private final Util util;
 
     @Scheduled(fixedRate = 30000)
     public void checkMountFileSystem() {
         try {
-            List<ComputeServer> computeServers = computeServerRepository.findAllByStatus(Status.ACTIVE.getValue());
-            List<StorageServerDTO> storageServers = storageServerApi.getAll();
-            log.info("====================>check mount<=====================");
-            for(ComputeServer server : computeServers) {
-                for(StorageServerDTO storage : storageServers) {
-                    String mountPath = String.format(StoragePath.ROOT_MOUNT, storage.getId());
+            List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+            List<Server> storageServers = serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue());
+
+            for(Server server : computeServers) {
+                for(Server storage : storageServers) {
+                    String mountPath = String.format(Constant.ROOT_MOUNT, storage.getId());
                     String remoteMountPath = String.format(
                             "%s:%s",
                             storage.getIp(),
                             StoragePath.ROOT
                     );
-                    Node computeNode = ObjectUtils.copy(server, Node.class);
+                    Node computeNode = util.copy(server, Node.class);
                     sshService.executeCommand(
                             computeNode,
                             String.format("""
@@ -73,7 +67,7 @@ public class ServerSchedule {
 
     @Scheduled(fixedRate = 30_000)
     public void checkVlanPort() {
-        List<VirtualMachineRespVO> vms = virtualMachineRepository.getList();
+        List<VirtualMachineResponse> vms = virtualMachineRepository.getList();
         for(VirtualMachineRespVO vm : vms) {
             if(vm.getComputeServer().getStatus() == Status.INACTIVE.getValue()) return;
             List<PortDTO> ports = portApi.getListByVmId(vm.getId());
@@ -89,43 +83,13 @@ public class ServerSchedule {
         }
     }
 
-//    @Scheduled(fixedRate = 30_000)
-//    public void checkServerProperties() {
-//        List<ComputeServer> computeServers = computeServerRepository.findAllByStatus(Status.ACTIVE.getValue());
-//
-//        for (ComputeServer server : computeServers) {
-//            String command =
-//                    "free -m | awk '/Mem:/ {print $3}' && df -m / | awk 'NR==2 {print $3}'";
-//
-//            String result = sshService.executeCommand(
-//                    ObjectUtils.copy(server, Node.class),
-//                    command
-//            );
-//
-//            String[] lines = result.trim().split("\\R");
-//
-//            float usedRam = Float.parseFloat(lines[0]);
-//            float usedRootDisk = Float.parseFloat(lines[1]);
-//
-//            server.setUsedRam(usedRam);
-//            server.setUsedDisk(usedRootDisk);
-//        }
-//
-//        computeServerRepository.saveAll(computeServers);
-//    }
-
     @Scheduled(fixedRate = 30_000)
     public void checkServerHealth() {
-        List<ComputeServer> computeServers = computeServerRepository.findAll();
-
-        for (ComputeServer server : computeServers) {
-            server.setStatus(sshService.isServerAlive(
-                    ObjectUtils.copy(server, Node.class),
-                    5000
-            ));
+        List<Server> servers = serverRepository.findAllByKeyword(null, null, Status.ACTIVE.getValue());
+        for (Server server : servers) {
+            server.setStatus(sshService.isServerAlive(util.copy(server, Node.class), 5000));
         }
-
-        computeServerRepository.saveAll(computeServers);
+        serverRepository.saveAll(servers);
     }
 
     @Scheduled(fixedRate = 30_000)

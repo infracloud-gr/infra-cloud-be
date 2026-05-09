@@ -57,4 +57,8 @@ public interface Constant {
     String FIX_IP_START = "11.0.0.2";
 
     String FIX_IP_END = "11.255.255.254";
+
+    //Script
+    String PORT_FORWARDING_SCRIPT = "scripts/port-forwarding.sh";
+    String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
 }

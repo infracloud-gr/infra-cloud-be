@@ -14,6 +14,10 @@ import site.viosmash.infra.util.enums.Constant;
 @Accessors(chain = true)
 public class Volume extends BaseEntity {
 
+    private String name;
+
+    private String description;
+
     @Column(name = "size_gb")
     private Integer sizeGB;
 

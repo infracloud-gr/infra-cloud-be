@@ -1,5 +1,6 @@
 package site.viosmash.infra.dto.response;
 
+import jakarta.persistence.Column;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -27,6 +28,10 @@ public class ServerResponse {
 
     private Float usedRam;
 
+    private Integer usedCpu;
+
+    private Float usedDisk;
+
     private Integer status;
 
     private Integer sshPort;
@@ -51,7 +56,7 @@ public class ServerResponse {
 
     public ServerResponse(String id, String ip, String name,
                           String username, String password, Float ram,
-                          Integer cpu, Float rootDisk, Float usedRam,
+                          Integer cpu, Float rootDisk, Float usedRam, Integer usedCpu, Float usedDisk,
                           Integer status, Integer sshPort,
                           String macAddress, String domain) {
         this.id = id;
@@ -63,6 +68,8 @@ public class ServerResponse {
         this.cpu = cpu;
         this.rootDisk = rootDisk;
         this.usedRam = usedRam;
+        this.usedCpu = usedCpu;
+        this.usedDisk = usedDisk;
         this.status = status;
         this.sshPort = sshPort;
         this.macAddress = macAddress;

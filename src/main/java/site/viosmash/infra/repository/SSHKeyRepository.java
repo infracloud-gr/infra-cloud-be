@@ -11,7 +11,7 @@ import site.viosmash.infra.entity.SSHKey;
 public interface SSHKeyRepository extends JpaRepository<SSHKey, String> {
 
     @Query("""
-        SELECT new site.viosmash.controller.ssh.vo.SSHKeyRespVO(
+        SELECT new site.viosmash.infra.dto.response.SSHKeyResponse(
             k.id, k.name, k.privateKey, k.publicKey, k.createdAt
         )
         FROM SSHKey k
@@ -22,7 +22,7 @@ public interface SSHKeyRepository extends JpaRepository<SSHKey, String> {
 
 
     @Query("""
-        SELECT new site.viosmash.controller.ssh.vo.SSHKeyRespVO(
+        SELECT new site.viosmash.infra.dto.response.SSHKeyResponse(
             k.id, k.name, k.privateKey, k.publicKey, k.createdAt
         )
         FROM SSHKey k

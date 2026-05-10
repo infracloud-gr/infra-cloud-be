@@ -24,7 +24,7 @@ public interface FirewallRepository extends JpaRepository<Firewall, String> {
 
 
     @Query("""
-         SELECT new site.viosmash.controller.firewall.vo.firewall.FirewallRespVO(
+         SELECT new site.viosmash.infra.dto.response.FirewallResponse(
             f.id, f.name, f.createdAt, f.description
          )
          FROM Firewall f

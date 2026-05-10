@@ -18,12 +18,12 @@ public class FlavorService {
 
     public void create(FlavorCreateRequest req) {
 
-        Flavor flavor = Exceptional.process(req, info -> {
-            return findByRamAndCpuAndDisk(info.getRam(), info.getVcpu(), info.getRootDisk());
-        }, null);
+        Flavor flavor = this.flavorRepository
+                .findByRamAndVcpuAndRootDisk(req.getRam(), req.getVcpu(), req.getRootDisk())
+                .orElse(null);
 
-        if(flavor != null) {
-            throw exception(500, String.format("""
+        if (flavor != null) {
+            throw new IllegalArgumentException(String.format("""
                     Exists flavor: (ram, vcpu, disk) = (%d, %d, %d)
                     """, req.getRam(), req.getVcpu(), req.getRootDisk()));
         }
@@ -35,45 +35,34 @@ public class FlavorService {
                 .setVcpu(req.getVcpu());
 
         this.flavorRepository.save(flavor);
-        return flavor;
     }
 
     public void update(String id, FlavorUpdateRequest req) {
-        Flavor flavor = this.flavorRepository.findById(id).orElseThrow(() -> exception(404, "not found flavor id: " + id));
+        Flavor flavor = this.flavorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found flavor id: " + id));
 
-        if(req.getName() != null && !req.getName().isEmpty()) {
+        if (req.getName() != null && !req.getName().isEmpty()) {
             flavor.setName(req.getName());
         }
-        if(req.getVcpu() != null) {
+        if (req.getVcpu() != null) {
             flavor.setVcpu(req.getVcpu());
         }
-        if(req.getRam() != null) {
+        if (req.getRam() != null) {
             flavor.setRam(req.getRam());
         }
-        if(req.getRootDisk() != null) {
+        if (req.getRootDisk() != null) {
             flavor.setRootDisk(req.getRootDisk());
         }
 
         this.flavorRepository.save(flavor);
-        return flavor;
     }
 
     public Page<FlavorResponse> getList(Pageable pageable, String keyword) {
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword + "%";
         } else {
             keyword = "%%";
         }
         return flavorRepository.findAllByKeyword(pageable, keyword);
-    }
-
-    public Flavor findByRamAndCpuAndDisk(int ram, int cpu, int disk) {
-        Flavor flavor = this.flavorRepository
-                .findByRamAndVcpuAndRootDisk(ram, cpu, disk)
-                .orElseThrow(() -> exception(400, String.format("""
-                        Not found flavor: (ram, vCpu, disk) = (%d, %d, %d)
-                        """, ram, cpu, disk)));
-        return flavor;
     }
 
     public FlavorResponse getById(String id) {

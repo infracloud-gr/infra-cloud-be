@@ -4,16 +4,22 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.viosmash.infra.agent.Node;
+import site.viosmash.infra.agent.VirtualMachineAgent;
+import site.viosmash.infra.agent.VolumeAgent;
 import site.viosmash.infra.dto.request.VolumeCreatedRequest;
+import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.dto.response.VolumeResponse;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.Volume;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.repository.VolumeRepository;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Status;
 
 
 @Service
@@ -30,6 +36,8 @@ public class VolumeService {
     private final VirtualMachineAgent virtualAgentService;
 
     private final VirtualMachineRepository virtualMachineRepository;
+
+    private final Util util;
 
     @Transactional
     public Volume create(VolumeCreatedRequest req) {
@@ -51,7 +59,7 @@ public class VolumeService {
     public Page<VolumeResponse> getList(Pageable pageable, Integer status, String vmId) {
         String userId = null;
 
-        if(vmId != null && vmId.isEmpty()) {
+        if (vmId != null && vmId.isEmpty()) {
             vmId = null;
         }
 
@@ -59,105 +67,114 @@ public class VolumeService {
     }
 
     public void resize(String volumeId, int sizeGB) {
-        Volume volume = this.volumeRepository.findById(volumeId)
-                .orElseThrow(() -> new ServiceException(404, "not found volume"));
+        Volume volume = this.volumeRepository
+                .findById(volumeId)
+                .orElseThrow(() -> new IllegalArgumentException("not found volume with id: " + volumeId));
 
         volume.resize(sizeGB);
 
         this.volumeRepository.save(volume);
 
-        StorageServer storageServer = this.storageServerRepository
+        Server storageServer = this.serverRepository
                 .findById(volume.getStorageServerId())
-                .orElseThrow(() -> new ServiceException(404, "not found storage server"));
+                .orElseThrow(() -> new IllegalArgumentException("not found storage server"));
 
-        volumeAgent.size(ObjectUtils.copy(storageServer, Node.class), volume.getFullPath(), sizeGB);
+        volumeAgent.size(util.copy(storageServer, Node.class), volume.getFullPath(), sizeGB);
     }
 
     public void delete(String volumeId, Boolean forcedDelete) {
         Volume volume = this.volumeRepository.findById(volumeId)
-                .orElseThrow(() -> new ServiceException(404, "not found volume"));
+                .orElseThrow(() -> new IllegalArgumentException("not found volume"));
 
-        if(volume.getStatus() == VolumeStatus.IN_USE.getValue() && !forcedDelete) {
-            throw new ServiceException(HttpStatus.FORBIDDEN.value(), "volume is used by another machine");
+        if (volume.getStatus() == VolumeStatus.IN_USE.getValue() && !forcedDelete) {
+            throw new IllegalArgumentException("volume is used by another machine");
         }
-        StorageServer storageServer = this.storageServerRepository
+        Server storageServer = this.serverRepository
                 .findById(volume.getStorageServerId())
-                .orElseThrow(() -> new ServiceException(404, "not found storage server"));
+                .orElseThrow(() -> new IllegalArgumentException("not found storage server"));
 
         storageServer.setUsedDisk(storageServer.getUsedDisk() - volume.getSizeGB());
 
 
         this.volumeRepository.delete(volume);
-        this.storageServerRepository.save(storageServer);
-        this.volumeAgent.delete(ObjectUtils.copy(storageServer, Node.class), volume.getFullPath());
+        this.serverRepository.save(storageServer);
+        this.volumeAgent.delete(util.copy(storageServer, Node.class), volume.getFullPath());
     }
 
     public void attach(String volumeId, String vmId) {
         Volume volume = this.volumeRepository
                 .findById(volumeId)
-                .orElseThrow(() -> new ServiceException(404, "not found volume"));
+                .orElseThrow(() -> new IllegalArgumentException("not found volume"));
 
-        if(volume.getStatus() == VolumeStatus.IN_USE.getValue()) {
-            throw new ServiceException(500, "volume has used");
+        if (volume.getStatus() == VolumeStatus.IN_USE.getValue()) {
+            throw new IllegalArgumentException("volume has used");
         }
         volume.setVirtualMachineId(vmId).setStatus(VolumeStatus.IN_USE.getValue());
         this.volumeRepository.save(volume);
 
         checkNfs(volume.getStorageServerId());
 
-        VirtualMachineDTO vm = virtualMachineApi.findById(vmId);
-        virtualAgentService.attachVolume(ObjectUtils.copy(vm.getComputeServer(), Node.class), vmId, volume.getFullPath());
+        VirtualMachineResponse vm = virtualMachineRepository.findOneById(vmId)
+                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
+        virtualAgentService.attachVolume(util.copy(vm.getComputeServer(), Node.class), vmId, volume.getFullPath());
     }
 
     private void checkNfs(String storageServerId) {
-        StorageServer storageServer = this.storageServerRepository.findById(storageServerId)
-                .orElseThrow(() -> new ServiceException(404, "not found storage server"));
-        this.volumeAgent.checkExportNfsHeath(ObjectUtils.copy(storageServer, Node.class));
+        Server storageServer = this.serverRepository
+                .findByIdAndStatus(storageServerId, Status.ACTIVE.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("not found storage server"));
+        this.volumeAgent.checkExportNfsHeath(util.copy(storageServer, Node.class));
     }
 
     public void detach(String volumeId, String vmId) {
 
     }
 
-    public VolumeDTO checkResize(String volumeId, Integer diskSize) {
+    public VolumeResponse checkResize(String volumeId, Integer diskSize) {
+        VolumeResponse volumeDTO = new VolumeResponse();
 
-        VolumeDTO volumeDTO = new VolumeDTO();
-        Volume volume = this.volumeRepository.findById(volumeId)
-                .orElseThrow(() -> exception(404, "not found volume with id: " + volumeId));
+        Volume volume = this.volumeRepository
+                .findById(volumeId)
+                .orElseThrow(() -> new IllegalArgumentException("not found volume with id: " + volumeId));
 
-        StorageServer storage = storageServerRepository.findByIdAndStatus(volume.getStorageServerId(), Status.ACTIVE.getValue());
-        if(storage == null) {
-            throw exception(404, "not found storage server with id: " + volume.getStorageServerId());
+        ServerResponse storage = serverRepository
+                .findOneByIdAndStatus(volume.getStorageServerId(), Status.ACTIVE.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("not found server with id: " + volume.getStorageServerId()));
+
+        if (storage == null) {
+            throw new IllegalArgumentException("not found storage server with id: " + volume.getStorageServerId());
         }
 
         int diff = diskSize - volume.getSizeGB();
         if (storage.getRootDisk() - storage.getUsedDisk() >= diff) {
-            volumeDTO = Util.copyObject(volume, VolumeDTO.class);
+            volumeDTO = util.copy(volume, VolumeResponse.class);
             return volumeDTO;
         } else {
-            StorageServer bestStorage = this.storageServerRepository.findBestStorage(diskSize);
-            if(bestStorage == null) {
-                throw exception(400, "Can't find storage server enough size");
-            }
+            Server bestStorage = this.serverRepository.findBestStorageServerBySize(diskSize)
+                    .orElseThrow(() -> new IllegalArgumentException("Can't find storage server enough size"));
 
             // migrate
             volume.setStorageServerId(bestStorage.getId());
-            volumeDTO.setStorageServer(Util.copyObject(bestStorage, StorageServerDTO.class));
+            volumeDTO.setStorageServer(util.copy(bestStorage, ServerResponse.class));
             volumeDTO.setId(volumeId);
-            volumeDTO.setMountPath(volume.getFullMountPath());
-            volumeDTO.setPath(volume.getFullPath());
             return volumeDTO;
         }
     }
 
     @Transactional
     public void updateSize(String volumeId, Integer diskSize, String storageServerId) {
-        Volume volume = this.volumeRepository.findById(volumeId).orElseThrow(() -> exception(404, "not found volume with id: " + volumeId));
+        Volume volume = this.volumeRepository.findById(volumeId).orElseThrow(() -> new IllegalArgumentException("not found volume with id: " + volumeId));
 
-        StorageServer ss1 = storageServerRepository.findByIdAndStatus(volume.getStorageServerId(), Status.ACTIVE.getValue());
-        StorageServer storageServer = storageServerRepository.findByIdAndStatus(storageServerId, Status.ACTIVE.getValue());
+        Server ss1 = serverRepository.findByIdAndStatus(volume.getStorageServerId(), Status.ACTIVE.getValue())
+                .orElse(null);
+        Server storageServer = serverRepository.findByIdAndStatus(storageServerId, Status.ACTIVE.getValue())
+                .orElse(null);
 
-        if(storageServer == null) {
+        if (ss1 == null && storageServer == null) {
+            throw new IllegalArgumentException("cant update vm size because both server not found");
+        }
+
+        if (storageServer == null) {
             ss1.setUsedDisk(ss1.getUsedDisk() + diskSize - volume.getSizeGB());
         } else {
             storageServer.setUsedDisk(storageServer.getUsedDisk() + diskSize);
@@ -167,7 +184,7 @@ public class VolumeService {
         volume.setSizeGB(diskSize);
 
         this.volumeRepository.save(volume);
-        storageServerRepository.save(ss1);
-        if(storageServer != null) storageServerRepository.save(storageServer);
+        serverRepository.save(ss1);
+        if (storageServer != null) serverRepository.save(storageServer);
     }
 }

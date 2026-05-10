@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.request.FirewallRuleCreateRequest;
+import site.viosmash.infra.dto.request.FirewallRuleUpdateRequest;
 import site.viosmash.infra.dto.request.FirewallUpdateRequest;
 import site.viosmash.infra.dto.response.FirewallRuleResponse;
 import site.viosmash.infra.entity.FirewallRule;
@@ -25,7 +26,7 @@ public class FirewallRuleService {
         return rules;
     }
 
-    public FirewallRule update(String id, FirewallUpdateRequest req) {
+    public FirewallRule update(String id, FirewallRuleUpdateRequest req) {
         FirewallRule firewallRule = this.firewallRuleRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Not found firewall rule with id: " + id));
         return firewallRuleRepository.save(firewallRule);
     }

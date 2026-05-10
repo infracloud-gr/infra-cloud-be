@@ -36,7 +36,7 @@ public class SubnetService {
     }
 
     public Subnet update(String id, SubnetUpdateRequest req) {
-        Subnet subnet = this.subnetRepository.findById(id).orElseThrow(() -> exception(404, "not found subnet"));
+        Subnet subnet = this.subnetRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found subnet"));
         if(req.getName() != null && !req.getName().isEmpty()) {
             subnet.setName(req.getName());
         }

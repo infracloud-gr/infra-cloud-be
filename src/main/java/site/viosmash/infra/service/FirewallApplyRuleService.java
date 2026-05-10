@@ -3,10 +3,13 @@ package site.viosmash.infra.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import site.viosmash.infra.entity.FirewallRule;
-import site.viosmash.infra.entity.VirtualMachine;
+import site.viosmash.infra.agent.Node;
+import site.viosmash.infra.dto.response.FirewallApplyRuleResponse;
+import site.viosmash.infra.dto.response.VirtualMachineResponse;
+import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
-import site.viosmash.infra.util.enums.DeviceType;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.*;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,19 +41,23 @@ public class FirewallApplyRuleService {
 
     private final ServerRepository serverRepository;
 
+    private final Util util;
+
     public void apply(String firewallId, String deviceId, Integer deviceEnum) {
         List<FirewallRule> firewallRules = firewallRuleRepository.findAllByFirewallId(firewallId);
-        if(firewallRules.isEmpty()) return;
+        if (firewallRules.isEmpty()) return;
 
         if (deviceEnum == DeviceType.ROUTER.getValue()) {
-            Router router = routerRepository.findById(deviceId).orElseThrow(() -> exception(404, "not found router with id: " + deviceId));
+            Router router = routerRepository.findById(deviceId).orElseThrow(() -> new IllegalArgumentException("not found router with id: " + deviceId));
             String commands = firewallRules.stream().map(rule -> {
                 return buildCommand(rule, "ip netns exec " + router.getInstanceName() + " ");
             }).collect(Collectors.joining("; "));
 
-            computeServerApi.getList().forEach(server -> {
-                sshService.executeCommand(ObjectUtils.copy(server, Node.class), commands);
-            });
+            List<Server> servers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+            for (Server server : servers) {
+                sshService.executeCommand(util.copy(server, Node.class), commands);
+            }
+
             log.info("Apply firewall for router: {}", commands);
         }
 
@@ -61,19 +68,21 @@ public class FirewallApplyRuleService {
         firewallApplyRulesRepository.save(applyRule);
     }
 
-    public void removeApplyRules(String firewallId, String deviceId, DeviceEnum deviceType) {
+    public void removeApplyRules(String firewallId, String deviceId, DeviceType deviceType) {
 
     }
 
     public void applyNat(String virtualMachineId) {
-        VirtualMachineDTO vm = virtualMachineApi.findById(virtualMachineId);
-        Node node = ObjectUtils.copy(vm.getComputeServer(), Node.class);
+        VirtualMachineResponse vm = virtualMachineRepository
+                .findOneById(virtualMachineId)
+                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + virtualMachineId));
+        Node node = util.copy(vm.getComputeServer(), Node.class);
         Subnet subnet = subnetRepository.findById(vm.getSubnetId())
-                .orElseThrow(() -> exception(404, "not found subnet id: " + vm.getSubnetId()));
+                .orElseThrow(() -> new IllegalArgumentException("not found subnet id: " + vm.getSubnetId()));
         Network net = networkRepository.findById(subnet.getNetworkId())
-                .orElseThrow(() -> new ServiceException(404, "not found network id: " + subnet.getNetworkId()));
+                .orElseThrow(() -> new IllegalArgumentException("not found network id: " + subnet.getNetworkId()));
         Router router = routerRepository.findByNetworkId(net.getId())
-                .orElseThrow(() -> exception(404, "not found router with code: " + "router-network-" + net.getCode()));
+                .orElseThrow(() -> new IllegalArgumentException("not found router with code: " + "router-network-" + net.getCode()));
 
         String scriptPath = "scripts/nat.sh";
         InputStream localScriptStream = FirewallApplyRuleService.class
@@ -89,13 +98,13 @@ public class FirewallApplyRuleService {
         try {
             String routerRandomIp = sshService.executeScript(node, localScriptStream, parameters, "apply-nat.sh");
 
-            while(portRepository.findByIpAndDeviceTypeAndDeviceId(
+            while (portRepository.findByIpAndDeviceTypeAndDeviceId(
                     routerRandomIp,
-                    DeviceEnum.ROUTER.getValue(),
+                    DeviceType.ROUTER.getValue(),
                     router.getId()
             ).isEmpty()) {
                 Port port = new Port().setIp(routerRandomIp)
-                        .setDeviceType(DeviceEnum.ROUTER.getValue())
+                        .setDeviceType(DeviceType.ROUTER.getValue())
                         .setPortType(PortType.NAT.getValue())
                         .setDeviceId(router.getId());
                 portRepository.save(port);
@@ -105,8 +114,8 @@ public class FirewallApplyRuleService {
         }
     }
 
-    public List<FirewallApplyRuleRespVO> getListByDevice(Integer device, String deviceId) {
-        List<FirewallApplyRuleRespVO> firewallApplyRules = firewallApplyRulesRepository.findByDevice(device, deviceId);
+    public List<FirewallApplyRuleResponse> getListByDevice(Integer device, String deviceId) {
+        List<FirewallApplyRuleResponse> firewallApplyRules = firewallApplyRulesRepository.findByDevice(device, deviceId);
         firewallApplyRules.forEach(firewallRule -> {
             firewallRule.setFirewallRules(firewallRuleRepository.findAllByFirewallId(firewallRule.getFirewallId()));
         });
@@ -118,9 +127,9 @@ public class FirewallApplyRuleService {
         String chain = FirewallRuleType.getName(rule.getType());
         String proto = "";
 
-        if (rule.getProtocol() == Protocol.TCP.getValue()) proto = "tcp";
-        else if (rule.getProtocol() == Protocol.UDP.getValue()) proto = "udp";
-        else if (rule.getProtocol() == Protocol.ICMP.getValue()) proto = "icmp";
+        if (rule.getProtocol() == ProtocolType.TCP.getValue()) proto = "tcp";
+        else if (rule.getProtocol() == ProtocolType.UDP.getValue()) proto = "udp";
+        else if (rule.getProtocol() == ProtocolType.ICMP.getValue()) proto = "icmp";
 
         StringBuilder ruleSpec = new StringBuilder();
 

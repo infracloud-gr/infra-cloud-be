@@ -41,6 +41,14 @@ public interface ServerRepository extends JpaRepository<Server, String> {
 
 
     @Query("""
+        SELECT cs
+        FROM Server cs
+        WHERE cs.id = :id
+            AND cs.status = :status
+    """)
+    Optional<Server> findByIdAndStatus(String id, Integer status);
+
+    @Query("""
         SELECT new site.viosmash.infra.dto.response.ServerResponse(
             cs.id,
             cs.ip,
@@ -51,6 +59,8 @@ public interface ServerRepository extends JpaRepository<Server, String> {
             cs.cpu,
             cs.rootDisk,
             cs.usedRam,
+            cs.usedCpu,
+            cs.usedDisk,
             cs.status,
             cs.sshPort,
             cs.macAddress,
@@ -58,8 +68,9 @@ public interface ServerRepository extends JpaRepository<Server, String> {
         )
         FROM Server cs
         WHERE cs.id = :id
+            AND cs.status = :status
     """)
-    ServerResponse findOneById(String id);
+    Optional<ServerResponse> findOneByIdAndStatus(String id, Integer status);
 
     @Query("""
         SELECT c

@@ -66,31 +66,17 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     Optional<VirtualMachineResponse> findOneById(@Param("vmId") String vmId);
 
     @Query("""
-        SELECT new site.viosmash.controller.virutalMachine.vo.VirtualMachineRespVO(
-            vm.id,
-            vm.subnetId,
-            vm.ip,
-            vm.sshPrivateKey,
-            vm.password,
-            new site.viosmash.controller.computeServer.vo.ComputeServerRespVO(
-                cs.id,
-                cs.ip,
-                cs.name,
-                cs.username,
-                cs.password,
-                cs.ram,
-                cs.cpu,
-                cs.rootDisk,
-                cs.usedRam,
-                cs.status,
-                cs.sshPort,
-                cs.macAddress,
-                cs.domain
+        SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
+            vm.id, vm.subnetId, vm.ip, vm.sshPrivateKey, vm.password,
+            new site.viosmash.infra.dto.response.ServerResponse(
+                cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu,
+                cs.rootDisk, cs.usedRam, cs.status, cs.sshPort, cs.macAddress, cs.domain
             )
         )
         FROM VirtualMachine vm
           JOIN ComputeServer cs ON vm.computeServerId = cs.id
-        WHERE vm.status = 1 AND cs.status = 1
+        WHERE (:vmStatus IS NULL OR vm.status = :vmStatus)
+            AND (:serverStatus IS NULL OR cs.status = :serverStatus)
     """)
-    List<VirtualMachineResponse> getList();
+    List<VirtualMachineResponse> findAllByKeyword(Integer vmStatus, Integer serverStatus);
 }

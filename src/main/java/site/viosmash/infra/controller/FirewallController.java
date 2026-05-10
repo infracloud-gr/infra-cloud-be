@@ -11,6 +11,7 @@ import site.viosmash.infra.dto.request.FirewallUpdateRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.FirewallApplyRuleService;
 import site.viosmash.infra.service.FirewallService;
+import site.viosmash.infra.util.enums.DeviceType;
 
 @RestController
 @RequiredArgsConstructor
@@ -73,7 +74,7 @@ public class FirewallController {
     @DeleteMapping("/v1/{firewallId}/applies")
     public CommonResult<Boolean> remove(@PathVariable("firewallId") String firewallId,
                                         @RequestParam("deviceId") String deviceId,
-                                        @RequestParam("deviceType") DeviceEnum deviceEnum) {
+                                        @RequestParam("deviceType") DeviceType deviceEnum) {
         firewallApplyRuleService.removeApplyRules(
                 firewallId,
                 deviceId,

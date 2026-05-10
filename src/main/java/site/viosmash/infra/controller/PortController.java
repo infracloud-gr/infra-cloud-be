@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import site.viosmash.infra.dto.request.PortCreateRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.PortService;
+import site.viosmash.infra.util.enums.DeviceType;
 
 import java.util.List;
 
@@ -21,7 +22,7 @@ public class PortController {
 
     @PostMapping("/v1")
     public ResponseEntity<CommonResult<?>> attach(@Valid @RequestBody PortCreateRequest reqVO) {
-        if(reqVO.getDeviceType() == DeviceEnum.ROUTER) {
+        if(reqVO.getDeviceType() == DeviceType.ROUTER.getValue()) {
             portService.createRouterPort(reqVO.getSubnetId(), reqVO.getDeviceId());
         } else {
             portService.attachNewVMPort(reqVO.getDeviceId(), reqVO.getSubnetId());

@@ -37,7 +37,7 @@ public class PortResponse {
 
     private String cidr;
 
-    private SubnetRespVO subnet;
+    private SubnetResponse subnet;
 
     private String subnetName;
 
@@ -49,7 +49,7 @@ public class PortResponse {
         this.ip = ip;
     }
 
-    public PortResponse(String id, String iface, String macAddress, String ip, SubnetRespVO subnet) {
+    public PortResponse(String id, String iface, String macAddress, String ip, SubnetResponse subnet) {
         this.id = id;
         this.iface = iface;
         this.macAddress = macAddress;

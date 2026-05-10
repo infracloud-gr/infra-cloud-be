@@ -10,7 +10,7 @@ import site.viosmash.infra.agent.NetworkAgentService;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.VMInterfaceConfigRequest;
 import site.viosmash.infra.dto.response.PortResponse;
-import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
@@ -144,11 +144,11 @@ public class PortService {
     @Transactional
     public void delete(String portId) {
         Port port = this.portRepository.findById(portId)
-                .orElseThrow(() -> exception(404, "not found port"));
+                .orElseThrow(() -> new IllegalArgumentException("not found port with id: " + portId));
 
         this.portRepository.deleteById(portId);
 
-        if (port.getDeviceType() == DeviceEnum.ROUTER.getValue()) {
+        if (port.getDeviceType() == DeviceType.ROUTER.getValue()) {
             deletePortRouter(port);
         } else {
 
@@ -158,37 +158,43 @@ public class PortService {
 
     @Transactional
     public void attachNewVMPort(String vmId, String subnetId) {
-        VirtualMachine vm = virtualMachineRepository.findById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id"  + vmId));
+        VirtualMachineResponse vm = virtualMachineRepository
+                .findOneById(vmId)
+                .orElseThrow(() -> new IllegalArgumentException("not found vm with id" + vmId));
 
-        List<VMInterfaceConfig> ifaceConfigs = new ArrayList<>();
-        List<PortRespVO> ports = portRepository.findAllByKeyword(
+        List<VMInterfaceConfigRequest> ifaceConfigs = new ArrayList<>();
+        List<PortResponse> ports = portRepository.findAllByKeyword(
                 vm.getId(),
-                DeviceEnum.VM_INSTANCE.getValue()
+                DeviceType.VM_INSTANCE.getValue(),
+                null
         );
 
         if (!ports.isEmpty()) {
-            for (PortRespVO port : ports) {
-                ifaceConfigs.add(new VMInterfaceConfig()
+            for (PortResponse port : ports) {
+                ifaceConfigs.add(new VMInterfaceConfigRequest()
                         .setIp(port.getIp())
-                        .setOvs(port.getSubnet().getNetwork().getOvsName())
-                        .setMac(port.getMacAddress()).setVlanId(port.getSubnet().getVlanId())
-                        .setGateway(port.getSubnet().getGatewayIp()).setName(port.getIface())
-                        .setDnses(port.getSubnet().getDnsNameServers()));
+                        .setOvs(port.getNetworkOvsName())
+                        .setMac(port.getMacAddress())
+                        .setVlanId(port.getVlanId())
+                        .setGateway(port.getGateway())
+                        .setName(port.getIface())
+                        .setDnses(port.getDomainNameServers()));
             }
         }
 
-        Node node = ObjectUtils.copy(vm.getComputeServer(), Node.class);
+        Node node = util.copy(vm.getComputeServer(), Node.class);
 
-        Subnet attachSubnet = subnetRepository.findById(subnetId)
-                .orElseThrow(() -> new ServiceException(404, "not found subnet: " + subnetId));
+        Subnet attachSubnet = subnetRepository
+                .findById(subnetId)
+                .orElseThrow(() -> new IllegalArgumentException("not found subnet with id: " + subnetId));
 
         Port newPort = createVMPort(attachSubnet.getId(), vmId);
 
 
         Network network = networkRepository.findById(attachSubnet.getNetworkId())
-                .orElseThrow(() -> new ServiceException(404, "not found network"));
+                .orElseThrow(() -> new IllegalArgumentException("not found network with id: " + attachSubnet.getNetworkId()));
 
-        VMInterfaceConfig attachedInterface = new VMInterfaceConfig()
+        VMInterfaceConfigRequest attachedInterface = new VMInterfaceConfigRequest()
                 .setOvs(network.getOvsName())
                 .setDnses(attachSubnet.getDnsNameServers())
                 .setMac(newPort.getMacAddress()).setVlanId(attachSubnet.getVlanId())
@@ -196,8 +202,9 @@ public class PortService {
                 .setIp(newPort.getIp());
         ifaceConfigs.add(attachedInterface);
 
-        Router router = this.routerRepository.findByNetworkId(network.getId())
-                .orElseThrow(() -> new ServiceException(404, "not found router with router for network: " + network.getId()));
+        Router router = this.routerRepository
+                .findByNetworkId(network.getId())
+                .orElseThrow(() -> new IllegalArgumentException("not found router with router for network: " + network.getId()));
 
         //create new interface
         sshService.executeCommand(node, String.format("""
@@ -218,9 +225,9 @@ public class PortService {
         reinitVMInstanceNetwork(ifaceConfigs, node, vm, router.getInstanceName());
     }
 
-    private void reinitVMInstanceNetwork(List<VMInterfaceConfig> ifaceConfigs,
+    private void reinitVMInstanceNetwork(List<VMInterfaceConfigRequest> ifaceConfigs,
                                          Node node,
-                                         VirtualMachineDTO vm,
+                                         VirtualMachineResponse vm,
                                          String networkRouter) {
         String netPlan = generateNetworkConfigContentYml(ifaceConfigs);
 
@@ -276,12 +283,17 @@ public class PortService {
 
     private void deletePortRouter(Port port) {
         Router router = this.routerRepository.findById(port.getDeviceId())
-                .orElseThrow(() -> exception(404, "not found router"));
+                .orElseThrow(() -> new IllegalArgumentException("not found router with id: " + port.getDeviceId()));
 
-        List<ComputeServerDTO> servers = computeServerApi.getList();
-        for (ComputeServerDTO server : servers) {
+        List<Server> servers = serverRepository.findAllByKeyword(
+                ServerType.COMPUTE.getValue(),
+                null,
+                Status.ACTIVE.getValue()
+        );
+
+        for (Server server : servers) {
             networkAgentService.removePortRouter(
-                    ObjectUtils.copy(server, Node.class),
+                    util.copy(server, Node.class),
                     router.getInstanceName(),
                     port.getIface(),
                     "ovs-" + port.getIface()

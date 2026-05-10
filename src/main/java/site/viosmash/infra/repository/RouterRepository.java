@@ -15,7 +15,7 @@ public interface RouterRepository extends JpaRepository<Router, String> {
     Optional<Router> findByNetworkId(String code);
 
     @Query("""
-        SELECT new site.viosmash.controller.router.vo.RouterRespVO(
+        SELECT new site.viosmash.infra.dto.response.RouterResponse(
             r.id, r.name, r.type, n.id, n.name, r.createdAt
         )
         FROM Router r JOIN Network n ON r.networkId = n.id
@@ -26,7 +26,7 @@ public interface RouterRepository extends JpaRepository<Router, String> {
     Page<RouterResponse> findAllByKeyword(Pageable pageable, @Param("keyword") String keyword, @Param("type") Integer type, @Param("user") String user);
 
     @Query("""
-        SELECT new site.viosmash.controller.router.vo.RouterRespVO(
+        SELECT new site.viosmash.infra.dto.response.RouterResponse(
             r.id, r.name, r.type, n.id, n.name, r.createdAt
         )
         FROM Router r JOIN Network n ON r.networkId = n.id

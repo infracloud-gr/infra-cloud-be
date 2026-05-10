@@ -23,13 +23,8 @@ public interface FlavorRepository extends JpaRepository<Flavor, String> {
     Page<FlavorResponse> findAllByKeyword(Pageable pageable, String keyword);
 
     @Query("""
-        SELECT new site.viosmash.controller.flavor.vo.FlavorRespVO(
-            f.id,
-            f.createdAt,
-            f.name,
-            f.vcpu,
-            f.ram,
-            f.rootDisk
+        SELECT new site.viosmash.infra.dto.response.FlavorResponse(
+            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk
         )
         FROM Flavor f
         WHERE f.id = :id

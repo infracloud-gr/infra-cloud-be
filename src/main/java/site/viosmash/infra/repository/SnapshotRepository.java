@@ -23,7 +23,7 @@ public interface SnapshotRepository extends JpaRepository<Snapshot, String> {
     @Query("""
         SELECT COUNT(c.id)
         FROM Snapshot c
-        WHERE c.vmId = :vmId        
+        WHERE c.vmId = :vmId
     """)
     int countByVmId(@Param("vmId") String vmId);
 

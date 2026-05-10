@@ -15,6 +15,7 @@ import site.viosmash.infra.entity.UserOtp;
 import site.viosmash.infra.repository.UserOtpRepository;
 import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.Status;
 
 import java.security.SecureRandom;
@@ -39,7 +40,7 @@ public class UserService {
                 .findByEmail(req.getEmail())
                 .isPresent();
 
-        if(isPresent) {
+        if (isPresent) {
             throw new IllegalArgumentException("Email đã tồn tại trong hệ thống");
         }
 
@@ -55,7 +56,7 @@ public class UserService {
     }
 
     public Page<UserResponse> getList(Pageable pageable, String keyword, Integer roleType, Integer status) {
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
@@ -67,22 +68,26 @@ public class UserService {
         String userId = "";
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("not found user id: " + userId));
 
-        if(!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
+        if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
             throw new IllegalArgumentException("Mật khẩu cũ không hợp lệ");
-        };
+        }
+        ;
 
         user.setPassword(passwordEncoder.encode(req.getNewPassword()));
         this.userRepository.save(user);
     }
 
     public String forgotPassword(String email) {
-        User user = util.validateEmail(email);
-        if(user.getStatus() == Status.INACTIVE.getValue()) {
+        User user = userRepository.findByEmail(email).orElse(null);
+        assert user != null;
+        if (user.getStatus() == Status.INACTIVE.getValue()) {
             throw new IllegalArgumentException("Tài khoản đã bị khóa, bạn không thể lấy lại mật khẩu.");
         }
 
         SecureRandom secureRandom = new SecureRandom();
-        UserOtp otp = new UserOtp().setOtp("")
+        String otpCode = String.format("%06d", secureRandom.nextInt(1_000_000));
+
+        UserOtp otp = new UserOtp().setOtp(otpCode)
                 .setUserId(user.getId())
                 .setExpiredAt(LocalDateTime.now().plusMinutes(5));
 
@@ -93,10 +98,10 @@ public class UserService {
 
     public Boolean validateOtp(String otp) {
         UserOtp userOtp = userOtpRepository.findByOtp(otp)
-                .orElseThrow(() -> exception(404, "Mã otp không hợp lệ"));
+                .orElseThrow(() -> new IllegalArgumentException("Mã otp không hợp lệ"));
 
-        if(userOtp.getExpiredAt().isBefore(LocalDateTime.now())) {
-            throw exception(400, "Mã otp đã hết hạn");
+        if (userOtp.getExpiredAt().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Mã otp đã hết hạn");
         }
         return true;
     }
@@ -104,9 +109,9 @@ public class UserService {
     @Transactional
     public void resetPassword(ResetPasswordRequest req) {
         UserOtp userOtp = userOtpRepository.findByOtp(req.getOtp())
-                .orElseThrow(() -> exception(404, "Mã otp không hợp lệ"));
+                .orElseThrow(() -> new IllegalArgumentException("Mã otp không hợp lệ"));
 
-        User user = userRepository.findById(userOtp.getUserId()).orElseThrow(() -> exception(404, "not found user id: " + userOtp.getUserId()));
+        User user = userRepository.findById(userOtp.getUserId()).orElseThrow(() -> new IllegalArgumentException("not found user id: " + userOtp.getUserId()));
 
         user.setPassword(passwordEncoder.encode(req.getPassword()));
         userOtpRepository.delete(userOtp);

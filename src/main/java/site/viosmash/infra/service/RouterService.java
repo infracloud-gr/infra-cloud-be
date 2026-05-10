@@ -6,12 +6,20 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.viosmash.infra.agent.NetworkAgentService;
+import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.RouterCreateRequest;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.RouterResponse;
 import site.viosmash.infra.entity.Router;
+import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.RouterRepository;
+import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.DeviceType;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,18 +33,16 @@ public class RouterService {
 
     private final RouterRepository routerRepository;
 
-    private final ComputeServerApi computeServerApi;
+    private final ServerRepository serverRepository;
 
     private final PortRepository portRepository;
 
-    private final SshService sshService;
-
-    private final PortService portService;
+    private final Util util;
 
     @Transactional
     public Router create(RouterCreateRequest request) {
         Optional<Router> routerOp = this.routerRepository.findByNetworkId(request.getNetworkId());
-        if(routerOp.isPresent()) return routerOp.get();
+        if (routerOp.isPresent()) return routerOp.get();
 
         Router router = new Router().setName(request.getName())
                 .setType(request.getType())
@@ -47,39 +53,39 @@ public class RouterService {
     }
 
     public Router update(String id, String name) {
-        Router router = routerRepository.findById(id).orElseThrow(() -> exception(404, "not found router with id: " + id));
+        Router router = routerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found router with id: " + id));
 
-        if(name != null && !name.isEmpty()) router.setName(name);
+        if (name != null && !name.isEmpty()) router.setName(name);
 
         this.routerRepository.save(router);
         return router;
     }
 
     public void delete(String id) {
-        Router router = routerRepository.findById(id).orElseThrow(() -> exception(404, "not found router with id: " + id));
+        Router router = routerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found router with id: " + id));
         List<PortResponse> ports = this.portRepository.findAllByKeyword(
                 router.getId(),
-                DeviceEnum.ROUTER.getValue()
+                DeviceType.ROUTER.getValue(),
+                null
         );
 
-        List<String> ovsPeerInterfaces = CollUtils.convertList(ports, port -> {
-            return port.getIface() + "-ovs";
-        });
+        List<String> ovsPeerInterfaces = ports.stream().map(r -> r.getIface() + "-ovs").toList();
 
-        this.portRepository.deleteAllById(CollUtils.convertList(ports, p -> p.getId()));
+        this.portRepository.deleteAllById(ports.stream().map(PortResponse::getId).toList());
         this.routerRepository.delete(router);
-        deleteRouterInComputeServers(ovsPeerInterfaces, router.getInstanceName());
 
+        //should use status: DELETE then scheduled to delete
+        deleteRouterInComputeServers(ovsPeerInterfaces, router.getInstanceName());
     }
 
     public RouterResponse getById(String id) {
         return this.routerRepository.findOneById(id)
-                .orElseThrow(() -> exception(404, "not found router with id: " + id));
+                .orElseThrow(() -> new IllegalArgumentException("not found router with id: " + id));
     }
 
     public Page<RouterResponse> getList(Pageable pageable, String keyword, Integer type) {
         String user = null;
-        if(keyword == null) {
+        if (keyword == null) {
             keyword = "%%";
         } else {
             keyword = "%" + keyword.toLowerCase() + "%";
@@ -88,16 +94,19 @@ public class RouterService {
         return this.routerRepository.findAllByKeyword(pageable, keyword, type, user);
     }
 
-    private void deleteRouterInComputeServers(List<String> ovsPeerInterfaces,
-                                              String routerInstance) {
-        List<ComputeServerDTO> computeServers = computeServerApi.getList();
+    private void deleteRouterInComputeServers(List<String> ovsPeerInterfaces, String routerInstance) {
+        List<Server> computeServers = serverRepository.findAllByKeyword(
+                ServerType.COMPUTE.getValue(),
+                null,
+                Status.ACTIVE.getValue()
+        );
 
-        CollUtils.convertList(computeServers, server -> {
-            return networkAgentService.removeRouter(
-                    ObjectUtils.copy(server, Node.class),
+        for (Server server : computeServers) {
+            networkAgentService.removeRouter(
+                    util.copy(server, Node.class),
                     ovsPeerInterfaces,
                     routerInstance
             );
-        });
+        }
     }
 }

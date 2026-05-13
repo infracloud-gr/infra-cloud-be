@@ -3,7 +3,9 @@ package site.viosmash.infra.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.Data;
+import site.viosmash.infra.util.enums.Constant;
 
 @Table(name = "server")
 @Entity
@@ -55,4 +57,12 @@ public class Server extends BaseEntity {
     private String domain;
 
     private Integer type;
+
+    @Column(name = "is_created_pool")
+    private Boolean isCreatedPool;
+
+    @Transient
+    public String getExportPath() {
+        return String.format("%s/%s", Constant.SERVER_STORAGE_PATH_VOLUME, getId());
+    }
 }

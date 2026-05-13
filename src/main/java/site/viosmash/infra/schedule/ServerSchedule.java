@@ -4,14 +4,18 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
-import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.agent.VolumeAgent;
+import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
+import site.viosmash.infra.entity.CloudImage;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
@@ -32,31 +36,33 @@ public class ServerSchedule {
 
     private final VolumeRepository volumeRepository;
 
+    private final VolumeAgent volumeAgent;
+
     private final CloudImageRepository cloudImageRepository;
 
     private final Util util;
 
-    @Scheduled(fixedRate = 30000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkMountFileSystem() {
         try {
             List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
             List<Server> storageServers = serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue());
 
-            for(Server server : computeServers) {
-                for(Server storage : storageServers) {
-                    String mountPath = String.format(Constant.ROOT_MOUNT, storage.getId());
+            for (Server server : computeServers) {
+                for (Server storage : storageServers) {
+                    String mountPath = String.format(Constant.SERVER_STORAGE_PATH_ROOT_MOUNT, storage.getId());
                     String remoteMountPath = String.format(
                             "%s:%s",
                             storage.getIp(),
-                            StoragePath.ROOT
+                            Constant.SERVER_STORAGE_PATH_ROOT
                     );
                     Node computeNode = util.copy(server, Node.class);
                     sshService.executeCommand(
                             computeNode,
                             String.format("""
-                                    mkdir -p %s
-                                    mount -t nfs %s %s
-                                """, mountPath, remoteMountPath, mountPath)
+                                        mkdir -p %s
+                                        mount -t nfs %s %s
+                                    """, mountPath, remoteMountPath, mountPath)
                     );
                 }
             }
@@ -65,25 +71,28 @@ public class ServerSchedule {
         }
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkVlanPort() {
-        List<VirtualMachineResponse> vms = virtualMachineRepository.getList();
-        for(VirtualMachineRespVO vm : vms) {
-            if(vm.getComputeServer().getStatus() == Status.INACTIVE.getValue()) return;
-            List<PortDTO> ports = portApi.getListByVmId(vm.getId());
-            for(PortDTO port : ports) {
+        List<VirtualMachineResponse> vms = virtualMachineRepository.findAllByKeyword(
+                Status.ACTIVE.getValue(),
+                Status.ACTIVE.getValue()
+        );
+        for (VirtualMachineResponse vm : vms) {
+            if (vm.getComputeServer().getStatus() == Status.INACTIVE.getValue()) return;
+            List<PortResponse> ports = portApi.findAllByKeyword(vm.getId(), DeviceType.VM_INSTANCE.getValue(), null);
+            for (PortResponse port : ports) {
                 sshService.executeCommand(
-                        ObjectUtils.copy(vm.getComputeServer(), Node.class),
+                        util.copy(vm.getComputeServer(), Node.class),
                         String.format("""
-                    OVS_PORT_NAME=$(sudo virsh domiflist %s | awk -v mac=%s '$5==mac {print $1}')
-                    sudo ovs-vsctl set port "$OVS_PORT_NAME" tag=%d
-                    """, vm.getId(), port.getMacAddress(), port.getVlanId())
+                                OVS_PORT_NAME=$(sudo virsh domiflist %s | awk -v mac=%s '$5==mac {print $1}')
+                                sudo ovs-vsctl set port "$OVS_PORT_NAME" tag=%d
+                                """, vm.getId(), port.getMacAddress(), port.getVlanId())
                 );
             }
         }
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkServerHealth() {
         List<Server> servers = serverRepository.findAllByKeyword(null, null, Status.ACTIVE.getValue());
         for (Server server : servers) {
@@ -92,24 +101,28 @@ public class ServerSchedule {
         serverRepository.saveAll(servers);
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${server.network.schedule}")
     public void updateVncToken() {
         String command = """
-            mkdir -p ~/novnc
-            outfile=~/novnc/console
-            : > "$outfile"
-        
-            virsh list --name | sed '/^$/d' | while read -r vm; do
-              display=$(virsh vncdisplay "$vm" | sed -n 's/.*://p')
-              port=$((5900 + display))
-              echo "$vm: 127.0.0.1:$port" >> "$outfile"
-            done
-        """;
+                    mkdir -p ~/novnc
+                    outfile=~/novnc/console
+                    : > "$outfile"
+                
+                    virsh list --name | sed '/^$/d' | while read -r vm; do
+                      display=$(virsh vncdisplay "$vm" | sed -n 's/.*://p')
+                      port=$((5900 + display))
+                      echo "$vm: 127.0.0.1:$port" >> "$outfile"
+                    done
+                """;
 
         try {
-            List<ComputeServer> computeServers = computeServerRepository.findAllByStatus(Status.ACTIVE.getValue());
-            for(ComputeServer server : computeServers) {
-                Node computeNode = ObjectUtils.copy(server, Node.class);
+            List<Server> computeServers = serverRepository.findAllByKeyword(
+                    ServerType.COMPUTE.getValue(),
+                    null,
+                    Status.ACTIVE.getValue()
+            );
+            for (Server server : computeServers) {
+                Node computeNode = util.copy(server, Node.class);
                 sshService.executeCommand(
                         computeNode,
                         String.format(command)
@@ -120,68 +133,77 @@ public class ServerSchedule {
         }
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void autoExportNfs() {
         try {
-            log.info("================ Check export NFS ==================");
-            List<StorageServer> storageServers = storageServerRepository.findAllByStatus(Status.ACTIVE.getValue());
-            for(StorageServer storageServer : storageServers) {
-                Node node = ObjectUtils.copy(storageServer, Node.class);
+            List<Server> storageServers = serverRepository.findAllByKeyword(
+                    ServerType.STORAGE.getValue(),
+                    null,
+                    Status.ACTIVE.getValue()
+            );
+            for (Server storageServer : storageServers) {
+                Node node = util.copy(storageServer, Node.class);
                 sshService.executeCommand(node, String.format("""
-                    mkdir -p %s
-                    echo "%s *(rw,sync,no_subtree_check,no_root_squash)" > /etc/exports  
-                    exportfs -rav                  
-                    """, StoragePath.ROOT, StoragePath.ROOT));
+                        mkdir -p %s
+                        echo "%s *(rw,sync,no_subtree_check,no_root_squash)" > /etc/exports  
+                        exportfs -rav                  
+                        """, Constant.SERVER_STORAGE_PATH_ROOT, Constant.SERVER_STORAGE_PATH_ROOT));
             }
         } catch (Exception ex) {
             log.warn("Some server is down or command is not correct: {}", ex);
         }
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkServerStatus() {
-        List<StorageServer> storageServers = storageServerRepository.findAll();
-        if(CollectionUtils.isEmpty(storageServers)) return;
-        for(StorageServer storageServer : storageServers) {
-            if(storageServer.getStatus() != Status.DELETED.getValue()) {
+        List<Server> storageServers = serverRepository.findAllByKeyword(
+                ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue()
+        );
+        if (CollectionUtils.isEmpty(storageServers)) return;
+
+        for (Server storageServer : storageServers) {
+            if (storageServer.getStatus() != Status.DELETED.getValue()) {
                 storageServer.setStatus(sshService.isServerAlive(
-                        ObjectUtils.copy(storageServer, Node.class),
-                        5000
+                        util.copy(storageServer, Node.class), 5000
                 ));
             }
         }
-        this.storageServerRepository.saveAll(storageServers);
+        this.serverRepository.saveAll(storageServers);
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void createStoragePool() {
-        List<StorageServer> storageServers = storageServerRepository.findAllByStatus(Status.ACTIVE.getValue());
-        if(CollectionUtils.isEmpty(storageServers)) return;
-        for(StorageServer storageServer : storageServers) {
-            if(!(storageServer.getIsCreatedPool() != null && storageServer.getIsCreatedPool())) {
-                volumeAgent.createPool(ObjectUtils.copy(storageServer, Node.class), storageServer.getExportPath());
+        List<Server> storageServers = serverRepository.findAllByKeyword(
+                ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue()
+        );
+        if (CollectionUtils.isEmpty(storageServers)) return;
+
+        for (Server storageServer : storageServers) {
+            if (!(storageServer.getIsCreatedPool() != null && storageServer.getIsCreatedPool())) {
+                volumeAgent.createPool(util.copy(storageServer, Node.class), storageServer.getExportPath());
                 storageServer.setIsCreatedPool(true);
             }
         }
-        this.storageServerRepository.saveAll(storageServers);
+        this.serverRepository.saveAll(storageServers);
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void downloadCloudImage() {
         List<CloudImage> cloudImages = cloudImageRepository.findAll();
         for (CloudImage cloudImage : cloudImages) {
-            if(cloudImage.getIsDownloaded()) continue;
-            StorageServer storageServer = storageServerRepository.findById(cloudImage.getStorageServerDownloadId())
-                    .orElseThrow(() -> exception(404, "Không tìm thấy máy chủ lưu chữ: " + cloudImage.getStorageServerDownloadId()));
-            if(storageServer.getStatus() != Status.ACTIVE.getValue()) continue;
+            if (cloudImage.getIsDownloaded()) continue;
 
-            log.info("Downloading cloud image: {}", cloudImage.getName());
-            Node node = ObjectUtils.copy(storageServer, Node.class);
+            Server storageServer = serverRepository
+                    .findById(cloudImage.getStorageServerDownloadId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ lưu chữ: " + cloudImage.getStorageServerDownloadId()));
+            if (storageServer.getStatus() != Status.ACTIVE.getValue()) continue;
+
+            Node node = util.copy(storageServer, Node.class);
             String command = String.format(
                     """
-                    sudo mkdir -p %s
-                    sudo wget \"%s\" -O \"%s\"
-                    """,
+                            sudo mkdir -p %s
+                            sudo wget \"%s\" -O \"%s\"
+                            """,
                     cloudImage.getDir(),
                     cloudImage.getDownloadUrl(),
                     cloudImage.getFullPath()

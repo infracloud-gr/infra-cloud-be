@@ -2,7 +2,6 @@ package site.viosmash.infra.dto.response;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import site.viosmash.controller.subnet.vo.SubnetRespVO;
 
 import java.util.Arrays;
 import java.util.List;

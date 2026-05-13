@@ -7,7 +7,6 @@ import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.NetworkAgentService;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.response.PortResponse;
-import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
@@ -50,7 +49,7 @@ public class NetworkScheduleJob {
 
     private final Util util;
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkRouter() {
         List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         if (CollectionUtils.isEmpty(computeServers)) return;
@@ -73,13 +72,13 @@ public class NetworkScheduleJob {
         }
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkOvsNetwork() {
         List<Network> networks = this.networkRepository.findAll();
-        for(Network network : networks) {
+        for (Network network : networks) {
             List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
 
-            for(Server compute : computeServers) {
+            for (Server compute : computeServers) {
                 Node node = util.copy(compute, Node.class);
 
                 String scriptPath = "scripts/ovs-libvirt.sh";
@@ -106,7 +105,7 @@ public class NetworkScheduleJob {
 
     private void createPortForwarding(Router router) {
         List<PortForwarding> portForwardings = portForwardingRepository.findAll();
-        for(PortForwarding forwarding : portForwardings) {
+        for (PortForwarding forwarding : portForwardings) {
             String scriptPath = "scripts/port-forwarding.sh";
             InputStream localScriptStream = NetworkScheduleJob.class
                     .getClassLoader()
@@ -170,7 +169,7 @@ public class NetworkScheduleJob {
         }
     }
 
-    @Scheduled(fixedRate = 30_000)
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void autoMountVxlan() {
 
         List<Network> networks = this.networkRepository.findAll();
@@ -193,18 +192,18 @@ public class NetworkScheduleJob {
                     String vxLanInf = "vxlan-" + network.getVxlanId() + "-" + k;
 
                     commands.append(String.format("""
-                        ovs-vsctl add-port %s %s \
-                        -- set interface %s type=vxlan \
-                        options:remote_ip=%s \
-                        options:key=%d \
-                        options:dst_port=4789;
-                        """,
-                                network.getOvsName(),
-                                vxLanInf,
-                                vxLanInf,
-                                target.getIp(),
-                                network.getVxlanId()
-                        ));
+                                    ovs-vsctl add-port %s %s \
+                                    -- set interface %s type=vxlan \
+                                    options:remote_ip=%s \
+                                    options:key=%d \
+                                    options:dst_port=4789;
+                                    """,
+                            network.getOvsName(),
+                            vxLanInf,
+                            vxLanInf,
+                            target.getIp(),
+                            network.getVxlanId()
+                    ));
                 }
 
                 if (commands.length() > 0) {

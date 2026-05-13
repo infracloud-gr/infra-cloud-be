@@ -31,11 +31,11 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
 
     @Query("""
-        SELECT new new site.viosmash.infra.dto.response.VirtualMachineResponse(
+        SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
             vm.id,
             vm.name,
             vm.ram,
-            vm.vCpu,
+            vm.vcpu,
             vm.rootDisk,
             vm.volumeId,
             vm.subnetId,
@@ -43,7 +43,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             vm.status,
             vm.password,
             vm.createdAt,
-            new new site.viosmash.infra.dto.response.ServerResponse(
+            new site.viosmash.infra.dto.response.ServerResponse(
                 cs.id,
                 cs.ip,
                 cs.name,
@@ -53,6 +53,8 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
                 cs.cpu,
                 cs.rootDisk,
                 cs.usedRam,
+                cs.usedCpu,
+                cs.usedDisk,
                 cs.status,
                 cs.sshPort,
                 cs.macAddress,
@@ -60,7 +62,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             )
         )
         FROM VirtualMachine vm
-          JOIN ComputeServer cs ON vm.computeServerId = cs.id
+          JOIN Server cs ON vm.serverId = cs.id
         WHERE vm.id = :vmId
     """)
     Optional<VirtualMachineResponse> findOneById(@Param("vmId") String vmId);
@@ -70,11 +72,11 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             vm.id, vm.subnetId, vm.ip, vm.sshPrivateKey, vm.password,
             new site.viosmash.infra.dto.response.ServerResponse(
                 cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu,
-                cs.rootDisk, cs.usedRam, cs.status, cs.sshPort, cs.macAddress, cs.domain
+                cs.rootDisk, cs.usedRam, cs.usedCpu, cs.usedDisk, cs.status, cs.sshPort, cs.macAddress, cs.domain
             )
         )
         FROM VirtualMachine vm
-          JOIN ComputeServer cs ON vm.computeServerId = cs.id
+          JOIN Server cs ON vm.serverId = cs.id
         WHERE (:vmStatus IS NULL OR vm.status = :vmStatus)
             AND (:serverStatus IS NULL OR cs.status = :serverStatus)
     """)

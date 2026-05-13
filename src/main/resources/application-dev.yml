@@ -13,3 +13,7 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
 server:
   port: 8080
+
+schedule:
+  server:
+    fixed-rate: 30000

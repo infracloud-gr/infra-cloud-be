@@ -20,6 +20,7 @@ import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.repository.VolumeRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Status;
+import site.viosmash.infra.util.enums.VolumeStatus;
 
 
 @Service

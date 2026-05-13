@@ -46,7 +46,6 @@ public class SnapshotController {
     }
 
     @GetMapping("/v1/{id}/revert")
-    @PostMapping
     public CommonResult<?> revert(@PathVariable String id) {
         snapshotService.revert(id);
         return CommonResult.success(null);

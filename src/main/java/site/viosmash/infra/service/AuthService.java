@@ -1,11 +1,11 @@
 package site.viosmash.infra.service;
 
-import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,7 +14,6 @@ import site.viosmash.infra.dto.response.AuthResponse;
 import site.viosmash.infra.dto.response.UserSessionResponse;
 import site.viosmash.infra.entity.User;
 import site.viosmash.infra.entity.UserSession;
-import site.viosmash.infra.repository.UserOtpRepository;
 import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.repository.UserSessionRepository;
 import site.viosmash.infra.util.enums.JwtClaims;
@@ -30,6 +29,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthService {
 
+    @Getter
     private final UserRepository userRepository;
 
     private final UserSessionRepository userSessionRepository;
@@ -97,29 +97,29 @@ public class AuthService {
     }
 
     public AuthResponse refreshAccessToken(String refreshToken, HttpServletRequest request) {
-        ServiceException unauthorizedException = new ServiceException(401, "Unauthorized");
 
         if(System.currentTimeMillis() > (Long)jwtService.extractClaim(JwtClaims.EXPIRED, refreshToken)) {
-            throw unauthorizedException;
+            throw new BadCredentialsException("Refresh token invalid");
         }
 
-        UserSession session = userSessionRepository.findByRefreshJti((String) jwtService.extractClaim(JwtClaims.ID_TOKEN, refreshToken))
-                .orElseThrow(() -> unauthorizedException);
+        UserSession session = userSessionRepository
+                .findByRefreshJti((String) jwtService.extractClaim(JwtClaims.ID_TOKEN, refreshToken))
+                .orElseThrow(() -> new BadCredentialsException("Refresh token invalid"));
 
 
         if(session.getRevoked() || session.getStatus() == Status.INACTIVE.getValue()) {
-            throw unauthorizedException;
+            throw new BadCredentialsException("Refresh token invalid");
         }
 
 
-        User user = userRepository.findById(session.getUserId()).orElseThrow(() -> exception(404, "not found user id: " + session.getUserId()));
+        User user = userRepository.findById(session.getUserId()).orElseThrow(() -> new IllegalArgumentException("not found user id: " + session.getUserId()));
 
         String accessToken = buildAccessToken(user, refreshToken);
 
-        return new AuthRespVO(accessToken, refreshToken, user);
+        return new AuthResponse(accessToken, refreshToken, user);
     }
 
-    @Transactional(rollbackFor = ServiceException.class)
+    @Transactional
     public void logout(String accessToken) {
 
         /**

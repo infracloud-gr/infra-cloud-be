@@ -30,4 +30,8 @@ public class CommonResult <T>{
     public static <T> CommonResult<T> success(Integer code, T data) {
         return success("", code, data);
     }
+
+    public static <T> CommonResult<T> error(String message, Integer code) {
+        return new CommonResult<>(message, code, null);
+    }
 }

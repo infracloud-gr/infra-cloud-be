@@ -37,7 +37,10 @@ public class FirewallRuleService {
     }
 
     public Page<FirewallRuleResponse> getList(Pageable pageable, String firewallId, Integer protocol) {
-        return this.firewallRuleRepository.findAllByFirewallId(pageable, firewallId, protocol);
+        if (firewallId != null && firewallId.isEmpty()) {
+            firewallId = null;
+        }
+        return this.firewallRuleRepository.findAllByKeyword(pageable, firewallId, protocol);
     }
 
     public FirewallRuleResponse getById(String id) {

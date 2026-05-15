@@ -24,11 +24,11 @@ public class FirewallRuleController {
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
-    @GetMapping("/v1/firewall/{firewallId}")
+    @GetMapping("/v1")
     public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
-                                                   @PathVariable("firewallId") String firewallId,
+                                                   @RequestParam(required = false) String firewallId,
                                                    @RequestParam(required = false) Integer protocol) {
-        return ResponseEntity.ok( CommonResult.success(firewallRuleService.getList(pageable, firewallId, protocol)));
+        return ResponseEntity.ok(CommonResult.success(firewallRuleService.getList(pageable, firewallId, protocol)));
     }
 
     @PutMapping("/v1/{id}")

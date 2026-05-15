@@ -20,10 +20,10 @@ public interface FirewallRuleRepository extends JpaRepository<FirewallRule, Stri
             fr.id, fr.firewallId, fr.protocol, fr.type, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
          )
          FROM FirewallRule fr
-         WHERE fr.firewallId = :firewallId
+         WHERE (:firewallId IS NULL OR fr.firewallId = :firewallId)
             AND (:protocol IS NULL OR fr.protocol = :protocol)
     """)
-    Page<FirewallRuleResponse> findAllByFirewallId(Pageable pageable, String firewallId, Integer protocol);
+    Page<FirewallRuleResponse> findAllByKeyword(Pageable pageable, String firewallId, Integer protocol);
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallRuleResponse(

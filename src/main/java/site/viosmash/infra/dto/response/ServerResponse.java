@@ -44,7 +44,7 @@ public class ServerResponse {
 
     public ServerResponse(String id, String ip, String name,
                           Integer status, String macAddress,
-                          Integer sshPort, String domain) {
+                          Integer sshPort, String domain, Integer type) {
         this.id = id;
         this.ip = ip;
         this.name = name;
@@ -52,6 +52,7 @@ public class ServerResponse {
         this.macAddress = macAddress;
         this.sshPort = sshPort;
         this.domain = domain;
+        this.type = type;
     }
 
     public ServerResponse(String id, String ip, String name,

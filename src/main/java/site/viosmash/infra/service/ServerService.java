@@ -23,6 +23,7 @@ public class ServerService {
         server.setIp(req.getIp());
         server.setName(req.getName());
         server.setRam(req.getRam());
+        server.setUsername(req.getUsername());
         server.setDomain(req.getDomain());
         server.setPassword(req.getPassword());
         server.setType(req.getType());

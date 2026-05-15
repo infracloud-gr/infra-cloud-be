@@ -19,7 +19,7 @@ public interface SubnetRepository extends JpaRepository<Subnet, String> {
         FROM Subnet s
         WHERE (LOWER(s.name) LIKE :keyword
                    OR LOWER(s.cidr) LIKE :keyword)
-              AND (:network IS NULL OR s.networkId = :networkId)
+              AND (:networkId IS NULL OR s.networkId = :networkId)
     """)
     Page<SubnetResponse> findAllByKeyword(String networkId, String keyword, Pageable pageable);
 

@@ -21,7 +21,8 @@ public interface ServerRepository extends JpaRepository<Server, String> {
             cs.status,
             cs.macAddress,
             cs.sshPort,
-            cs.domain
+            cs.domain,
+            cs.type
         )
         FROM Server cs
         WHERE (LOWER(cs.name) LIKE :keyword OR cs.ip LIKE :keyword)

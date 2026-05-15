@@ -93,15 +93,6 @@ public class ServerSchedule {
     }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void checkServerHealth() {
-        List<Server> servers = serverRepository.findAllByKeyword(null, null, Status.ACTIVE.getValue());
-        for (Server server : servers) {
-            server.setStatus(sshService.isServerAlive(util.copy(server, Node.class), 5000));
-        }
-        serverRepository.saveAll(servers);
-    }
-
-    @Scheduled(fixedRateString = "${server.network.schedule}")
     public void updateVncToken() {
         String command = """
                     mkdir -p ~/novnc
@@ -155,20 +146,20 @@ public class ServerSchedule {
     }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void checkServerStatus() {
-        List<Server> storageServers = serverRepository.findAllByKeyword(
-                ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue()
+    public void checkServerHealth() {
+        List<Server> servers = serverRepository.findAllByKeyword(
+                null, null, null
         );
-        if (CollectionUtils.isEmpty(storageServers)) return;
+        if (CollectionUtils.isEmpty(servers)) return;
 
-        for (Server storageServer : storageServers) {
-            if (storageServer.getStatus() != Status.DELETED.getValue()) {
-                storageServer.setStatus(sshService.isServerAlive(
-                        util.copy(storageServer, Node.class), 5000
+        for (Server server : servers) {
+            if (server.getStatus() != Status.DELETED.getValue()) {
+                server.setStatus(sshService.isServerAlive(
+                        util.copy(server, Node.class), 5000
                 ));
             }
         }
-        this.serverRepository.saveAll(storageServers);
+        this.serverRepository.saveAll(servers);
     }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")

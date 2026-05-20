@@ -205,4 +205,21 @@ public class ServerSchedule {
         }
         this.cloudImageRepository.saveAll(cloudImages);
     }
+
+    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
+    public void copySshKey() {
+        List<Server> servers = serverRepository.findAllByKeyword(
+                null, null, Status.ACTIVE.getValue()
+        );
+        if (CollectionUtils.isEmpty(servers)) return;
+
+//        for (Server server : servers) {
+//            if (server.getStatus() != Status.DELETED.getValue()) {
+//                server.setStatus(sshService.isServerAlive(
+//                        util.copy(server, Node.class), 5000
+//                ));
+//            }
+//        }
+//        this.serverRepository.saveAll(servers);
+    }
 }

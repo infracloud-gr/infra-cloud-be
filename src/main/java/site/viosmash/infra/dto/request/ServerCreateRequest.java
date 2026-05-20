@@ -13,7 +13,7 @@ public class ServerCreateRequest {
 
     private String password;
 
-    private String sshPrivateKey;
+    private String sshKeyId;
 
     private Float ram;
 

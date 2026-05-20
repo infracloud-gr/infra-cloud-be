@@ -28,4 +28,6 @@ public class ServerUpdateRequest {
     private String domain;
 
     private Integer type;
+
+    private String sshKeyId;
 }

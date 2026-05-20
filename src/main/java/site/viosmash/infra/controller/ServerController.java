@@ -25,7 +25,7 @@ public class ServerController {
     }
 
     @GetMapping("/v1")
-    public ResponseEntity<CommonResult<?>> getList(@PageableDefault()Pageable pageable,
+    public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
                                                    @RequestParam(required = false) Integer type,
                                                    @RequestParam(required = false) String keyword,
                                                    @RequestParam(required = false) Integer status) {

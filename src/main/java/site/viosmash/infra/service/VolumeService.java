@@ -122,7 +122,7 @@ public class VolumeService {
 
     private void checkNfs(String storageServerId) {
         Server storageServer = this.serverRepository
-                .findByIdAndStatus(storageServerId, Status.ACTIVE.getValue())
+                .findById(storageServerId, Status.ACTIVE.getValue())
                 .orElseThrow(() -> new IllegalArgumentException("not found storage server"));
         this.volumeAgent.checkExportNfsHeath(util.copy(storageServer, Node.class));
     }
@@ -166,9 +166,9 @@ public class VolumeService {
     public void updateSize(String volumeId, Integer diskSize, String storageServerId) {
         Volume volume = this.volumeRepository.findById(volumeId).orElseThrow(() -> new IllegalArgumentException("not found volume with id: " + volumeId));
 
-        Server ss1 = serverRepository.findByIdAndStatus(volume.getStorageServerId(), Status.ACTIVE.getValue())
+        Server ss1 = serverRepository.findById(volume.getStorageServerId(), Status.ACTIVE.getValue())
                 .orElse(null);
-        Server storageServer = serverRepository.findByIdAndStatus(storageServerId, Status.ACTIVE.getValue())
+        Server storageServer = serverRepository.findById(storageServerId, Status.ACTIVE.getValue())
                 .orElse(null);
 
         if (ss1 == null && storageServer == null) {

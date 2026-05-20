@@ -29,8 +29,17 @@ public class Server extends BaseEntity {
 
     private String password;
 
+    @Column(name = "ssh_key_id")
+    private String sshKeyId;
+
     @Column(name = "ssh_private_key")
     private String sshPrivateKey;
+
+    @Column(name = "ssh_public_key")
+    private String sshPublicKey;
+
+    @Column(name = "is_key_copied", columnDefinition = "integer default 0")
+    private Integer isKeyCopied;
 
     private Float ram;
 

@@ -40,14 +40,13 @@ public interface ServerRepository extends JpaRepository<Server, String> {
     """)
     List<Server> findAllByKeyword(Integer type, String keyword, Integer status);
 
-
     @Query("""
         SELECT cs
         FROM Server cs
         WHERE cs.id = :id
-            AND cs.status = :status
+            AND (:status IS NULL OR cs.status = :status)
     """)
-    Optional<Server> findByIdAndStatus(String id, Integer status);
+    Optional<Server> findById(String id, Integer status);
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.ServerResponse(

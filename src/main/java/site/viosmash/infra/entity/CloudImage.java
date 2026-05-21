@@ -33,24 +33,7 @@ public class CloudImage extends BaseEntity {
     private String storageServerDownloadId;
 
     @Transient
-    public String getDir() {
-        return Constant.SERVER_STORAGE_PATH_ROOT + Constant.SERVER_STORAGE_PATH_CLOUD_IMAGE;
-    }
-
-    @Transient
-    public String getMountDir() {
-        return  String.format(Constant.SERVER_STORAGE_PATH_ROOT_MOUNT, storageServerDownloadId) + Constant.SERVER_STORAGE_PATH_CLOUD_IMAGE;
-    }
-
-    @Transient
-    public String getFullMountPath() {
-        return String.format("%s/%s", getMountDir(), name);
-    }
-
-    @Transient
     public String getFullPath() {
-        return String.format("%s/%s",
-                getDir(),
-                name);
+        return Constant.STORAGE_SERVER_CLOUD_IMAGE_PATH + "/" + name;
     }
 }

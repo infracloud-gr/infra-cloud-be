@@ -46,9 +46,8 @@ VM_DNS=${11}
 VM_VLAN=${12}
 VM_LIBVIRT_NETWORK=${13}
 VM_DISK_SIZE=${14}
-STORAGE_SERVER=${15}
 
-SEED_ISO="/mnt/${STORAGE_SERVER}/storage-service/iso/${VM_ID}-seed.iso"
+SEED_ISO="/mnt/vm-storage/${VM_ID}-seed.iso"
 
 progress 5 "Initializing VM creation"
 
@@ -64,10 +63,6 @@ qemu-img create \
     -b "$BASE_IMAGE" \
     "$VM_DISK" \
     "${VM_DISK_SIZE}G"
-
-progress 20 "Flattening disk image"
-
-qemu-img rebase -p -b "" "$VM_DISK"
 
 progress 35 "Disk image ready"
 

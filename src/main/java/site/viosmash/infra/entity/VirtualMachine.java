@@ -31,6 +31,9 @@ public class VirtualMachine extends BaseEntity {
     @Column(name = "ssh_private_key")
     private String sshPrivateKey;
 
+    @Column(name = "ssh_public_key")
+    private String sshPublicKey;
+
     @Column(name = "server_id")
     private String serverId;
 

@@ -15,4 +15,6 @@ public class VolumeCreatedRequest {
     private String vmId;
 
     private String description;
+
+    private int type;
 }

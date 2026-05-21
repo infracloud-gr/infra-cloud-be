@@ -48,14 +48,17 @@ public class Server extends BaseEntity {
     @Column(name = "root_disk")
     private Float rootDisk;
 
-    @Column(name = "used_ram")
+    @Column(name = "used_ram", columnDefinition = "double default 0")
     private Float usedRam;
 
-    @Column(name = "used_cpu")
+    @Column(name = "used_cpu", columnDefinition = "integer default 0")
     private Integer usedCpu;
 
-    @Column(name = "used_disk")
+    @Column(name = "used_disk", columnDefinition = "double default 0")
     private Float usedDisk;
+
+    @Column(name = "real_used_disk", columnDefinition = "double default 0")
+    private Float realUsedDisk;
 
     @Column(name = "ssh_port")
     private Integer sshPort;

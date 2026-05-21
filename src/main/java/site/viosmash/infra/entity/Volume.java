@@ -27,18 +27,11 @@ public class Volume extends BaseEntity {
     @Column(name = "virtual_machine_id")
     private String virtualMachineId;
 
-    @Transient
-    public String getFullPath() {
-        return String.format("%s/%s",
-                Constant.SERVER_STORAGE_PATH_ROOT + Constant.SERVER_STORAGE_PATH_VOLUME,
-                getId() + ".qcow2");
-    }
+    private Integer type;
 
     @Transient
-    public String getFullMountPath() {
-        return String.format("%s/%s",
-                String.format(Constant.SERVER_STORAGE_PATH_ROOT_MOUNT + Constant.SERVER_STORAGE_PATH_VOLUME, storageServerId),
-                getId() + ".qcow2");
+    public String getFullPath() {
+        return Constant.STORAGE_SERVER_VM_STORAGE_PATH + "/" + getId() + ".qcow2";
     }
 
     public void resize(int sizeGB) {

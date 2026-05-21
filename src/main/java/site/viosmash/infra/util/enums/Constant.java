@@ -36,6 +36,10 @@ public interface Constant {
 
     String SERVER_STORAGE_PATH_SNAPSHOT =  "/snapshots";
 
+    String STORAGE_SERVER_CLOUD_IMAGE_PATH = "/mnt/cloud-image";
+
+    String STORAGE_SERVER_VM_STORAGE_PATH = "/mnt/vm-storage";
+
     /**
      * %s: id of storage server
      */
@@ -61,4 +65,5 @@ public interface Constant {
     //Script
     String PORT_FORWARDING_SCRIPT = "scripts/port-forwarding.sh";
     String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
+    String VM_CREATE_SCRIPT = "scripts/create-instance-vm.sh";
 }

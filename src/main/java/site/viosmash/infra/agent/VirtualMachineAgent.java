@@ -3,10 +3,14 @@ package site.viosmash.infra.agent;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
+import site.viosmash.infra.mq.event.VmCreatedEvent;
 import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.Status;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,19 +28,17 @@ public class VirtualMachineAgent {
     @Getter
     private final SshService sshService;
 
+    private final ApplicationContext context;
+
     @Async("taskExecutor")
-    public void createInstance(Node node,
-                               VirtualMachineInstanceCreateRequest request,
-                               Executioner successExecution,
-                               Executioner failedExecution) {
-        log.info("Thread: {}", Thread.currentThread().getName());
+    public void createInstance(Node node, VirtualMachineInstanceCreateRequest request) {
+        VmCreatedEvent event = new VmCreatedEvent().setId(request.getId());
         try {
-            String scriptPath = "scripts/createInstance.sh";
             InputStream localScriptStream = VirtualMachineAgent.class
                     .getClassLoader()
-                    .getResourceAsStream(scriptPath);
+                    .getResourceAsStream(Constant.VM_CREATE_SCRIPT);
             String parameters = String.format(
-                    "%s %s %s %d %d %s %s %s %s %s \"%s\" %d %s %d %s",
+                    "%s %s %s %d %d %s %s %s %s %s \"%s\" %d %s %d",
                     request.getId(),
                     request.getName(),
                     request.getPassword(),
@@ -50,22 +52,22 @@ public class VirtualMachineAgent {
                     request.getDomainNameServers().get(0),
                     request.getVlanId(),
                     request.getLibvirtNetwork(),
-                    request.getRootDisk(),
-                    request.getStorageServerId()
+                    request.getRootDisk()
             );
 
 
             String result = sshService.executeScript(node, localScriptStream, parameters, "setup-vm.sh");
-            if (successExecution != null) {
-                successExecution.execute();
-            }
             log.info("[success][VirtualMachineAgent][createInstance](vmInstanceProperties: {})(result: {})", request, result);
-        } catch (Exception ex) {
-            if (failedExecution != null) {
-                failedExecution.execute();
+            if (result.contains("STATUS:SUCCESS")) {
+                event.setStatus(Status.ACTIVE.getValue());
+            } else {
+                event.setStatus(Status.FAILED.getValue());
             }
+        } catch (Exception ex) {
             log.error("[error][VirtualMachineAgent][createInstance](vmInstanceProperties: {})", request);
-            throw new RuntimeException(ex);
+            event.setStatus(Status.FAILED.getValue());
+        } finally {
+            context.publishEvent(event);
         }
     }
 

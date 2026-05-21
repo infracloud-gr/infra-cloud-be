@@ -44,13 +44,16 @@ public class VolumeService {
     public Volume create(VolumeCreatedRequest req) {
 
         Server storageServer = serverRepository.findBestStorageServerBySize(req.getSizeGB())
-                .orElseThrow(() -> new IllegalArgumentException("Not found storage server fit requirements"));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ lưu trữ hợp lệ"));
 
-        Volume volume = new Volume().setSizeGB(req.getSizeGB())
+        Volume volume = new Volume()
+                .setSizeGB(req.getSizeGB())
                 .setStorageServerId(storageServer.getId())
-                .setName(req.getName()).setDescription(req.getDescription());
+                .setName(req.getName())
+                .setType(req.getType())
+                .setDescription(req.getDescription());
 
-        storageServer.setUsedDisk(storageServer.getRootDisk() - volume.getSizeGB());
+        storageServer.setUsedDisk(storageServer.getUsedDisk() + req.getSizeGB());
 
         this.volumeRepository.save(volume);
         this.serverRepository.save(storageServer);

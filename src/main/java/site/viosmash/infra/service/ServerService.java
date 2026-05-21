@@ -33,6 +33,10 @@ public class ServerService {
         server.setMacAddress(req.getMacAddress());
         server.setRootDisk(req.getRootDisk());
         server.setSshPort(req.getSshPort());
+        server.setUsedRam(0f);
+        server.setUsedDisk(0f);
+        server.setUsedCpu(0);
+        server.setRealUsedDisk(0f);
 
         if (req.getSshKeyId() != null && !req.getSshKeyId().isEmpty()) {
             SSHKey sshKey = this.sshKeyRepository.findById(req.getSshKeyId())

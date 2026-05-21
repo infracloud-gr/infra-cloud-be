@@ -20,6 +20,7 @@ import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Status;
+import site.viosmash.infra.util.enums.VolumeType;
 
 import java.io.IOException;
 import java.util.UUID;
@@ -57,6 +58,7 @@ public class VirtualMachineService {
     public void create(VirtualMachineCreateRequest req) {
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
                 .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
+
         Server computeServer = serverRepository.findBestComputeServer(
                 flavor.getVcpu(),
                 flavor.getRam()
@@ -65,6 +67,7 @@ public class VirtualMachineService {
         if (computeServer == null) {
             throw new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo");
         }
+
         VirtualMachine virtualMachine = new VirtualMachine()
                 .setName(req.getName())
                 .setSubnetId(req.getSubnetId())
@@ -78,6 +81,7 @@ public class VirtualMachineService {
         SSHKey sshKey = sshKeyRepository.findById(req.getSshKeyId()).orElse(null);
         if (sshKey != null) {
             virtualMachine.setSshPrivateKey(sshKey.getPrivateKey());
+            virtualMachine.setSshPublicKey(sshKey.getPublicKey());
         }
 
         /**
@@ -94,6 +98,7 @@ public class VirtualMachineService {
 
         Volume volume = volumeService.create(new VolumeCreatedRequest()
                 .setSizeGB(flavor.getRootDisk())
+                .setType(VolumeType.ROOT_DISK.getValue())
                 .setVmId(virtualMachine.getId())
                 .setName("root disk - " + virtualMachine.getId()));
         virtualMachine.setVolumeId(volume.getId());
@@ -101,7 +106,8 @@ public class VirtualMachineService {
         /**
          * path of os cloud image
          */
-        CloudImage cloudImage = cloudImageRepository.findById(req.getCloudImageId())
+        CloudImage cloudImage = cloudImageRepository
+                .findById(req.getCloudImageId())
                 .orElseThrow(() -> new IllegalArgumentException("not found cloud image with id: " + req.getCloudImageId()));
 
         virtualMachineAgent.createInstance(
@@ -109,7 +115,7 @@ public class VirtualMachineService {
                 new VirtualMachineInstanceCreateRequest()
                         .setMac(port.getMacAddress())
                         .setIp(port.getIp())
-                        .setCloudImagePath(cloudImage.getFullMountPath())
+                        .setCloudImagePath(cloudImage.getFullPath())
                         .setGateway(subnet.getGatewayIp())
                         .setName(virtualMachine.getName())
                         .setPassword(virtualMachine.getPassword())
@@ -120,14 +126,7 @@ public class VirtualMachineService {
                         .setDomainNameServers(subnet.getDnsNameServers())
                         .setId(virtualMachine.getId())
                         .setRootDisk(flavor.getRootDisk())
-                        .setStorageServerId(volume.getStorageServerId())
-                        .setRootDiskPath(volume.getFullMountPath()),
-                () -> {
-//                    virtualMachineRepository.updateStatus(virtualMachine.getId(), Status.ACTIVE.getValue());
-                },
-                () -> {
-
-                }
+                        .setRootDiskPath(volume.getFullPath())
         );
 
         Router router = routerService.create(new RouterCreateRequest().setType(1)

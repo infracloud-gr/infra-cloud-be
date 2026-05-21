@@ -178,33 +178,33 @@ public class ServerSchedule {
         this.serverRepository.saveAll(storageServers);
     }
 
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void downloadCloudImage() {
-        List<CloudImage> cloudImages = cloudImageRepository.findAll();
-        for (CloudImage cloudImage : cloudImages) {
-            if (cloudImage.getIsDownloaded()) continue;
-
-            Server storageServer = serverRepository
-                    .findById(cloudImage.getStorageServerDownloadId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ lưu chữ: " + cloudImage.getStorageServerDownloadId()));
-            if (storageServer.getStatus() != Status.ACTIVE.getValue()) continue;
-
-            Node node = util.copy(storageServer, Node.class);
-            String command = String.format(
-                    """
-                            sudo mkdir -p %s
-                            sudo wget \"%s\" -O \"%s\"
-                            """,
-                    cloudImage.getDir(),
-                    cloudImage.getDownloadUrl(),
-                    cloudImage.getFullPath()
-            );
-            sshService.executeCommand(node, command);
-            cloudImage.setIsDownloaded(true);
-            log.info("Downloaded cloud image successfully: {}", cloudImage.getName());
-        }
-        this.cloudImageRepository.saveAll(cloudImages);
-    }
+//    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
+//    public void downloadCloudImage() {
+//        List<CloudImage> cloudImages = cloudImageRepository.findAll();
+//        for (CloudImage cloudImage : cloudImages) {
+//            if (cloudImage.getIsDownloaded()) continue;
+//
+//            Server storageServer = serverRepository
+//                    .findById(cloudImage.getStorageServerDownloadId())
+//                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ lưu chữ: " + cloudImage.getStorageServerDownloadId()));
+//            if (storageServer.getStatus() != Status.ACTIVE.getValue()) continue;
+//
+//            Node node = util.copy(storageServer, Node.class);
+//            String command = String.format(
+//                    """
+//                            sudo mkdir -p %s
+//                            sudo wget \"%s\" -O \"%s\"
+//                            """,
+//                    cloudImage.getDir(),
+//                    cloudImage.getDownloadUrl(),
+//                    cloudImage.getFullPath()
+//            );
+//            sshService.executeCommand(node, command);
+//            cloudImage.setIsDownloaded(true);
+//            log.info("Downloaded cloud image successfully: {}", cloudImage.getName());
+//        }
+//        this.cloudImageRepository.saveAll(cloudImages);
+//    }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void copySshKey() {

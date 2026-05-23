@@ -186,14 +186,7 @@ sudo ovs-vsctl set port "$OVS_PORT_NAME" tag="$VM_VLAN"
 
 progress 90 "Waiting for SSH availability"
 
-for i in {1..60}; do
-
-    if nc -z "$VM_IP" 22; then
-        break
-    fi
-
-    sleep 2
-done
+sleep 120
 
 progress 100 "VM fully initialized"
 

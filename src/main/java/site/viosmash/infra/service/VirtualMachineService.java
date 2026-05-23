@@ -23,7 +23,10 @@ import site.viosmash.infra.util.enums.Status;
 import site.viosmash.infra.util.enums.VolumeType;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -69,7 +72,7 @@ public class VirtualMachineService {
         }
 
         VirtualMachine virtualMachine = new VirtualMachine()
-                .setName(req.getName())
+                .setName(Arrays.stream(Optional.of(req.getName()).orElse(UUID.randomUUID().toString()).split("\\s+")).collect(Collectors.joining("-")))
                 .setSubnetId(req.getSubnetId())
                 .setRam(flavor.getRam())
                 .setRootDisk(flavor.getRootDisk())
@@ -321,5 +324,10 @@ public class VirtualMachineService {
         virtualMachineRepository.save(virtualMachine);
         serverRepository.save(server);
         if (migrateServer != null) serverRepository.save(migrateServer);
+    }
+
+    public void validate(String vmId) {
+        String userId = null;
+        util.validateVM(vmId, userId);
     }
 }

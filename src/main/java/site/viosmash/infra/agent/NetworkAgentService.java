@@ -51,7 +51,7 @@ public class NetworkAgentService {
                                    String ovsName) {
         String commands = String.format("""
                     
-                    
+                    ovs-vsctl del-port %s
                     ip link add %s type veth peer name %s
                    
                     ip link set dev %s address %s
@@ -63,7 +63,7 @@ public class NetworkAgentService {
                     ovs-vsctl add-port %s %s tag=%d
                     ip netns exec %s ip addr add %s dev %s
                 """,
-                iface1, iface2,
+                iface2, iface1, iface2,
                 iface1, mac1,
                 iface1, routerName,
                 routerName, iface1,

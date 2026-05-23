@@ -9,12 +9,10 @@ import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VolumeAgent;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
-import site.viosmash.infra.entity.CloudImage;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
@@ -41,35 +39,6 @@ public class ServerSchedule {
     private final CloudImageRepository cloudImageRepository;
 
     private final Util util;
-
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void checkMountFileSystem() {
-        try {
-            List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
-            List<Server> storageServers = serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue());
-
-            for (Server server : computeServers) {
-                for (Server storage : storageServers) {
-                    String mountPath = String.format(Constant.SERVER_STORAGE_PATH_ROOT_MOUNT, storage.getId());
-                    String remoteMountPath = String.format(
-                            "%s:%s",
-                            storage.getIp(),
-                            Constant.SERVER_STORAGE_PATH_ROOT
-                    );
-                    Node computeNode = util.copy(server, Node.class);
-                    sshService.executeCommand(
-                            computeNode,
-                            String.format("""
-                                        mkdir -p %s
-                                        mount -t nfs %s %s
-                                    """, mountPath, remoteMountPath, mountPath)
-                    );
-                }
-            }
-        } catch (Exception ex) {
-            log.error("Command invalid or server disabled: {}", ex);
-        }
-    }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkVlanPort() {
@@ -125,27 +94,6 @@ public class ServerSchedule {
     }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void autoExportNfs() {
-        try {
-            List<Server> storageServers = serverRepository.findAllByKeyword(
-                    ServerType.STORAGE.getValue(),
-                    null,
-                    Status.ACTIVE.getValue()
-            );
-            for (Server storageServer : storageServers) {
-                Node node = util.copy(storageServer, Node.class);
-                sshService.executeCommand(node, String.format("""
-                        mkdir -p %s
-                        echo "%s *(rw,sync,no_subtree_check,no_root_squash)" > /etc/exports  
-                        exportfs -rav                  
-                        """, Constant.SERVER_STORAGE_PATH_ROOT, Constant.SERVER_STORAGE_PATH_ROOT));
-            }
-        } catch (Exception ex) {
-            log.warn("Some server is down or command is not correct: {}", ex);
-        }
-    }
-
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkServerHealth() {
         List<Server> servers = serverRepository.findAllByKeyword(
                 null, null, null
@@ -160,22 +108,6 @@ public class ServerSchedule {
             }
         }
         this.serverRepository.saveAll(servers);
-    }
-
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void createStoragePool() {
-        List<Server> storageServers = serverRepository.findAllByKeyword(
-                ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue()
-        );
-        if (CollectionUtils.isEmpty(storageServers)) return;
-
-        for (Server storageServer : storageServers) {
-            if (!(storageServer.getIsCreatedPool() != null && storageServer.getIsCreatedPool())) {
-                volumeAgent.createPool(util.copy(storageServer, Node.class), storageServer.getExportPath());
-                storageServer.setIsCreatedPool(true);
-            }
-        }
-        this.serverRepository.saveAll(storageServers);
     }
 
 //    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")

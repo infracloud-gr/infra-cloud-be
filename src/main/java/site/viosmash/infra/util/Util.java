@@ -3,7 +3,12 @@ package site.viosmash.infra.util;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Component;
+import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.entity.VirtualMachine;
+import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.UserRepository;
+import site.viosmash.infra.repository.VirtualMachineRepository;
+import site.viosmash.infra.util.enums.Status;
 
 import java.lang.reflect.Constructor;
 import java.net.InetAddress;
@@ -18,6 +23,10 @@ public class Util {
 
     private final UserRepository userRepository;
 
+    private final VirtualMachineRepository virtualMachineRepository;
+
+    private final ServerRepository serverRepository;
+
     public <T> T copy(Object source, Class<T> targetClass) {
         try {
             Constructor<T> constructor = targetClass.getConstructor();
@@ -27,6 +36,23 @@ public class Util {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    public VirtualMachine validateVM(String vmId, String userId) {
+        VirtualMachine virtualMachine = this.virtualMachineRepository.findById(vmId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo với id: " + vmId));
+
+        if (userId != null && !userId.isEmpty()) {
+            if (!virtualMachine.getCreatedUser().equals(userId)) {
+                throw new IllegalArgumentException("Không tìm thấy máy ảo với id: " + vmId);
+            }
+        }
+        return virtualMachine;
+    }
+
+    public Server validateServer(String id, Integer status) {
+        return serverRepository.findById(id, status)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy server với id: " + id));
     }
 
     public List<String> getUsableIpsInRange(String cidr, String startIp, String endIp) throws UnknownHostException {

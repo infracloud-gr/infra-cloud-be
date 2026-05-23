@@ -56,8 +56,9 @@ public class PortResponse {
         this.subnet = subnet;
     }
 
-    public PortResponse(String id, String networkId, String macAddress, String ip, int vlanId, String gateway, String subnetId, String domainNameServers, String networkLibvirtName, Integer portType, String cidr, String subnetName, String networkOvsName) {
+    public PortResponse(String id, String iface, String networkId, String macAddress, String ip, int vlanId, String gateway, String subnetId, String domainNameServers, String networkLibvirtName, Integer portType, String cidr, String subnetName, String networkOvsName) {
         this.id = id;
+        this.iface = iface;
         this.networkId = networkId;
         this.macAddress = macAddress;
         this.ip = ip;

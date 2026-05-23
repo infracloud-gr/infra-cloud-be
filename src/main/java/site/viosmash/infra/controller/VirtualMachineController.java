@@ -26,9 +26,9 @@ public class VirtualMachineController {
     }
 
     @GetMapping("/v1")
-    public ResponseEntity<CommonResult<?>> getPageVirtualMachine(@PageableDefault() Pageable pageable,
-                                                               @RequestParam(required = false) String keyword,
-                                                               @RequestParam(required = false) Integer status) {
+    public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(required = false) Integer status) {
 
         return ResponseEntity.ok(CommonResult.success(virtualMachineService.getList(pageable, keyword, status)));
     }
@@ -62,9 +62,15 @@ public class VirtualMachineController {
         return ResponseEntity.ok(CommonResult.success(virtualMachineService.console(vmId)));
     }
 
+    @GetMapping("/v1/{id}/validate")
+    public ResponseEntity<CommonResult<?>> validate(@PathVariable("id") String vmId) {
+        virtualMachineService.validate(vmId);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
     @PutMapping("/v1/{id}/config/flavor/{flavorId}")
     public ResponseEntity<CommonResult<?>> updateConfig(@PathVariable("id") String vmId,
-                                                             @PathVariable("flavorId") String flavorId) throws IOException {
+                                                        @PathVariable("flavorId") String flavorId) throws IOException {
         virtualMachineService.updateConfig(vmId, flavorId);
         return ResponseEntity.ok(CommonResult.success(null));
     }

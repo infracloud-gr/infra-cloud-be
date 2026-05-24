@@ -48,7 +48,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(request -> {
                     request.requestMatchers("/api/auth/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
-                            .anyRequest().authenticated();
+                            .anyRequest().permitAll();
                 });
 
         return httpSecurity.build();

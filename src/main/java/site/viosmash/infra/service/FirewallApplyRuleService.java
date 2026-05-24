@@ -84,6 +84,12 @@ public class FirewallApplyRuleService {
         Router router = routerRepository.findByNetworkId(net.getId())
                 .orElseThrow(() -> new IllegalArgumentException("not found router with code: " + "router-network-" + net.getCode()));
 
+        boolean isExistsNat = this.portRepository.findOneByKeyword(
+                        null, null, null, null,
+                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue())
+                .isPresent();
+        if (isExistsNat) return;
+
         String scriptPath = "scripts/nat.sh";
         InputStream localScriptStream = FirewallApplyRuleService.class
                 .getClassLoader()
@@ -98,10 +104,9 @@ public class FirewallApplyRuleService {
         try {
             String routerRandomIp = sshService.executeScript(node, localScriptStream, parameters, "apply-nat.sh");
 
-            while (portRepository.findByIpAndDeviceTypeAndDeviceId(
-                    routerRandomIp,
-                    DeviceType.ROUTER.getValue(),
-                    router.getId()
+            while (portRepository.findOneByKeyword(
+                    null, null, routerRandomIp, null,
+                    DeviceType.ROUTER.getValue(), router.getId(), null
             ).isEmpty()) {
                 Port port = new Port().setIp(routerRandomIp)
                         .setDeviceType(DeviceType.ROUTER.getValue())

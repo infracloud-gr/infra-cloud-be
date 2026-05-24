@@ -50,12 +50,12 @@ public class PortService {
         Subnet subnet = subnetRepository.findById(subnetId).orElseThrow(() -> new IllegalArgumentException("not found subnet: " + subnetId));
 
         String macAddress = util.randomMacAddress().toLowerCase();
-        while (portRepository.findByMacAddress(macAddress).isPresent()) {
+        while (portRepository.findOneByKeyword(null, macAddress, null, null, null, null, null).isPresent()) {
             macAddress = util.randomMacAddress();
         }
 
         String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
-        while (this.portRepository.findByIface(iface).isPresent()) {
+        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null).isPresent()) {
             iface = "_" + UUID.randomUUID().toString().substring(0, 10);
         }
 
@@ -90,10 +90,9 @@ public class PortService {
 
     @Transactional
     public Port createRouterPort(String subnetId, String routerId) {
-        Optional<Port> portOp = portRepository.findAllByDeviceIdAndDeviceTypeAndSubnetId(
-                routerId,
-                DeviceType.ROUTER.getValue(),
-                subnetId
+        Optional<Port> portOp = portRepository.findOneByKeyword(
+                null, null, null, subnetId,
+                DeviceType.ROUTER.getValue(), routerId, null
         );
 
         if (portOp.isPresent()) {
@@ -106,11 +105,11 @@ public class PortService {
 
         List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
-        while (this.portRepository.findByIface(iface).isPresent()) {
+        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null).isPresent()) {
             iface = "_" + UUID.randomUUID().toString().substring(0, 10);
         }
         String mac = util.randomMacAddress();
-        while (this.portRepository.findByMacAddress(mac).isPresent()) {
+        while (this.portRepository.findOneByKeyword(null, mac, null, null, null, null, null).isPresent()) {
             mac = util.randomMacAddress();
         }
         String prefixSubnet = subnet.getCidr().split("/")[1];
@@ -343,6 +342,6 @@ public class PortService {
     }
 
     public Boolean validateExistIp(String ip, String subnetId) {
-        return portRepository.findByIpAndSubnetId(ip, subnetId).isPresent();
+        return portRepository.findOneByKeyword(null, null, ip, subnetId, null, null, null).isPresent();
     }
 }

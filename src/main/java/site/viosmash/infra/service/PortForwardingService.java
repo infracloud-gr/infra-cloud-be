@@ -78,17 +78,17 @@ public class PortForwardingService {
 
         Router router = this.routerRepository.findByNetworkId(network.getId()).orElseThrow(() -> new IllegalArgumentException("not found router by network id: " + network.getId()));
 
-        List<PortResponse> ports = portRepository.findAllByKeyword(router.getId(), DeviceType.ROUTER.getValue(), PortType.NAT.getValue());
-        if (CollectionUtils.isEmpty(ports)) {
-            throw new IllegalArgumentException("nat setup not implemented yet");
-        }
+        Port port = portRepository.findOneByKeyword(
+                        null, null, null, null,
+                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("Nat chưa được cài đặt, vui lòng cài đặt trước"));
 
         String parameters = String.format(
                 "%d %d %s %s %s",
                 req.getServerPort(),
                 req.getVmPort(),
                 router.getInstanceName(),
-                ports.get(0).getIp(),
+                port.getIp(),
                 vm.getIp()
         );
 
@@ -104,7 +104,7 @@ public class PortForwardingService {
         }
 
         portForwarding.setRouterId(router.getId());
-        portForwarding.setRouterPortId(ports.get(0).getId());
+        portForwarding.setRouterPortId(port.getId());
         this.portForwardingRepository.save(portForwarding);
     }
 

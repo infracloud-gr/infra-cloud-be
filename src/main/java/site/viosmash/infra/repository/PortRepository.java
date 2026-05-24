@@ -3,7 +3,6 @@ package site.viosmash.infra.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.entity.Port;
 
@@ -14,7 +13,7 @@ public interface PortRepository extends JpaRepository<Port, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.PortResponse(
-            p.id, p.iface, n.id, p.macAddress, p.ip, s.vlanId, s.gatewayIp,
+            p.id, p.iface, n.id, n.name, p.macAddress, p.ip, s.vlanId, s.gatewayIp,
             s.id, s.dnsNameServers, CONCAT('libvirt-', n.code),
             p.portType, s.cidr, s.name, CONCAT('ovs-', n.code)
         )
@@ -26,17 +25,17 @@ public interface PortRepository extends JpaRepository<Port, String> {
     """)
     List<PortResponse> findAllByKeyword(String deviceId, Integer deviceType, Integer portType);
 
-    Optional<Port> findByIface(String iface);
-
-    Optional<Port> findByMacAddress(String macAddress);
-
-    Optional<Port> findAllByDeviceIdAndDeviceTypeAndSubnetId(String deviceId,
-                                                             Integer deviceType,
-                                                             String subnetId);
-
-    Optional<Port> findByIpAndSubnetId(String ip, String subnetId);
-
-    Optional<Port> findByIpAndDeviceTypeAndDeviceId(String ip, Integer deviceEnum, String id);
+    @Query("""
+        SELECT p
+        FROM Port p
+        WHERE (:iface IS NULL OR p.iface = :iface)
+            AND (:macAddress IS NULL OR p.macAddress = :macAddress)
+            AND (:ip IS NULL OR p.ip = :ip)
+            AND (:subnetId IS NULL OR p.subnetId = :subnetId)
+            AND (:deviceType IS NULL OR (p.deviceType = :deviceType AND p.deviceId = :deviceId))
+            AND (:portType IS NULL OR p.portType = :portType)
+    """)
+    Optional<Port> findOneByKeyword(String iface, String macAddress, String ip, String subnetId, Integer deviceType, String deviceId, Integer portType);
 
     @Modifying
     void deleteAllByDeviceIdAndDeviceType(String vmId, int value);

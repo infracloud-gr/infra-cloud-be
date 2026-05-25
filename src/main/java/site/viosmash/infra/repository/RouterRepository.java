@@ -8,11 +8,20 @@ import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.RouterResponse;
 import site.viosmash.infra.entity.Router;
 
+import javax.swing.text.html.Option;
 import java.util.Optional;
 
 public interface RouterRepository extends JpaRepository<Router, String> {
 
     Optional<Router> findByNetworkId(String code);
+
+    @Query("""
+        SELECT r
+        FROM Router r
+            JOIN Subnet s ON s.networkId = r.networkId
+        WHERE s.id = :subnetId
+    """)
+    Optional<Router> findBySubnetId(String subnetId);
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.RouterResponse(

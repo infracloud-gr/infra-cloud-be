@@ -29,6 +29,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     """)
     Page<VirtualMachineResponse> findAllByKeyword(Pageable pageable, String keyword, Integer status, String userId);
 
+    Optional<VirtualMachine> findByIdAndStatus(String id, int status);
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(

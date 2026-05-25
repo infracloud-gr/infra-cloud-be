@@ -1,14 +1,13 @@
 package site.viosmash.infra.service;
 
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.PortForwardingRequest;
-import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
@@ -16,40 +15,39 @@ import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.PortType;
+import site.viosmash.infra.util.enums.Status;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.List;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class PortForwardingService {
 
+    @Getter
     private final PortRepository portRepository;
 
+    @Getter
     private final PortForwardingRepository portForwardingRepository;
 
+    @Getter
     private final VirtualMachineRepository virtualMachineRepository;
 
     private final SshService sshService;
 
+    @Getter
     private final RouterRepository routerRepository;
-
-    private final SubnetRepository subnetRepository;
-
-    private final NetworkRepository networkRepository;
 
     private final Util util;
 
     @Transactional
-    public void create(PortForwardingRequest req) {
+    public PortForwarding create(PortForwardingRequest req) {
 
         VirtualMachineResponse vm = virtualMachineRepository.findOneById(req.getVmId()).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + req.getVmId()));
 
-        boolean isExists = portForwardingRepository.findByComputeServerIdAndServerPort(
-                vm.getComputeServer().getId(),
-                req.getServerPort()
+        boolean isExists = portForwardingRepository.findOneByKeyword(
+                vm.getComputeServer().getId(), req.getServerPort(), null, null
         ).isPresent();
 
         if (isExists) {
@@ -73,10 +71,7 @@ public class PortForwardingService {
          * ROUTER_IP=$4
          * VM_IP=$5
          */
-        Subnet subnet = subnetRepository.findById(vm.getSubnetId()).orElseThrow(() -> new IllegalArgumentException("not found subnet with id: " + vm.getSubnetId()));
-        Network network = networkRepository.findById(subnet.getNetworkId()).orElseThrow(() -> new IllegalArgumentException("not found network with id: " + subnet.getNetworkId()));
-
-        Router router = this.routerRepository.findByNetworkId(network.getId()).orElseThrow(() -> new IllegalArgumentException("not found router by network id: " + network.getId()));
+        Router router = this.routerRepository.findBySubnetId(vm.getSubnetId()).orElseThrow(() -> new IllegalArgumentException("not found router by subnet id: " + vm.getSubnetId()));
 
         Port port = portRepository.findOneByKeyword(
                         null, null, null, null,
@@ -105,11 +100,12 @@ public class PortForwardingService {
 
         portForwarding.setRouterId(router.getId());
         portForwarding.setRouterPortId(port.getId());
-        this.portForwardingRepository.save(portForwarding);
+        portForwarding.setStatus(req.getStatus() == null ? Status.ACTIVE.getValue() : req.getStatus());
+        return this.portForwardingRepository.save(portForwarding);
     }
 
     public Page<PortForwarding> getList(Pageable pageable, String vmId) {
-        return this.portForwardingRepository.findAllByVmId(pageable, vmId);
+        return this.portForwardingRepository.findAllByKeyword(pageable, vmId);
     }
 
     public void delete(String id) {

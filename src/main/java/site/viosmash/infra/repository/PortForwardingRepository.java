@@ -4,15 +4,31 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import site.viosmash.infra.entity.PortForwarding;
 
 import java.util.Optional;
 
 public interface PortForwardingRepository extends JpaRepository<PortForwarding, String> {
 
-    Optional<PortForwarding> findByComputeServerIdAndServerPort(String computeServerId, int serverPort);
+    @Query("""
+        SELECT p
+        FROM PortForwarding p
+        WHERE (:computeServerId IS NULL OR p.computeServerId = :computeServerId)
+            AND (:serverPort IS NULL OR p.serverPort = :serverPort)
+            AND (:vmPort IS NULL OR p.vmPort = :vmPort)
+            AND (:vmId IS NULL OR p.vmId = :vmId)
+        LIMIT 1
+    """)
+    Optional<PortForwarding> findOneByKeyword(String computeServerId, Integer serverPort, String vmId, Integer vmPort);
 
-    Page<PortForwarding> findAllByVmId(Pageable pageable, String vmId);
+    @Query("""
+        SELECT p
+        FROM PortForwarding p
+        WHERE p.vmId = :vmId
+            AND p.status = 1
+    """)
+    Page<PortForwarding> findAllByKeyword(Pageable pageable, String vmId);
 
     @Modifying
     void deleteAllByVmId(String vmId);

@@ -66,4 +66,6 @@ public interface Constant {
     String PORT_FORWARDING_SCRIPT = "scripts/port-forwarding.sh";
     String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
     String VM_CREATE_SCRIPT = "scripts/create-instance-vm.sh";
+
+    Integer NODE_EXPORTER_PORT = 9100;
 }

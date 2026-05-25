@@ -10,4 +10,6 @@ public class PortForwardingRequest {
     private int vmPort;
 
     private int serverPort;
+
+    private Integer status = 1;
 }

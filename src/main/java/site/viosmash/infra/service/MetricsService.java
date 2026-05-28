@@ -9,7 +9,6 @@ import site.viosmash.infra.entity.Port;
 import site.viosmash.infra.entity.PortForwarding;
 import site.viosmash.infra.entity.Router;
 import site.viosmash.infra.entity.VirtualMachine;
-import site.viosmash.infra.repository.PortForwardingRepository;
 import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.PortType;

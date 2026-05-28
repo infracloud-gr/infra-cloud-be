@@ -19,6 +19,7 @@ import site.viosmash.infra.dto.response.VolumeResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RouterType;
 import site.viosmash.infra.util.enums.Status;
 import site.viosmash.infra.util.enums.VolumeType;
 
@@ -132,7 +133,8 @@ public class VirtualMachineService {
                         .setRootDiskPath(volume.getFullPath())
         );
 
-        Router router = routerService.create(new RouterCreateRequest().setType(1)
+        Router router = routerService.create(new RouterCreateRequest()
+                .setType(RouterType.INTERNAL.getValue())
                 .setNetworkId(subnet.getNetworkId())
                 .setName("internal-router"));
         portService.createRouterPort(subnet.getId(), router.getId());

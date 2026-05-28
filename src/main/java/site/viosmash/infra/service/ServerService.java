@@ -1,0 +1,96 @@
+package site.viosmash.infra.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import site.viosmash.infra.dto.request.ServerCreateRequest;
+import site.viosmash.infra.dto.request.ServerUpdateRequest;
+import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.entity.SSHKey;
+import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.repository.SSHKeyRepository;
+import site.viosmash.infra.repository.ServerRepository;
+
+@Service
+@RequiredArgsConstructor
+public class ServerService {
+
+    private final ServerRepository serverRepository;
+
+    private final SSHKeyRepository sshKeyRepository;
+
+    public void create(ServerCreateRequest req) {
+        Server server = new Server();
+        server.setCpu(req.getCpu());
+        server.setIp(req.getIp());
+        server.setName(req.getName());
+        server.setRam(req.getRam());
+        server.setUsername(req.getUsername());
+        server.setDomain(req.getDomain());
+        server.setPassword(req.getPassword());
+        server.setType(req.getType());
+        server.setMacAddress(req.getMacAddress());
+        server.setRootDisk(req.getRootDisk());
+        server.setSshPort(req.getSshPort());
+        server.setUsedRam(0f);
+        server.setUsedDisk(0f);
+        server.setUsedCpu(0);
+        server.setRealUsedDisk(0f);
+
+        if (req.getSshKeyId() != null && !req.getSshKeyId().isEmpty()) {
+            SSHKey sshKey = this.sshKeyRepository.findById(req.getSshKeyId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ssh key"));
+            server.setSshPrivateKey(sshKey.getPrivateKey());
+            server.setSshPublicKey(sshKey.getPublicKey());
+            server.setSshKeyId(sshKey.getId());
+            server.setIsKeyCopied(0);
+        }
+
+        serverRepository.save(server);
+    }
+
+    public void delete(String id) {
+    }
+
+    public void update(String id, ServerUpdateRequest req) {
+        Server server = this.serverRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ"));
+
+        if(req.getCpu() != null) server.setCpu(req.getCpu());
+        if (req.getIp() != null && !req.getIp().isEmpty()) server.setIp(req.getIp());
+        if (req.getName() != null && !req.getName().isEmpty()) server.setName(req.getName());
+        if (req.getRam() != null) server.setRam(req.getRam());
+        if (req.getUsername() != null && !req.getUsername().isEmpty()) server.setUsername(req.getUsername());
+        if (req.getDomain() != null && !req.getDomain().isEmpty()) server.setDomain(req.getDomain());
+        if (req.getPassword() != null && !req.getPassword().isEmpty()) server.setPassword(req.getPassword());
+        if (req.getType() != null) server.setType(req.getType());
+        if (req.getMacAddress() != null && !req.getMacAddress().isEmpty()) server.setMacAddress(req.getMacAddress());
+        if (req.getRootDisk() != null) server.setRootDisk(req.getRootDisk());
+        if (req.getSshPort() != null) server.setSshPort(req.getSshPort());
+        if (req.getSshKeyId() != null && !req.getSshKeyId().isEmpty()) {
+            SSHKey sshKey = this.sshKeyRepository.findById(req.getSshKeyId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ssh key"));
+            server.setSshPrivateKey(sshKey.getPrivateKey());
+            server.setSshPublicKey(sshKey.getPublicKey());
+            server.setSshKeyId(sshKey.getId());
+            server.setIsKeyCopied(0);
+        }
+        this.serverRepository.save(server);
+    }
+
+    public Page<ServerResponse> getList(Pageable pageable, Integer type, String keyword, Integer status) {
+        if(keyword != null) {
+            keyword = "%" + keyword.toLowerCase() + "%";
+        } else {
+            keyword = "%%";
+        }
+
+        return serverRepository.findAllByKeyword(pageable, type, keyword, status);
+    }
+
+    public Server getById(String id) {
+        return this.serverRepository.findById(id, null).orElse(null);
+    }
+}

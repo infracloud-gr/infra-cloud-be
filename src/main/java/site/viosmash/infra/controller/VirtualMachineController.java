@@ -1,0 +1,77 @@
+package site.viosmash.infra.controller;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
+import site.viosmash.infra.dto.response.CommonResult;
+import site.viosmash.infra.service.VirtualMachineService;
+
+import java.io.IOException;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/virtual-machine")
+public class VirtualMachineController {
+
+    private final VirtualMachineService virtualMachineService;
+
+    @PostMapping("/v1")
+    public ResponseEntity<CommonResult<?>> create(@Valid @RequestBody VirtualMachineCreateRequest req) {
+        virtualMachineService.create(req);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @GetMapping("/v1")
+    public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(required = false) Integer status) {
+
+        return ResponseEntity.ok(CommonResult.success(virtualMachineService.getList(pageable, keyword, status)));
+    }
+
+    @GetMapping("/v1/{id}")
+    public ResponseEntity<CommonResult<?>> getById(@PathVariable("id") String vmId) {
+        return ResponseEntity.ok(CommonResult.success(virtualMachineService.getById(vmId)));
+    }
+
+    @DeleteMapping("/v1/{id}")
+    public ResponseEntity<CommonResult<?>> delete(@PathVariable("id") String vmId) {
+        virtualMachineService.delete(vmId);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @PutMapping("/v1/{id}/turn-on")
+    public ResponseEntity<CommonResult<?>> turnOn(@PathVariable("id") String vmId) {
+        virtualMachineService.turnOn(vmId);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+
+    @PutMapping("/v1/{id}/turn-off")
+    public ResponseEntity<CommonResult<?>> turnOff(@PathVariable("id") String id) {
+        virtualMachineService.turnOff(id);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @GetMapping("/v1/{id}/console")
+    public ResponseEntity<CommonResult<?>> console(@PathVariable("id") String vmId) {
+        return ResponseEntity.ok(CommonResult.success(virtualMachineService.console(vmId)));
+    }
+
+    @GetMapping("/v1/{id}/validate")
+    public ResponseEntity<CommonResult<?>> validate(@PathVariable("id") String vmId) {
+        virtualMachineService.validate(vmId);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @PutMapping("/v1/{id}/config/flavor/{flavorId}")
+    public ResponseEntity<CommonResult<?>> updateConfig(@PathVariable("id") String vmId,
+                                                        @PathVariable("flavorId") String flavorId) throws IOException {
+        virtualMachineService.updateConfig(vmId, flavorId);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+}

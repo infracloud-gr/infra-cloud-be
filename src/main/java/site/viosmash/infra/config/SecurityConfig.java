@@ -47,6 +47,7 @@ public class SecurityConfig {
                 .addFilterBefore(context.getBean(SecurityFilter.class), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(request -> {
                     request.requestMatchers("/api/auth/**").permitAll()
+                            .requestMatchers("/api/sse-event/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
                             .anyRequest().permitAll();
                 });

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.ServerResponse;
+import site.viosmash.infra.dto.response.StatisticCount;
 import site.viosmash.infra.entity.Server;
 
 import java.util.List;
@@ -94,4 +95,12 @@ public interface ServerRepository extends JpaRepository<Server, String> {
         LIMIT 1
     """)
     Optional<Server> findBestStorageServerBySize(int size);
+
+    @Query(value = """
+        SELECT
+            SUM(CASE WHEN s.status = 1 THEN 1 ELSE 0 END),
+            SUM(CASE WHEN s.status = 0 THEN 1 ELSE 0 END)
+        FROM server s
+    """, nativeQuery = true)
+    StatisticCount countServer();
 }

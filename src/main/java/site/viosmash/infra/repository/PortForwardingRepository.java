@@ -18,7 +18,6 @@ public interface PortForwardingRepository extends JpaRepository<PortForwarding, 
             AND (:serverPort IS NULL OR p.serverPort = :serverPort)
             AND (:vmPort IS NULL OR p.vmPort = :vmPort)
             AND (:vmId IS NULL OR p.vmId = :vmId)
-        LIMIT 1
     """)
     Optional<PortForwarding> findOneByKeyword(String computeServerId, Integer serverPort, String vmId, Integer vmPort);
 

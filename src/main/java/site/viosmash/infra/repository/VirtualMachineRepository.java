@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import site.viosmash.infra.dto.response.StatisticCount;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.VirtualMachine;
 
@@ -82,4 +83,25 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             AND (:serverStatus IS NULL OR cs.status = :serverStatus)
     """)
     List<VirtualMachineResponse> findAllByKeyword(Integer vmStatus, Integer serverStatus);
+
+    @Query(value = """
+        SELECT
+            COUNT(vm.id),
+            SUM(CASE WHEN vm.status = 1 THEN 1 ELSE 0 END),
+            SUM(CASE WHEN vm.status = 0 THEN 1 ELSE 0 END),
+            SUM(CASE WHEN vm.status = -2 THEN 1 ELSE 0 END)
+        FROM virtual_machine vm
+    """, nativeQuery = true)
+    StatisticCount countVm();
+
+
+    @Query(value = """
+        SELECT
+            MONTH(vm.created_at) AS month,
+            COUNT(vm.id), 1
+        FROM virtual_machine vm
+        WHERE YEAR(vm.created_at) = :year
+        GROUP BY month
+    """, nativeQuery = true)
+    List<StatisticCount> countByYear(Integer year);
 }

@@ -25,4 +25,11 @@ public interface UserRepository extends JpaRepository<User, String> {
             AND (:status IS NULL OR u.status = :status)
     """)
     Page<UserResponse> findAllByKeyword(Pageable pageable, String keyword, Integer roleType, Integer status);
+
+    @Query("""
+        SELECT COUNT(u.id)
+        FROM User u
+        WHERE u.status = :status
+    """)
+    Integer countByStatus(Integer status);
 }

@@ -20,12 +20,8 @@ public class MetricService {
 
     SseService sseService;
 
-    public List<Metric> getList(Integer machineType, String machineId, String range) {
-        if (range != null && range.isEmpty()) {
-            range = null;
-        }
-
-        return null;
+    public List<Metric> getList(Integer machineType, String machineId) {
+        return metricRepository.findAllByKeyword(machineType, machineId);
     }
 
     public void save(Metric metric) {

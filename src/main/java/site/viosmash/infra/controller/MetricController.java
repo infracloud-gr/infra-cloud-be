@@ -24,8 +24,7 @@ public class MetricController {
 
     @GetMapping("/v1")
     public ResponseEntity<CommonResult<List<Metric>>> getList(@RequestParam String machineId,
-                                                              @RequestParam Integer machineType,
-                                                              @RequestParam(required = false) String range) {
-        return ResponseEntity.ok(CommonResult.success(metricService.getList(machineType, machineId, range)));
+                                                              @RequestParam Integer machineType) {
+        return ResponseEntity.ok(CommonResult.success(metricService.getList(machineType, machineId)));
     }
 }

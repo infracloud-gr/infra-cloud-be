@@ -5,6 +5,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import lombok.Getter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.util.enums.JwtClaims;
 
@@ -14,7 +15,8 @@ import java.util.Map;
 @Service
 public class JwtService {
 
-    private String secretKey = "9a4f2c8d3b7a1e6f45c8a0b3f267d8b1d4e6f3c8a9d2b5f8e3a9c8b5f6v8a3d9";
+    @Value("${jwt.secret-key}")
+    private String secretKey;
 
     public String generateToken(Map<String, Object> claims) {
         String token = Jwts.builder()

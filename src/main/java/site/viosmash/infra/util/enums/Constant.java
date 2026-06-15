@@ -19,31 +19,11 @@ public interface Constant {
 
     String URL_REGEX = "https?://(?:www\\.)?[\\w\\-]+(\\.[\\w\\-]+)+[/#?]?.*";
 
-    // SERVER_STORAGE STORAGE
-    String CLOUD_IMAGE_DEFAULT = "~/server/cloud-images";
-
-    String CLOUD_INIT_DEFAULT = "~/server/cloud-init";
-
-    String VM_LIVE_BACKUP_DEFAULT = "~/server/backup/live";
-
-    String VM_COLD_BACKUP_DEFAULT = "~/server/backup/cold";
-
-    String SERVER_STORAGE_PATH_ROOT = "/var/storage-service";
-
-    String SERVER_STORAGE_PATH_CLOUD_IMAGE ="/cloud-images";
-
-    String SERVER_STORAGE_PATH_VOLUME =  "/volumes";
-
-    String SERVER_STORAGE_PATH_SNAPSHOT =  "/snapshots";
-
     String STORAGE_SERVER_CLOUD_IMAGE_PATH = "/mnt/cloud-image";
 
     String STORAGE_SERVER_VM_STORAGE_PATH = "/mnt/vm-storage";
 
-    /**
-     * %s: id of storage server
-     */
-    String SERVER_STORAGE_PATH_ROOT_MOUNT = "/mnt/%s/storage-service";
+    String DEFAULT_OVS_BRIDGE = "br-int";
 
     //NETWORK
     String ROUTER_PREFIX = "qrouter-%s";
@@ -64,6 +44,8 @@ public interface Constant {
 
     //Script
     String PORT_FORWARDING_SCRIPT = "scripts/port-forwarding.sh";
+
     String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
+
     String VM_CREATE_SCRIPT = "scripts/create-instance-vm.sh";
 }

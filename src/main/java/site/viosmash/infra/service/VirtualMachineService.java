@@ -209,19 +209,6 @@ public class VirtualMachineService {
         return this.virtualMachineRepository.findOneById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
     }
 
-    public String console(String vmId) {
-        VirtualMachineResponse vm = this.virtualMachineRepository.findOneById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
-        String url = "http://";
-        if (vm.getComputeServer().getDomain() != null && !vm.getComputeServer().getDomain().isEmpty()) {
-            url += vm.getComputeServer().getDomain();
-        } else {
-            url += vm.getComputeServer().getIp();
-        }
-
-        url += ":6080/vnc.html?path=?token=" + vmId;
-        return url;
-    }
-
     @Transactional
     public void updateConfig(String vmId, String flavorId) throws IOException {
         Flavor flavor = this.flavorRepository
@@ -272,7 +259,7 @@ public class VirtualMachineService {
                         flavor.getVcpu(),
                         flavor.getRam(),
                         flavor.getRootDisk(),
-                        volume.getFullMountPath()
+                        null
                 );
                 volumeService.updateSize(volume.getId(), flavor.getRootDisk(), volume.getStorageServer().getId());
             } else {

@@ -7,9 +7,7 @@ import java.util.Arrays;
 
 @AllArgsConstructor
 public enum FirewallRuleType {
-    INBOUND(0),
-    OUTBOUND(1),
-    FORWARD(2);
+    INBOUND(0),  OUTBOUND(1),  FORWARD(2);
 
     @Getter
     private final int value;

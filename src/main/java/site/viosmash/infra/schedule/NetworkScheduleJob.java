@@ -90,9 +90,7 @@ public class NetworkScheduleJob {
                     throw new IllegalStateException("Cannot find script: " + scriptPath);
                 }
 
-                String params = String.format("%s %s",
-                        network.getOvsName(),
-                        network.getLibvirtNetworkName());
+                String params = String.format("%s %s", network.getOvsName(), network.getLibvirtNetworkName());
 
                 try {
                     sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");

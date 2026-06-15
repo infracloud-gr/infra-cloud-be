@@ -36,7 +36,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception {
         httpSecurity.cors(cors -> cors.configurationSource(request -> {
                     var corsConfig = new org.springframework.web.cors.CorsConfiguration();
-                    corsConfig.setAllowedOrigins(java.util.List.of("http://localhost:5173", "http://localhost:3000", "https://university.kimchimar3.store"));
+                    corsConfig.setAllowedOrigins(java.util.List.of("*"));
                     corsConfig.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
                     corsConfig.setAllowedHeaders(java.util.List.of("*"));
                     corsConfig.setAllowCredentials(true);
@@ -49,7 +49,8 @@ public class SecurityConfig {
                     request.requestMatchers("/api/auth/**").permitAll()
                             .requestMatchers("/api/sse-event/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
-                            .anyRequest().permitAll();
+                            .requestMatchers("/api/vnc/**").permitAll()
+                            .anyRequest().authenticated();
                 });
 
         return httpSecurity.build();

@@ -69,14 +69,4 @@ public class Server extends BaseEntity {
     private String domain;
 
     private Integer type;
-
-    @Column(name = "is_created_pool")
-    private Boolean isCreatedPool;
-
-
-
-    @Transient
-    public String getExportPath() {
-        return String.format("%s/%s", Constant.SERVER_STORAGE_PATH_VOLUME, getId());
-    }
 }

@@ -1,8 +1,13 @@
 package site.viosmash.infra.schedule;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import site.viosmash.infra.agent.Node;
@@ -17,13 +22,18 @@ import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.MachineType;
 import site.viosmash.infra.util.enums.Status;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class MetricCollectorJob {
@@ -38,11 +48,11 @@ public class MetricCollectorJob {
 
     private final MetricService metricService;
 
-    private final Map<String, CpuSnapshot> VM_CPU_CACHE = new ConcurrentHashMap<>();
+    private final ObjectMapper objectMapper;
 
-    private final Map<String, HostCpuSnapshot> hostCpuCache = new ConcurrentHashMap<>();
+    private final CacheCpuSnapshot CACHE_CPU_SNAPSHOT = new CacheCpuSnapshot();
 
-    @Scheduled(fixedDelay = 30_0000)
+    @Scheduled(fixedDelay = 300_000)
     public void collectVirtualMachine() {
         try {
             List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(Status.ACTIVE.getValue(), Status.ACTIVE.getValue());
@@ -56,7 +66,7 @@ public class MetricCollectorJob {
         }
     }
 
-    @Scheduled(fixedDelay = 30_0000)
+    @Scheduled(fixedDelay = 300_000)
     public void collectServer() {
         List<Server> servers = this.serverRepository.findAllByKeyword(null, null, Status.ACTIVE.getValue());
         for (Server server : servers) {
@@ -164,15 +174,15 @@ public class MetricCollectorJob {
         long idleTotal = idle + iowait;
 
         HostCpuSnapshot current = new HostCpuSnapshot(total, idleTotal);
-        HostCpuSnapshot previous = hostCpuCache.get(nodeId);
-        hostCpuCache.put(nodeId, current);
+        HostCpuSnapshot previous = CACHE_CPU_SNAPSHOT.hostCpuCache.get(nodeId);
+        CACHE_CPU_SNAPSHOT.hostCpuCache.put(nodeId, current);
 
         if (previous == null) {
             return 0;
         }
 
-        long totalDelta = current.getTotal() - previous.getTotal();
-        long idleDelta = current.getIdle() - previous.getIdle();
+        long totalDelta = current.total - previous.total;
+        long idleDelta = current.idle - previous.idle;
 
         if (totalDelta <= 0) {
             return 0;
@@ -184,15 +194,15 @@ public class MetricCollectorJob {
     private double calculateCpuUsage(String vmId, long currentCpuTime, int vcpuCount) {
 
         long now = System.currentTimeMillis();
-        CpuSnapshot previous = VM_CPU_CACHE.get(vmId);
-        VM_CPU_CACHE.put(vmId, new CpuSnapshot(currentCpuTime, now));
+        CpuSnapshot previous = CACHE_CPU_SNAPSHOT.vmCpuCache.get(vmId);
+        CACHE_CPU_SNAPSHOT.vmCpuCache.put(vmId, new CpuSnapshot(currentCpuTime, now));
 
         if (previous == null) {
             return 0;
         }
 
-        long cpuDelta = currentCpuTime - previous.getCpuTime();
-        long timeDeltaMs = now - previous.getTimestamp();
+        long cpuDelta = currentCpuTime - previous.cpuTime;
+        long timeDeltaMs = now - previous.timestamp;
 
         if (cpuDelta <= 0 || timeDeltaMs <= 0) {
             return 0;
@@ -205,19 +215,60 @@ public class MetricCollectorJob {
         return Math.min(usage, 100);
     }
 
-    @Getter
     @AllArgsConstructor
-    private class CpuSnapshot {
-
+    @NoArgsConstructor
+    @Data
+    public static class CpuSnapshot {
         private long cpuTime;
         private long timestamp;
     }
 
-    @Getter
     @AllArgsConstructor
-    public class HostCpuSnapshot {
-
+    @NoArgsConstructor
+    @Data
+    public static class HostCpuSnapshot {
         private long total;
         private long idle;
+    }
+
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Data
+    public static class CacheCpuSnapshot {
+        private Map<String, CpuSnapshot> vmCpuCache = new HashMap<>();
+        private Map<String, HostCpuSnapshot> hostCpuCache = new HashMap<>();
+    }
+
+    @Scheduled(fixedDelay = 300_000)
+    public void backup() {
+        try {
+            Path backupFile = Paths.get("backup", "cpu_cache_snapshot.json");
+            Files.createDirectories(backupFile.getParent());
+            System.out.println("predestroy");
+            objectMapper.writerWithDefaultPrettyPrinter()
+                    .writeValue(backupFile.toFile(), CACHE_CPU_SNAPSHOT);
+
+        } catch (IOException e) {
+            log.warn("Failed to backup CPU cache", e);
+        }
+    }
+
+    @PostConstruct
+    public void restore() {
+        Path backupFile = Paths.get("backup", "cpu_cache_snapshot.json");
+
+        if (!Files.exists(backupFile)) {
+            return;
+        }
+
+        try {
+            CacheCpuSnapshot data = objectMapper.readValue(backupFile.toFile(), new TypeReference<CacheCpuSnapshot>() {
+            });
+            CACHE_CPU_SNAPSHOT.hostCpuCache = data.hostCpuCache;
+            CACHE_CPU_SNAPSHOT.vmCpuCache = data.vmCpuCache;
+
+        } catch (IOException e) {
+            log.warn("Failed to restore CPU cache", e);
+        }
     }
 }

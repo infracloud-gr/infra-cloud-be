@@ -5,8 +5,7 @@ import lombok.Getter;
 
 @AllArgsConstructor
 public enum VolumeStatus {
-    AVAILABLE(1),
-    IN_USE(2);
+    AVAILABLE(1), IN_USE(2);
 
     @Getter
     private final int value;

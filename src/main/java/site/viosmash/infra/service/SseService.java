@@ -1,5 +1,6 @@
 package site.viosmash.infra.service;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -43,5 +44,25 @@ public class SseService {
         }
 
         emitters.removeAll(deadEmitters);
+    }
+
+    @Scheduled(fixedRate = 30_000)
+    public void heartbeat() {
+
+        for (SseEmitter emitter : emitters) {
+
+            try {
+
+                emitter.send(
+                        SseEmitter.event()
+                                .name("ping")
+                                .data("alive")
+                );
+
+            } catch (Exception ex) {
+
+                emitter.complete();
+            }
+        }
     }
 }

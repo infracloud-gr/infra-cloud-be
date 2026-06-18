@@ -57,17 +57,6 @@ public class VirtualMachineController {
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
-    @GetMapping("/v1/{id}/console")
-    public ResponseEntity<CommonResult<?>> console(@PathVariable("id") String vmId) {
-        return ResponseEntity.ok(CommonResult.success(virtualMachineService.console(vmId)));
-    }
-
-    @GetMapping("/v1/{id}/validate")
-    public ResponseEntity<CommonResult<?>> validate(@PathVariable("id") String vmId) {
-        virtualMachineService.validate(vmId);
-        return ResponseEntity.ok(CommonResult.success(null));
-    }
-
     @PutMapping("/v1/{id}/config/flavor/{flavorId}")
     public ResponseEntity<CommonResult<?>> updateConfig(@PathVariable("id") String vmId,
                                                         @PathVariable("flavorId") String flavorId) throws IOException {

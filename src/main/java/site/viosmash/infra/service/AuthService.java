@@ -3,6 +3,7 @@ package site.viosmash.infra.service;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -39,10 +40,12 @@ public class AuthService {
     private final JwtService jwtService;
 
     @Getter
-    private Long accessToken = 5000*60*1000l;
+    @Value("${jwt.access-token}")
+    private Long accessToken;
 
     @Getter
-    private Long refreshToken = 60*60*1000l;
+    @Value("${jwt.refresh-token}")
+    private Long refreshToken;
 
     public AuthResponse login(AuthLoginRequest loginRequest, HttpServletRequest request) {
         User user = userRepository.findByEmail(loginRequest.getUsername()).orElse(null);

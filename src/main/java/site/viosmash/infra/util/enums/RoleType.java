@@ -5,8 +5,7 @@ import lombok.Getter;
 
 @AllArgsConstructor
 public enum RoleType {
-    ADMIN(1),
-    USER(2);
+    ADMIN(1), USER(2);
 
     @Getter
     private final int value;

@@ -5,8 +5,7 @@ import lombok.Getter;
 
 @AllArgsConstructor
 public enum DeviceType {
-    VM_INSTANCE(1),
-    ROUTER(2);
+    VM_INSTANCE(1), ROUTER(2);
 
     @Getter
     private final int value;

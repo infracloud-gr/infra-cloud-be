@@ -5,9 +5,7 @@ import lombok.Getter;
 
 @AllArgsConstructor
 public enum ProtocolType {
-    TCP(1),
-    UDP(2),
-    ICMP(3);
+    TCP(1),  UDP(2), ICMP(3);
 
     @Getter
     private final int value;

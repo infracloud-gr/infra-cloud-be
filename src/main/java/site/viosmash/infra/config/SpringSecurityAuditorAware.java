@@ -22,7 +22,6 @@ public class SpringSecurityAuditorAware implements AuditorAware<String> {
 
         Object principal = authentication.getPrincipal();
 
-
         if (principal instanceof User user) {
             return Optional.of(user.getId());
         }

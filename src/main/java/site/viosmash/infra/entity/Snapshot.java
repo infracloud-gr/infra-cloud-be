@@ -22,18 +22,4 @@ public class Snapshot extends BaseEntity {
     private String storageServerId;
 
     private int size;
-
-    @Transient
-    public String getFullPath() {
-        return String.format("%s/%s",
-                Constant.SERVER_STORAGE_PATH_ROOT + Constant.SERVER_STORAGE_PATH_SNAPSHOT,
-                getId() + ".qcow2");
-    }
-
-    @Transient
-    public String getFullMountPath() {
-        return String.format("%s/%s",
-                String.format(Constant.SERVER_STORAGE_PATH_ROOT_MOUNT + Constant.SERVER_STORAGE_PATH_SNAPSHOT, storageServerId),
-                getId() + ".qcow2");
-    }
 }

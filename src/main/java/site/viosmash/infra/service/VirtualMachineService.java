@@ -175,6 +175,7 @@ public class VirtualMachineService {
     public void turnOff(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
+
         ServerResponse computeServer = serverRepository
                 .findOneByIdAndStatus(virtualMachine.getServerId(), Status.ACTIVE.getValue())
                 .orElseThrow(() -> new IllegalArgumentException("not found server with id: " + virtualMachine.getServerId()));
@@ -189,7 +190,8 @@ public class VirtualMachineService {
     }
 
     public void turnOn(String id) {
-        VirtualMachine virtualMachine = this.virtualMachineRepository.findById(id)
+        VirtualMachine virtualMachine = this.virtualMachineRepository
+                .findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
 
         ServerResponse serverResponse = serverRepository
@@ -206,130 +208,38 @@ public class VirtualMachineService {
     }
 
     public VirtualMachineResponse getById(String vmId) {
-        return this.virtualMachineRepository.findOneById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
-    }
-
-    public String console(String vmId) {
-        VirtualMachineResponse vm = this.virtualMachineRepository.findOneById(vmId).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
-        String url = "http://";
-        if (vm.getComputeServer().getDomain() != null && !vm.getComputeServer().getDomain().isEmpty()) {
-            url += vm.getComputeServer().getDomain();
-        } else {
-            url += vm.getComputeServer().getIp();
-        }
-
-        url += ":6080/vnc.html?path=?token=" + vmId;
-        return url;
+        return this.virtualMachineRepository
+                .findOneById(vmId)
+                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
     }
 
     @Transactional
     public void updateConfig(String vmId, String flavorId) throws IOException {
         Flavor flavor = this.flavorRepository
                 .findById(flavorId)
-                .orElseThrow(() -> new IllegalArgumentException("not found flavor with id: " + flavorId));
-        VirtualMachine virtualMachine = virtualMachineRepository.findById(vmId)
-                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cấu hình: " + flavorId));
+
+        VirtualMachine virtualMachine = virtualMachineRepository
+                .findById(vmId)
+                .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo" + vmId));
 
         if (virtualMachine.getRam().equals(flavor.getRam())
                 && virtualMachine.getVcpu().equals(flavor.getVcpu())
                 && virtualMachine.getRootDisk().equals(flavor.getRootDisk())) {
-            throw new IllegalArgumentException("Config must be different");
+            throw new IllegalArgumentException("Cấu hình phải khác với cấu hình ban đầu");
         }
 
         if (flavor.getRootDisk() < virtualMachine.getRootDisk()) {
-            throw new IllegalArgumentException("Disk shrinking is not supported");
+            throw new IllegalArgumentException("Cấu hình volume không được nhỏ hơn cấu hình trước đó");
         }
-
 
         Server server = serverRepository
                 .findById(virtualMachine.getServerId())
-                .orElseThrow(() -> new IllegalArgumentException("not found server with id: " + virtualMachine.getServerId()));
+                .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ tính toán: " + virtualMachine.getServerId()));
 
         int diffRam = flavor.getRam() - virtualMachine.getRam();
         int diffCpu = flavor.getVcpu() - virtualMachine.getVcpu();
-
-        VolumeResponse volume = volumeService.checkResize(virtualMachine.getVolumeId(), flavor.getRootDisk());
-
-        Server migrateServer = null;
-        if (!(server.getRam() - server.getUsedRam() >= diffRam && server.getCpu() - server.getUsedRam() >= diffCpu)) {
-            migrateServer = serverRepository.findBestComputeServer(
-                    flavor.getVcpu(),
-                    flavor.getRam()
-            );
-
-            if (migrateServer == null) {
-                throw new IllegalArgumentException("Cập nhật thất bại, không tìm thấy máy chủ phù hợp");
-            }
-        }
-
-        if (migrateServer == null) {
-            // storage server doesn't enough
-            if (volume.getStorageServer() != null) {
-                virtualMachineAgent.updateConfig(
-                        util.copy(server, Node.class),
-                        VirtualMachineService.class.getResourceAsStream("/scripts/update-config-2.sh"),
-                        virtualMachine.getId(),
-                        flavor.getVcpu(),
-                        flavor.getRam(),
-                        flavor.getRootDisk(),
-                        volume.getFullMountPath()
-                );
-                volumeService.updateSize(volume.getId(), flavor.getRootDisk(), volume.getStorageServer().getId());
-            } else {
-                //update config1
-                virtualMachineAgent.updateConfig(
-                        util.copy(server, Node.class),
-                        VirtualMachineService.class.getResourceAsStream("/scripts/update-config-1.sh"),
-                        virtualMachine.getId(),
-                        flavor.getVcpu(),
-                        flavor.getRam(),
-                        flavor.getRootDisk()
-                );
-                volumeService.updateSize(volume.getId(), flavor.getRootDisk(), null);
-            }
-            server.setUsedRam(server.getUsedRam() + diffRam);
-            server.setUsedCpu(server.getUsedCpu() + diffCpu);
-        } else {
-            if (volume.getStorageServer() != null) {
-                //update config1
-                virtualMachineAgent.updateConfig(
-                        util.copy(server, Node.class),
-                        VirtualMachineService.class.getResourceAsStream("/scripts/update-config-3.sh"),
-                        virtualMachine.getId(),
-                        flavor.getVcpu(),
-                        flavor.getRam(),
-                        flavor.getRootDisk()
-                );
-            } else {
-                //update config1
-                virtualMachineAgent.updateConfig(
-                        util.copy(server, Node.class),
-                        VirtualMachineService.class.getResourceAsStream("/scripts/update-config-3.sh"),
-                        virtualMachine.getId(),
-                        flavor.getVcpu(),
-                        flavor.getRam(),
-                        flavor.getRootDisk(),
-                        migrateServer.getIp()
-                );
-                volumeService.updateSize(volume.getId(), flavor.getRootDisk(), null);
-            }
-            server.setUsedRam(server.getUsedRam() - virtualMachine.getRam());
-            server.setUsedCpu(server.getUsedCpu() - virtualMachine.getVcpu());
-            migrateServer.setUsedCpu(flavor.getVcpu());
-            migrateServer.setUsedRam(Float.valueOf(flavor.getRam()));
-            virtualMachine.setServerId(migrateServer.getId());
-        }
-
-        virtualMachine.setRam(flavor.getRam());
-        virtualMachine.setVcpu(flavor.getVcpu());
-        virtualMachine.setRootDisk(flavor.getRootDisk());
-        virtualMachineRepository.save(virtualMachine);
-        serverRepository.save(server);
-        if (migrateServer != null) serverRepository.save(migrateServer);
-    }
-
-    public void validate(String vmId) {
-        String userId = null;
-        util.validateVM(vmId, userId);
     }
 }

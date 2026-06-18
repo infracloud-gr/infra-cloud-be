@@ -38,20 +38,23 @@ public class ServerResponse {
 
     private String macAddress;
 
-    private String domain;
+    private String privateDomain;
+
+    private String publicDomain;
 
     private Integer type;
 
     public ServerResponse(String id, String ip, String name,
                           Integer status, String macAddress,
-                          Integer sshPort, String domain, Integer type) {
+                          Integer sshPort, String privateDomain, String publicDomain, Integer type) {
         this.id = id;
         this.ip = ip;
         this.name = name;
         this.status = status;
         this.macAddress = macAddress;
         this.sshPort = sshPort;
-        this.domain = domain;
+        this.privateDomain = privateDomain;
+        this.publicDomain = publicDomain;
         this.type = type;
     }
 
@@ -59,7 +62,7 @@ public class ServerResponse {
                           String username, String password, Float ram,
                           Integer cpu, Float rootDisk, Float usedRam, Integer usedCpu, Float usedDisk,
                           Integer status, Integer sshPort,
-                          String macAddress, String domain) {
+                          String macAddress, String privateDomain, String publicDomain) {
         this.id = id;
         this.ip = ip;
         this.name = name;
@@ -74,6 +77,7 @@ public class ServerResponse {
         this.status = status;
         this.sshPort = sshPort;
         this.macAddress = macAddress;
-        this.domain = domain;
+        this.privateDomain = privateDomain;
+        this.publicDomain = publicDomain;
     }
 }

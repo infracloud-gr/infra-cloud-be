@@ -13,3 +13,12 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
 server:
   port: 8080
+
+jwt:
+  secret-key: ${JWT_SECRET_KEY}
+  access-token: ${JWT_ACCESS_TOKEN}
+  refresh-token: ${JWT_REFRESH_TOKEN}
+
+schedule:
+  server:
+    fixed-rate: 30000

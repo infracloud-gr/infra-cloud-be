@@ -27,12 +27,15 @@ public class ServerService {
         server.setName(req.getName());
         server.setRam(req.getRam());
         server.setUsername(req.getUsername());
-        server.setDomain(req.getDomain());
+        server.setPublicDomain(req.getPrivateDomain());
         server.setPassword(req.getPassword());
         server.setType(req.getType());
         server.setMacAddress(req.getMacAddress());
         server.setRootDisk(req.getRootDisk());
         server.setSshPort(req.getSshPort());
+        server.setPublicIp(req.getPublicIp());
+        server.setPublicDomain(req.getPublicDomain());
+        server.setPrivateDomain(req.getPrivateDomain());
         server.setUsedRam(0f);
         server.setUsedDisk(0f);
         server.setUsedCpu(0);
@@ -59,16 +62,27 @@ public class ServerService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ"));
 
         if(req.getCpu() != null) server.setCpu(req.getCpu());
+
         if (req.getIp() != null && !req.getIp().isEmpty()) server.setIp(req.getIp());
+
         if (req.getName() != null && !req.getName().isEmpty()) server.setName(req.getName());
+
         if (req.getRam() != null) server.setRam(req.getRam());
+
         if (req.getUsername() != null && !req.getUsername().isEmpty()) server.setUsername(req.getUsername());
-        if (req.getDomain() != null && !req.getDomain().isEmpty()) server.setDomain(req.getDomain());
+
+        if (req.getDomain() != null && !req.getDomain().isEmpty()) server.setPublicDomain(req.getDomain());
+
         if (req.getPassword() != null && !req.getPassword().isEmpty()) server.setPassword(req.getPassword());
+
         if (req.getType() != null) server.setType(req.getType());
+
         if (req.getMacAddress() != null && !req.getMacAddress().isEmpty()) server.setMacAddress(req.getMacAddress());
+
         if (req.getRootDisk() != null) server.setRootDisk(req.getRootDisk());
+
         if (req.getSshPort() != null) server.setSshPort(req.getSshPort());
+
         if (req.getSshKeyId() != null && !req.getSshKeyId().isEmpty()) {
             SSHKey sshKey = this.sshKeyRepository.findById(req.getSshKeyId())
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ssh key"));
@@ -77,6 +91,13 @@ public class ServerService {
             server.setSshKeyId(sshKey.getId());
             server.setIsKeyCopied(0);
         }
+
+        if (req.getPublicIp() != null && !req.getPublicIp().isEmpty()) server.setPublicIp(req.getPublicIp());
+
+        if (req.getPrivateDomain() != null && !req.getPrivateDomain().isEmpty()) server.setPrivateDomain(req.getPrivateDomain());
+
+        if (req.getPublicDomain() != null && !req.getPublicDomain().isEmpty()) server.setPublicDomain(req.getPublicDomain());
+
         this.serverRepository.save(server);
     }
 

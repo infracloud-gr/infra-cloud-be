@@ -8,9 +8,7 @@ import java.util.Arrays;
 @Getter
 @AllArgsConstructor
 public enum OperatingSystemType {
-    UBUNTU(1),
-    CENTOS(2),
-    DEBIAN(3);
+    UBUNTU(1),  CENTOS(2), DEBIAN(3);
 
     private final int value;
 

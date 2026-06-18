@@ -42,11 +42,11 @@ public class SshService {
 
 
         try {
-            if(node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
+            if (node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
                 jsch.addIdentity(node.getSshPrivateKey());
             }
             session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
-            if(node.getPassword() != null) {
+            if (node.getPassword() != null) {
                 session.setPassword(node.getPassword());
             }
             Properties config = new Properties();
@@ -60,8 +60,12 @@ public class SshService {
             System.out.println("[+] Copied script to " + remoteScript);
 
             // ==== Build command ====
-            String command = "chmod +x " + remoteScript + " && " + remoteScript
-                    + (parameters != null && !parameters.isBlank() ? " " + parameters : "");
+            String command =
+                    "sed -i 's/\\r$//' " + remoteScript +
+                            " && chmod +x " + remoteScript +
+                            " && " + remoteScript +
+                            (parameters != null && !parameters.isBlank() ? " " + parameters : "");
+
             System.out.println("[+] Running: " + command);
 
             channel = (ChannelExec) session.openChannel("exec");
@@ -100,6 +104,7 @@ public class SshService {
             if (session != null) session.disconnect();
         }
     }
+
     public String executeCommand(Node node, String command) {
         JSch jsch = new JSch();
         Session session = null;
@@ -107,13 +112,13 @@ public class SshService {
 
         try {
             // Load the private key
-            if(node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
+            if (node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
                 jsch.addIdentity(node.getSshPrivateKey());
             }
 
             // Create SSH session
             session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
-            if(node.getPassword() != null) {
+            if (node.getPassword() != null) {
                 session.setPassword(node.getPassword());
             }
             // Avoid asking for key confirmation
@@ -156,9 +161,7 @@ public class SshService {
 
                         // ===== SEND TO FRONTEND =====
                         // websocketService.send(...)
-                    }
-
-                    else if (line.startsWith("STATUS:FAILED:")) {
+                    } else if (line.startsWith("STATUS:FAILED:")) {
 
                         String errorMessage =
                                 line.replace("STATUS:FAILED:", "");
@@ -193,13 +196,13 @@ public class SshService {
         Session session = null;
         try {
             // Load the private key
-            if(node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
+            if (node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
                 jsch.addIdentity(node.getSshPrivateKey());
             }
 
             // Create SSH session
             session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
-            if(node.getPassword() != null) {
+            if (node.getPassword() != null) {
                 session.setPassword(node.getPassword());
             }
             // Avoid asking for key confirmation

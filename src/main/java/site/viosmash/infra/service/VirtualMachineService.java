@@ -15,7 +15,6 @@ import site.viosmash.infra.dto.request.VolumeCreatedRequest;
 import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
-import site.viosmash.infra.dto.response.VolumeResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
@@ -119,7 +118,7 @@ public class VirtualMachineService {
                 new VirtualMachineInstanceCreateRequest()
                         .setMac(port.getMacAddress())
                         .setIp(port.getIp())
-                        .setCloudImagePath(cloudImage.getFullPath())
+//                        .setCloudImagePath(cloudImage.getFullPath())
                         .setGateway(subnet.getGatewayIp())
                         .setName(virtualMachine.getName())
                         .setPassword(virtualMachine.getPassword())

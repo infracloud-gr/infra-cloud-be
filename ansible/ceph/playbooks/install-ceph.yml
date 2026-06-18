@@ -1,0 +1,4 @@
+- hosts: ceph_nodes
+  become: yes
+  roles:
+    - common

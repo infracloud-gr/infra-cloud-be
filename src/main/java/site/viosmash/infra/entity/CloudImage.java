@@ -26,14 +26,5 @@ public class CloudImage extends BaseEntity {
     @Column(name = "download_url")
     private String downloadUrl;
 
-    @Column(name = "is_downloaded")
-    private Boolean isDownloaded;
-
-    @Column(name = "storage_server_download_id")
-    private String storageServerDownloadId;
-
-    @Transient
-    public String getFullPath() {
-        return Constant.STORAGE_SERVER_CLOUD_IMAGE_PATH + "/" + name;
-    }
+    private String variant;
 }

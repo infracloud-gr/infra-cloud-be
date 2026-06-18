@@ -3,9 +3,7 @@ package site.viosmash.infra.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import lombok.Data;
-import site.viosmash.infra.util.enums.Constant;
 
 @Table(name = "server")
 @Entity
@@ -21,7 +19,10 @@ public class Server extends BaseEntity {
      */
 
     @Column(unique = true)
-    private String ip;
+    private String ip; //private ip
+
+    @Column(name = "public_ip")
+    private String publicIp;
 
     private String name;
 
@@ -66,7 +67,11 @@ public class Server extends BaseEntity {
     @Column(name = "mac_address")
     private String macAddress;
 
-    private String domain;
+    @Column(name = "public_domain")
+    private String publicDomain;
+
+    @Column(name = "private_domain")
+    private String privateDomain;
 
     private Integer type;
 }

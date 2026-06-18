@@ -9,6 +9,8 @@ public class ServerUpdateRequest {
 
     private String ip;
 
+    private String publicIp;
+
     private String username;
 
     private String password;
@@ -30,4 +32,8 @@ public class ServerUpdateRequest {
     private Integer type;
 
     private String sshKeyId;
+
+    private String publicDomain;
+
+    private String privateDomain;
 }

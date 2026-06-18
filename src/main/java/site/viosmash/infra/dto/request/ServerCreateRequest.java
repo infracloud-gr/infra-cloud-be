@@ -9,6 +9,8 @@ public class ServerCreateRequest {
 
     private String ip;
 
+    private String publicIp;
+
     private String username;
 
     private String password;
@@ -25,7 +27,9 @@ public class ServerCreateRequest {
 
     private String macAddress;
 
-    private String domain;
+    private String privateDomain;
+
+    private String publicDomain;
 
     private Integer type;
 }

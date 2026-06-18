@@ -28,17 +28,6 @@ public class VolumeAgent {
         return message;
     }
 
-    public String checkExportNfsHeath(Node node) {
-        String command = """
-                sudo exportfs -a && \
-                sudo systemctl restart nfs-server
-                """;
-
-        String message = sshService.executeCommand(node, command);
-        log.info("VolumeAgent[checkExportNfsHeath](agent run message: {})", message);
-        return message;
-    }
-
     public String create(Node storageNode, String fileNamePath, int sizeGB) {
         String command = String.format("qemu-img create -f qcow2 %s %dG", fileNamePath, sizeGB);
 

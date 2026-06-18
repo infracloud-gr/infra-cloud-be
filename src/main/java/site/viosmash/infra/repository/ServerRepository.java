@@ -22,7 +22,8 @@ public interface ServerRepository extends JpaRepository<Server, String> {
             cs.status,
             cs.macAddress,
             cs.sshPort,
-            cs.domain,
+            cs.privateDomain,
+            cs.publicDomain,
             cs.type
         )
         FROM Server cs
@@ -65,7 +66,8 @@ public interface ServerRepository extends JpaRepository<Server, String> {
             cs.status,
             cs.sshPort,
             cs.macAddress,
-            cs.domain
+            cs.privateDomain,
+            cs.publicDomain
         )
         FROM Server cs
         WHERE cs.id = :id

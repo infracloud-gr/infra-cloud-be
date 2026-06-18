@@ -116,18 +116,9 @@ public class VolumeService {
         volume.setVirtualMachineId(vmId).setStatus(VolumeStatus.IN_USE.getValue());
         this.volumeRepository.save(volume);
 
-        checkNfs(volume.getStorageServerId());
-
         VirtualMachineResponse vm = virtualMachineRepository.findOneById(vmId)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
         virtualAgentService.attachVolume(util.copy(vm.getComputeServer(), Node.class), vmId, volume.getFullPath());
-    }
-
-    private void checkNfs(String storageServerId) {
-        Server storageServer = this.serverRepository
-                .findById(storageServerId, Status.ACTIVE.getValue())
-                .orElseThrow(() -> new IllegalArgumentException("not found storage server"));
-        this.volumeAgent.checkExportNfsHeath(util.copy(storageServer, Node.class));
     }
 
     public void detach(String volumeId, String vmId) {

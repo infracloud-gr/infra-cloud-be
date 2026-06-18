@@ -244,7 +244,6 @@ public class MetricCollectorJob {
         try {
             Path backupFile = Paths.get("backup", "cpu_cache_snapshot.json");
             Files.createDirectories(backupFile.getParent());
-            System.out.println("predestroy");
             objectMapper.writerWithDefaultPrettyPrinter()
                     .writeValue(backupFile.toFile(), CACHE_CPU_SNAPSHOT);
 

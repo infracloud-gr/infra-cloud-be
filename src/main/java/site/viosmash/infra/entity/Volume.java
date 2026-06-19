@@ -29,11 +29,6 @@ public class Volume extends BaseEntity {
 
     private Integer type;
 
-    @Transient
-    public String getFullPath() {
-        return Constant.STORAGE_SERVER_VM_STORAGE_PATH + "/" + getId() + ".qcow2";
-    }
-
     public void resize(int sizeGB) {
         this.sizeGB += sizeGB;
     }

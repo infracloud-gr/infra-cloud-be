@@ -90,7 +90,7 @@ public class FirewallApplyRuleService {
                 .isPresent();
         if (isExistsNat) return;
 
-        String scriptPath = "scripts/nat.sh";
+        String scriptPath = Constant.NAT_SCRIPT;
         InputStream localScriptStream = FirewallApplyRuleService.class
                 .getClassLoader()
                 .getResourceAsStream(scriptPath);

@@ -2,6 +2,15 @@
 
 ### Setup infrastructure
 
+## Linux version: 22.04
+
+## Ssh Key
+
+```
+ssh-keygen -t rsa -b 4096
+ssh-copy-id root@103.82.26.14
+```
+
 #### Compute Server
 
 Run this commands:

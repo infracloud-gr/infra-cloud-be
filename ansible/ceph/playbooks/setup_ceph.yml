@@ -1,0 +1,117 @@
+---
+- name: Step 1 - Prepare All Three Nodes
+  hosts: ceph_nodes
+  become: yes
+  tasks:
+    - name: Update apt cache and install required packages
+      apt:
+        name:
+          - chrony
+          - docker.io
+          - lvm2
+          - python3
+        state: present
+        update_cache: yes
+
+    - name: Ensure exact time synchronization (chrony enabled and started)
+      systemd:
+        name: chrony
+        enabled: yes
+        state: started
+
+    - name: Configure hostnames in /etc/hosts
+      blockinfile:
+        path: /etc/hosts
+        block: |
+          {% for host in groups['ceph_nodes'] %}
+          {{ hostvars[host]['private_ip'] | default(hostvars[host]['ansible_default_ipv4']['address']) }} {{ host }}
+          {% endfor %}
+        marker: "# {mark} ANSIBLE MANAGED BLOCK - CEPH NODES"
+
+- name: Step 2 - Bootstrap the Primary Node
+  hosts: ceph_primary
+  become: yes
+  tasks:
+    - name: Download cephadm
+      get_url:
+        url: https://download.ceph.com/rpm-18.2.0/el9/noarch/cephadm
+        dest: /usr/local/bin/cephadm
+        mode: '0755'
+
+    - name: Install cephadm
+      command: cephadm install
+      args:
+        creates: /usr/sbin/cephadm
+
+    - name: Bootstrap the cluster
+      command: cephadm bootstrap --mon-ip {{ private_ip }}
+      args:
+        creates: /etc/ceph/ceph.conf
+      register: bootstrap_output
+
+    - name: Save bootstrap output
+      copy:
+        content: "{{ bootstrap_output.stdout }}\n{{ bootstrap_output.stderr }}"
+        dest: /root/ceph_bootstrap_info.txt
+      when: bootstrap_output.changed
+
+    - name: Install ceph-common
+      command: cephadm install ceph-common
+      args:
+        creates: /usr/bin/ceph
+
+- name: Step 3 - Fetch SSH Key from Primary Node
+  hosts: ceph_primary
+  become: yes
+  tasks:
+    - name: Fetch ceph ssh public key from primary node
+      fetch:
+        src: /etc/ceph/ceph.pub
+        dest: /tmp/ceph.pub
+        flat: yes
+
+- name: Step 3 - Distribute SSH Key to Secondary Nodes
+  hosts: ceph_secondary
+  become: yes
+  tasks:
+    - name: Add ceph ssh public key to authorized_keys
+      authorized_key:
+        user: root
+        state: present
+        key: "{{ lookup('file', '/tmp/ceph.pub') }}"
+
+- name: Step 3 & 4 - Add hosts to cluster and provision OSDs
+  hosts: ceph_primary
+  become: yes
+  tasks:
+    - name: Get current ceph hosts
+      command: cephadm shell -- ceph orch host ls
+      register: orch_host_ls
+      changed_when: false
+
+    - name: Add secondary nodes to the cluster
+      command: cephadm shell -- ceph orch host add {{ item }} {{ hostvars[item]['private_ip'] }}
+      loop: "{{ groups['ceph_secondary'] }}"
+      when: "item not in orch_host_ls.stdout"
+
+    - name: Compile list of OSD disks to add
+      set_fact:
+        osd_disk_list: >-
+          {%- set disks = [] -%}
+          {%- for host in groups['ceph_nodes'] if hostvars[host]['osd_devices'] is defined -%}
+            {%- for dev in hostvars[host]['osd_devices'].split(',') -%}
+              {%- set _ = disks.append(host ~ ':' ~ dev) -%}
+            {%- endfor -%}
+          {%- endfor -%}
+          {{ disks }}
+
+    - name: Deploy OSDs on specified devices
+      command: "cephadm shell -- ceph orch daemon add osd {{ item }}"
+      loop: "{{ osd_disk_list }}"
+      register: add_osd
+      failed_when: >
+        add_osd.rc != 0 and
+        'Already exists' not in add_osd.stderr and
+        'already exists' not in add_osd.stderr and
+        'already created' not in add_osd.stderr
+      changed_when: add_osd.rc == 0

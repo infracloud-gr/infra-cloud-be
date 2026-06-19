@@ -83,7 +83,7 @@ public class VolumeService {
                 .findById(volume.getStorageServerId())
                 .orElseThrow(() -> new IllegalArgumentException("not found storage server"));
 
-        volumeAgent.size(util.copy(storageServer, Node.class), volume.getFullPath(), sizeGB);
+//        volumeAgent.size(util.copy(storageServer, Node.class), volume.getFullPath(), sizeGB);
     }
 
     public void delete(String volumeId, Boolean forcedDelete) {
@@ -102,7 +102,7 @@ public class VolumeService {
 
         this.volumeRepository.delete(volume);
         this.serverRepository.save(storageServer);
-        this.volumeAgent.delete(util.copy(storageServer, Node.class), volume.getFullPath());
+//        this.volumeAgent.delete(util.copy(storageServer, Node.class), volume.getFullPath());
     }
 
     public void attach(String volumeId, String vmId) {
@@ -118,7 +118,7 @@ public class VolumeService {
 
         VirtualMachineResponse vm = virtualMachineRepository.findOneById(vmId)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
-        virtualAgentService.attachVolume(util.copy(vm.getComputeServer(), Node.class), vmId, volume.getFullPath());
+//        virtualAgentService.attachVolume(util.copy(vm.getComputeServer(), Node.class), vmId, volume.getFullPath());
     }
 
     public void detach(String volumeId, String vmId) {

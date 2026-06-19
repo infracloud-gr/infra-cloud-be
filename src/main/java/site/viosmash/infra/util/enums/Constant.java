@@ -19,10 +19,6 @@ public interface Constant {
 
     String URL_REGEX = "https?://(?:www\\.)?[\\w\\-]+(\\.[\\w\\-]+)+[/#?]?.*";
 
-    String STORAGE_SERVER_CLOUD_IMAGE_PATH = "/mnt/cloud-image";
-
-    String STORAGE_SERVER_VM_STORAGE_PATH = "/mnt/vm-storage";
-
     String DEFAULT_OVS_BRIDGE = "br-int";
 
     //NETWORK
@@ -47,5 +43,13 @@ public interface Constant {
 
     String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
 
-    String VM_CREATE_SCRIPT = "scripts/create-instance-vm.sh";
+    String VM_CREATE_SCRIPT = "scripts/create-ubuntu-instance-vm.sh";
+
+    String VM_CREATE_CENTOS_SCRIPT = "scripts/create-centos-instance-vm.sh";
+
+    String VM_CREATE_DEBIAN_SCRIPT = "scripts/create-debian-instance-vm.sh";
+
+    String NAT_SCRIPT = "scripts/nat.sh";
+
+    String OVS_LIBVIRT_SCRIPT = "scripts/ovs-libvirt.sh";
 }

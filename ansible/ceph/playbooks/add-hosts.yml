@@ -1,8 +1,0 @@
-- hosts: ceph_nodes
-  become: yes
-  tasks:
-
-    - name: Add host to Ceph cluster
-      command: >
-        ceph orch host add {{ inventory_hostname }} {{ ansible_host }}
-      delegate_to: "{{ groups['mons'][0] }}"

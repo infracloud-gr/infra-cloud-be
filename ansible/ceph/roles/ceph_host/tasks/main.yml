@@ -1,7 +1,0 @@
-- name: Copy ceph public key
-  copy:
-    src: ceph.pub
-    dest: /root/ceph.pub
-
-- name: Add ssh key to authorized_keys
-  shell: cat /root/ceph.pub >> /root/.ssh/authorized_keys

@@ -38,22 +38,20 @@ public class CloudImageService {
 
         Server storageServer = servers.get(0);
         CloudImage cloudImage = util.copy(req, CloudImage.class)
-                .setName(OperatingSystemType.of(req.getOs()).name().toLowerCase() + "-" + req.getVersion() + ".img")
-                .setIsDownloaded(false)
-                .setStorageServerDownloadId(storageServer.getId());
+                .setName(OperatingSystemType.of(req.getOs()).name().toLowerCase() + "-" + req.getVersion() + ".img");
 
         cloudImageRepository.save(cloudImage);
         return cloudImage;
     }
 
-    public Page<CloudImageResponse> getList(Pageable pageable, String keyword, Integer os, Boolean isDownloaded) {
+    public Page<CloudImageResponse> getList(Pageable pageable, String keyword, Integer os) {
         if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
         }
 
-        return cloudImageRepository.findAllByKeyword(pageable, keyword, os, isDownloaded);
+        return cloudImageRepository.findAllByKeyword(pageable, keyword, os);
     }
 
 

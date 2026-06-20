@@ -21,6 +21,8 @@ public interface Constant {
 
     String DEFAULT_OVS_BRIDGE = "br-int";
 
+    String CLOUD_IMAGE_FOLDER = "/var/lib/libvirt/images/";
+
     //NETWORK
     String ROUTER_PREFIX = "qrouter-%s";
 
@@ -43,7 +45,7 @@ public interface Constant {
 
     String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
 
-    String VM_CREATE_SCRIPT = "scripts/create-ubuntu-instance-vm.sh";
+    String VM_CREATE_UBUNTU_SCRIPT = "scripts/create-ubuntu-instance-vm.sh";
 
     String VM_CREATE_CENTOS_SCRIPT = "scripts/create-centos-instance-vm.sh";
 

@@ -23,6 +23,28 @@ cleanup() {
     fi
 }
 
+cidr_to_netmask() {
+    local cidr=$1
+    local mask=""
+    local full_octets=$((cidr / 8))
+    local partial_octet=$((cidr % 8))
+
+    for i in {1..4}; do
+        if (( i <= full_octets )); then
+            mask+="255"
+        elif (( partial_octet > 0 )); then
+            mask+=$((256 - 2**(8 - partial_octet)))
+            partial_octet=0
+        else
+            mask+="0"
+        fi
+
+        [[ $i -lt 4 ]] && mask+="."
+    done
+
+    echo "$mask"
+}
+
 trap cleanup EXIT
 trap 'fail "Unexpected error during VM creation"' ERR
 
@@ -44,8 +66,9 @@ VM_VLAN=${11}
 VM_LIBVIRT_NETWORK=${12}
 VM_DISK_SIZE=${13}
 OS_VARIANT=${14}
+CIDR=${15}
 
-SEED_ISO="/mnt/${VM_ID}-seed.iso"
+SEED_ISO="/var/lib/libvirt/images/${VM_ID}-seed.iso"
 
 progress 5 "Initializing VM creation"
 
@@ -70,7 +93,7 @@ qemu-img convert \
     "${BASE_IMAGE}" \
     "${RBD_DEVICE}"
 
-progress 35 "Disk image ready"
+progress 80 "Disk image ready"
 
 # =====================================================
 # Create cloud-init config
@@ -78,8 +101,6 @@ progress 35 "Disk image ready"
 
 WORK_DIR=$(mktemp -d)
 cd "$WORK_DIR"
-
-progress 40 "Generating cloud-init configuration"
 
 cat > user-data <<EOF
 #cloud-config
@@ -112,23 +133,23 @@ instance-id: $VM_NAME
 local-hostname: $VM_NAME
 EOF
 
-cat > network-config <<EOF
-version: 2
-ethernets:
-  nic0:
-    match:
-      macaddress: ${VM_MAC}
-    addresses:
-      - ${VM_IP}/24
-    routes:
-      - to: default
-        via: ${VM_GATEWAY}
-    nameservers:
-      addresses:
-        - ${VM_DNS}
-EOF
+PREFIX=${CIDR#*/}
+NETMASK=$(cidr_to_netmask "$PREFIX")
 
-progress 50 "Generating seed ISO"
+cat > network-config <<EOF
+version: 1
+config:
+  - type: physical
+    name: eth0
+    mac_address: ${VM_MAC}
+    subnets:
+      - type: static
+        address: ${VM_IP}
+        netmask: ${NETMASK}
+        gateway: ${VM_GATEWAY}
+        dns_nameservers:
+          - ${VM_DNS}
+EOF
 
 cloud-localds \
     --network-config=network-config \
@@ -141,8 +162,6 @@ sudo mv seed.iso "$SEED_ISO"
 # =====================================================
 # Create VM
 # =====================================================
-
-progress 60 "Creating virtual machine"
 
 sudo virt-install \
     --name "$VM_ID" \
@@ -158,39 +177,17 @@ sudo virt-install \
     --noautoconsole
 
 # =====================================================
-# Wait for VM running state
-# =====================================================
-
-progress 75 "Waiting for VM to start"
-
-for i in {1..30}; do
-
-    STATE=$(sudo virsh domstate "$VM_ID" | tr -d '\r')
-
-    if [[ "$STATE" == "running" ]]; then
-        break
-    fi
-
-    sleep 2
-done
-
-# =====================================================
 # Configure VLAN
 # =====================================================
 
-progress 85 "Configuring VLAN"
-
 OVS_PORT_NAME=$(sudo virsh domiflist "$VM_ID" | awk -v mac="$VM_MAC" '$5==mac {print $1}')
-
 sudo ovs-vsctl set port "$OVS_PORT_NAME" tag="$VM_VLAN"
 
 # =====================================================
 # Wait for SSH
 # =====================================================
 
-progress 90 "Waiting for SSH availability"
-
-sleep 120
+sleep 60
 
 progress 100 "VM fully initialized"
 

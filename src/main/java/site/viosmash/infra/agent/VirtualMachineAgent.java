@@ -10,6 +10,7 @@ import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
 import site.viosmash.infra.mq.event.VmCreatedEvent;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.OperatingSystemType;
 import site.viosmash.infra.util.enums.Status;
 
 import java.io.IOException;
@@ -36,23 +37,27 @@ public class VirtualMachineAgent {
         try {
             InputStream localScriptStream = VirtualMachineAgent.class
                     .getClassLoader()
-                    .getResourceAsStream(Constant.VM_CREATE_SCRIPT);
+                    .getResourceAsStream(request.getOs() == OperatingSystemType.UBUNTU.getValue()
+                            ? Constant.VM_CREATE_UBUNTU_SCRIPT
+                            : request.getOs() == OperatingSystemType.CENTOS.getValue()
+                                ? Constant.VM_CREATE_CENTOS_SCRIPT : Constant.VM_CREATE_DEBIAN_SCRIPT);
             String parameters = String.format(
-                    "%s %s %s %d %d %s %s %s %s %s \"%s\" %d %s %d",
+                    "%s %s %s %d %d %s %s %s %s \"%s\" %d %s %d %s %s",
                     request.getId(),
                     request.getName(),
                     request.getPassword(),
                     request.getRam() * 1024,
                     request.getVCpu(),
                     request.getCloudImagePath(),
-                    request.getRootDiskPath(),
                     request.getMac(),
                     request.getIp(),
                     request.getGateway(),
                     request.getDomainNameServers().get(0),
                     request.getVlanId(),
                     request.getLibvirtNetwork(),
-                    request.getRootDisk()
+                    request.getRootDisk(),
+                    request.getOsVariant(),
+                    request.getCidr()
             );
 
 
@@ -115,8 +120,8 @@ public class VirtualMachineAgent {
     @Async("taskExecutor")
     public void updateConfig(Node node, InputStream localScriptStream, String instanceName, int cpu, int mem, int disk, String storageServerPath, String computeServerHostname) throws IOException {
         String params = String.format("""
-             %s %d %d %d %s
-        """, instanceName, cpu, mem, disk, storageServerPath);
+                     %s %d %d %d %s
+                """, instanceName, cpu, mem, disk, storageServerPath);
 
         sshService.executeScript(node, localScriptStream, params, "update-config-" + UUID.randomUUID() + ".sh");
     }

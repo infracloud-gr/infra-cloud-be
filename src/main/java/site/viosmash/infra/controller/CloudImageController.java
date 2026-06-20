@@ -26,9 +26,8 @@ public class CloudImageController {
     @GetMapping("/v1")
     public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
                                                    @RequestParam(required = false) String keyword,
-                                                   @RequestParam(required = false) Integer os,
-                                                   @RequestParam(required = false) Boolean isDownloaded) {
-        return ResponseEntity.ok(CommonResult.success(cloudImageService.getList(pageable, keyword, os, isDownloaded)));
+                                                   @RequestParam(required = false) Integer os) {
+        return ResponseEntity.ok(CommonResult.success(cloudImageService.getList(pageable, keyword, os)));
     }
 
     @DeleteMapping("/v1/{id}")

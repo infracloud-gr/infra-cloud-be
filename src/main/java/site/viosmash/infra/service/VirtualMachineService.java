@@ -18,6 +18,7 @@ import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.RouterType;
 import site.viosmash.infra.util.enums.Status;
 import site.viosmash.infra.util.enums.VolumeType;
@@ -118,7 +119,7 @@ public class VirtualMachineService {
                 new VirtualMachineInstanceCreateRequest()
                         .setMac(port.getMacAddress())
                         .setIp(port.getIp())
-//                        .setCloudImagePath(cloudImage.getFullPath())
+                        .setCloudImagePath(Constant.CLOUD_IMAGE_FOLDER + cloudImage.getName())
                         .setGateway(subnet.getGatewayIp())
                         .setName(virtualMachine.getName())
                         .setPassword(virtualMachine.getPassword())
@@ -128,8 +129,10 @@ public class VirtualMachineService {
                         .setVCpu(virtualMachine.getVcpu())
                         .setDomainNameServers(subnet.getDnsNameServers())
                         .setId(virtualMachine.getId())
+                        .setOsVariant(cloudImage.getVariant())
+                        .setOs(cloudImage.getOs())
                         .setRootDisk(flavor.getRootDisk())
-                        .setRootDiskPath(volume.getFullPath())
+                        .setCidr(subnet.getCidr())
         );
 
         Router router = routerService.create(new RouterCreateRequest()

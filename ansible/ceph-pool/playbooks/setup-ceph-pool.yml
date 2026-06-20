@@ -1,0 +1,32 @@
+---
+- name: Setup Ceph VM Pool and Auth
+  hosts: ceph_primary
+  become: yes
+  tasks:
+    - name: Check if pool exists
+      command: cephadm shell -- ceph osd pool ls
+      register: pool_ls
+      changed_when: false
+
+    - name: Create pool
+      command: cephadm shell -- ceph osd pool create {{ ceph_pool_name }} {{ ceph_pool_pgs }}
+      when: "ceph_pool_name not in pool_ls.stdout"
+
+    - name: Enable rbd application for pool
+      command: cephadm shell -- ceph osd pool application enable {{ ceph_pool_name }} rbd
+      when: "ceph_pool_name not in pool_ls.stdout"
+
+    - name: Initialize rbd pool
+      command: cephadm shell -- rbd pool init {{ ceph_pool_name }}
+      when: "ceph_pool_name not in pool_ls.stdout"
+
+    - name: Check if disk exists
+      command: cephadm shell -- rbd ls {{ ceph_pool_name }}
+      register: rbd_ls
+      changed_when: false
+
+    - name: Create libvirt client auth
+      command: cephadm shell -- ceph auth get-or-create client.libvirt mon 'profile rbd' osd 'profile rbd pool={{ ceph_pool_name }}'
+      register: auth_create
+      changed_when: "'added key' in auth_create.stdout"
+

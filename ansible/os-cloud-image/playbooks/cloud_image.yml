@@ -1,0 +1,126 @@
+---
+- name: Download and Install Cloud Images
+  hosts: compute_nodes
+  become: yes
+
+  vars:
+    libvirt_images_dir: /var/lib/libvirt/images
+    tmp_download_dir: /tmp/cloud-images
+
+    cloud_images:
+      - url: "{{ centos_cloud_image_url_8 }}"
+        name: "{{ centos_cloud_image_name_8 }}"
+        description: "CentOS 8 Cloud Image"
+
+      - url: "{{ centos_cloud_image_url_7_0 }}"
+        name: "{{ centos_cloud_image_name_7_0 }}"
+        description: "CentOS 7 Cloud Image"
+
+      - url: "{{ ubuntu_cloud_image_url_22_04 }}"
+        name: "{{ ubuntu_cloud_image_name_22_04 }}"
+        description: "Ubuntu 22.04 Cloud Image"
+
+      - url: "{{ ubuntu_cloud_image_url_24_04 }}"
+        name: "{{ ubuntu_cloud_image_name_24_04 }}"
+        description: "Ubuntu 24.04 Cloud Image"
+
+      - url: "{{ debian_cloud_image_url_12 }}"
+        name: "{{ debian_cloud_image_name_12 }}"
+        description: "Debian 12 Cloud Image"
+
+  tasks:
+    # ─── Prerequisites ───────────────────────────────────────────────────────────
+
+    - name: Ensure libvirt images directory exists
+      file:
+        path: "{{ libvirt_images_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Ensure temporary download directory exists
+      file:
+        path: "{{ tmp_download_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install required packages (wget, curl, qemu-utils)
+      package:
+        name:
+          - wget
+          - curl
+          - qemu-utils
+        state: present
+
+    # ─── Check which images are already installed ────────────────────────────────
+
+    - name: Check if cloud images already exist in libvirt directory
+      stat:
+        path: "{{ libvirt_images_dir }}/{{ item.name }}"
+      loop: "{{ cloud_images }}"
+      loop_control:
+        label: "{{ item.description }}"
+      register: existing_images
+
+    # ─── Download Cloud Images ───────────────────────────────────────────────────
+
+    - name: Download cloud images (skip if already present)
+      get_url:
+        url: "{{ item.item.url }}"
+        dest: "{{ tmp_download_dir }}/{{ item.item.name }}"
+        mode: '0644'
+        timeout: 3600
+        validate_certs: yes
+      loop: "{{ existing_images.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"
+      when: not item.stat.exists
+      register: download_results
+
+    # ─── Move & Rename to Destination ────────────────────────────────────────────
+
+    - name: Move renamed cloud images to libvirt images directory
+      copy:
+        src: "{{ tmp_download_dir }}/{{ item.item.name }}"
+        dest: "{{ libvirt_images_dir }}/{{ item.item.name }}"
+        remote_src: yes
+        owner: root
+        group: root
+        mode: '0644'
+      loop: "{{ existing_images.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"
+      when: not item.stat.exists
+
+    - name: Remove temporary downloaded files
+      file:
+        path: "{{ tmp_download_dir }}/{{ item.item.name }}"
+        state: absent
+      loop: "{{ existing_images.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"
+      when: not item.stat.exists
+
+    # ─── Verify Installation ─────────────────────────────────────────────────────
+
+    - name: Verify cloud images are present in libvirt directory
+      stat:
+        path: "{{ libvirt_images_dir }}/{{ item.name }}"
+      loop: "{{ cloud_images }}"
+      loop_control:
+        label: "{{ item.description }}"
+      register: verify_results
+
+    - name: Report cloud image installation status
+      debug:
+        msg: >-
+          {{ item.item.description }}:
+          {{ '✓ installed at ' + libvirt_images_dir + '/' + item.item.name
+             if item.stat.exists
+             else '✗ NOT FOUND — installation may have failed' }}
+      loop: "{{ verify_results.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"

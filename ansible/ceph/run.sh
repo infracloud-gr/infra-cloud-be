@@ -1,1 +1,0 @@
-ansible-playbook -i inventory/hosts.ini playbooks/setup_ceph.yml

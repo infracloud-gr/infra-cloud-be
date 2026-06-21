@@ -1,1 +1,0 @@
-ansible-playbook -i inventory/hosts.ini playbooks/setup-ceph-pool.yml && ansible-playbook -i inventory/hosts.ini playbooks/setup_ceph_secret.yml

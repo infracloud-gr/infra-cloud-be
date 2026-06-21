@@ -1,0 +1,124 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# Play 1: Copy Ansible SSH private key to the ceph primary node
+#          so that primary can SSH out to secondary nodes.
+# ─────────────────────────────────────────────────────────────────────────────
+- name: Push SSH private key to ceph primary node
+  hosts: ceph_primary
+  become: yes
+
+  vars:
+    local_ssh_key: "{{ ansible_ssh_private_key_file | default('~/.ssh/id_rsa') }}"
+    remote_ssh_key_path: /root/.ssh/id_rsa
+
+  tasks:
+    - name: Ensure /root/.ssh directory exists on primary
+      file:
+        path: /root/.ssh
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Copy Ansible SSH private key to ceph primary
+      copy:
+        src: "{{ local_ssh_key }}"
+        dest: "{{ remote_ssh_key_path }}"
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Verify SSH key was copied successfully
+      stat:
+        path: "{{ remote_ssh_key_path }}"
+      register: ssh_key_stat
+
+    - name: Assert SSH key is present
+      assert:
+        that: ssh_key_stat.stat.exists
+        fail_msg: "SSH private key was NOT copied to {{ remote_ssh_key_path }}"
+        success_msg: "SSH private key is ready at {{ remote_ssh_key_path }}"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Play 2: From ceph primary, distribute ceph config files to all
+#          secondary ceph nodes via scp using the key copied in Play 1.
+# ─────────────────────────────────────────────────────────────────────────────
+- name: Distribute Ceph config files from primary to secondary nodes
+  hosts: ceph_primary
+  become: yes
+
+  vars:
+    remote_ssh_key_path: /root/.ssh/id_rsa
+    ceph_config_files:
+      - /etc/ceph/ceph.conf
+      - /etc/ceph/ceph.client.admin.keyring
+    ceph_secondary_nodes: "{{ groups['ceph_secondary'] }}"
+
+  tasks:
+    - name: Resolve secondary node IP addresses
+      set_fact:
+        secondary_ips: >-
+          {{
+            ceph_secondary_nodes
+            | map('extract', hostvars, 'ansible_host')
+            | list
+          }}
+
+    - name: Show secondary nodes that will receive ceph config
+      debug:
+        msg: "Distributing ceph config to: {{ secondary_ips }}"
+
+    - name: Ensure /etc/ceph directory exists on secondary nodes (via ssh)
+      command: >
+        ssh -i {{ remote_ssh_key_path }}
+            -o StrictHostKeyChecking=no
+            -o BatchMode=yes
+            root@{{ item[0] }}
+            "mkdir -p /etc/ceph && chmod 755 /etc/ceph"
+      loop: "{{ secondary_ips }}"
+      changed_when: true
+
+    - name: SCP ceph config files to each secondary node
+      command: >
+        scp -i {{ remote_ssh_key_path }}
+            -o StrictHostKeyChecking=no
+            -o BatchMode=yes
+            {{ item[1] }}
+            root@{{ item[0] }}:{{ item[1] }}
+      loop: "{{ secondary_ips | product(ceph_config_files) | list }}"
+      loop_control:
+        label: "{{ item[1] }} → root@{{ item[0] }}:{{ item[1] }}"
+      changed_when: true
+
+    - name: Set correct permissions on ceph.conf on secondary nodes
+      command: >
+        ssh -i {{ remote_ssh_key_path }}
+            -o StrictHostKeyChecking=no
+            -o BatchMode=yes
+            root@{{ item[0] }}
+            "chmod 644 /etc/ceph/ceph.conf && chmod 600 /etc/ceph/ceph.client.admin.keyring"
+      loop: "{{ secondary_ips }}"
+      loop_control:
+        label: "Fixing permissions on root@{{ item[0] }}"
+      changed_when: true
+
+    - name: Verify ceph config files exist on secondary nodes
+      command: >
+        ssh -i {{ remote_ssh_key_path }}
+            -o StrictHostKeyChecking=no
+            -o BatchMode=yes
+            root@{{ item[0] }}
+            "ls -lh {{ item[1] }}"
+      loop: "{{ secondary_ips | product(ceph_config_files) | list }}"
+      loop_control:
+        label: "Verify {{ item[1] }} on root@{{ item[0] }}"
+      register: verify_results
+      changed_when: false
+
+    - name: Report file distribution status
+      debug:
+        msg: "{{ item.stdout }}"
+      loop: "{{ verify_results.results }}"
+      loop_control:
+        label: "{{ item.item[1] }} on {{ item.item[0] }}"

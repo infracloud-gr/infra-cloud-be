@@ -12,7 +12,7 @@ public interface VolumeRepository extends JpaRepository<Volume, String>{
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VolumeResponse(
-            v.id, v.sizeGB, v.status, v.storageServerId, v.virtualMachineId
+            v.id, v.sizeGB, v.status, v.virtualMachineId
         )
         FROM Volume v
         WHERE (:vmId IS NULL OR v.virtualMachineId = :vmId)

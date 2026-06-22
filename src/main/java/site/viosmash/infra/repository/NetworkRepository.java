@@ -13,7 +13,6 @@ public interface NetworkRepository extends JpaRepository<Network, String> {
 
     Optional<Network> findByCode(String code);
 
-
     @Query("""
          SELECT new site.viosmash.infra.dto.response.NetworkResponse(
             n.id, n.name, n.createdAt

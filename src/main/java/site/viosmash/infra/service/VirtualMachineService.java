@@ -11,7 +11,6 @@ import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.dto.request.RouterCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
-import site.viosmash.infra.dto.request.VolumeCreatedRequest;
 import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
@@ -21,7 +20,6 @@ import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.RouterType;
 import site.viosmash.infra.util.enums.Status;
-import site.viosmash.infra.util.enums.VolumeType;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -98,14 +96,6 @@ public class VirtualMachineService {
 
         Port port = portService.createVMPort(subnet.getId(), virtualMachine.getId());
         virtualMachine.setIp(port.getIp());
-
-
-        Volume volume = volumeService.create(new VolumeCreatedRequest()
-                .setSizeGB(flavor.getRootDisk())
-                .setType(VolumeType.ROOT_DISK.getValue())
-                .setVmId(virtualMachine.getId())
-                .setName("root disk - " + virtualMachine.getId()));
-        virtualMachine.setVolumeId(volume.getId());
 
         /**
          * path of os cloud image

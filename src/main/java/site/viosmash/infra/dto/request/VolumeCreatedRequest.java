@@ -12,9 +12,5 @@ public class VolumeCreatedRequest {
 
     private Integer sizeGB;
 
-    private String vmId;
-
     private String description;
-
-    private int type;
 }

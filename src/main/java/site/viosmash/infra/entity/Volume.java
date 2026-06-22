@@ -21,9 +21,6 @@ public class Volume extends BaseEntity {
     @Column(name = "size_gb")
     private Integer sizeGB;
 
-    @Column(name = "storage_server_id")
-    private String storageServerId;
-
     @Column(name = "virtual_machine_id")
     private String virtualMachineId;
 

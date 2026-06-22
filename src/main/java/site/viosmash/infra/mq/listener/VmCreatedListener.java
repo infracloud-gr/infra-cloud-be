@@ -3,6 +3,7 @@ package site.viosmash.infra.mq.listener;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmCreatedEvent;
@@ -26,6 +27,7 @@ public class VmCreatedListener {
     private final ServerRepository serverRepository;
 
     @EventListener
+    @Transactional
     public void listen(VmCreatedEvent event) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(event.getId())

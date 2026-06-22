@@ -1,32 +1,52 @@
 ---
-- name: Setup Ceph VM Pool and Auth
+# =============================================================================
+# Playbook: setup-ceph-pool.yml
+# Creates the VM pool (ceph_pool_name) and the Volume pool (ceph_volume_pool_name),
+# enables the rbd application, initialises each pool, and provisions Libvirt auth.
+# Variables are resolved from the central inventory [all:vars].
+# =============================================================================
+- name: Setup Ceph Pools and Auth
   hosts: ceph_primary
   become: yes
   tasks:
-    - name: Check if pool exists
+
+    # ── Discover existing pools once ─────────────────────────────────────────
+    - name: List existing Ceph pools
       command: cephadm shell -- ceph osd pool ls
       register: pool_ls
       changed_when: false
 
-    - name: Create pool
+    # ── Phase 1: VM Pool ({{ ceph_pool_name }}) ───────────────────────────────
+    - name: Create VM pool
       command: cephadm shell -- ceph osd pool create {{ ceph_pool_name }} {{ ceph_pool_pgs }}
-      when: "ceph_pool_name not in pool_ls.stdout"
+      when: ceph_pool_name not in pool_ls.stdout
 
-    - name: Enable rbd application for pool
+    - name: Enable rbd application for VM pool
       command: cephadm shell -- ceph osd pool application enable {{ ceph_pool_name }} rbd
-      when: "ceph_pool_name not in pool_ls.stdout"
+      when: ceph_pool_name not in pool_ls.stdout
 
-    - name: Initialize rbd pool
+    - name: Initialize rbd on VM pool
       command: cephadm shell -- rbd pool init {{ ceph_pool_name }}
-      when: "ceph_pool_name not in pool_ls.stdout"
+      when: ceph_pool_name not in pool_ls.stdout
 
-    - name: Check if disk exists
-      command: cephadm shell -- rbd ls {{ ceph_pool_name }}
-      register: rbd_ls
-      changed_when: false
+    # ── Phase 2: Volume Pool ({{ ceph_volume_pool_name }}) ───────────────────
+    - name: Create Volume pool
+      command: cephadm shell -- ceph osd pool create {{ ceph_volume_pool_name }} {{ ceph_volume_pool_pgs }}
+      when: ceph_volume_pool_name not in pool_ls.stdout
 
-    - name: Create libvirt client auth
-      command: cephadm shell -- ceph auth get-or-create client.libvirt mon 'profile rbd' osd 'profile rbd pool={{ ceph_pool_name }}'
+    - name: Enable rbd application for Volume pool
+      command: cephadm shell -- ceph osd pool application enable {{ ceph_volume_pool_name }} rbd
+      when: ceph_volume_pool_name not in pool_ls.stdout
+
+    - name: Initialize rbd on Volume pool
+      command: cephadm shell -- rbd pool init {{ ceph_volume_pool_name }}
+      when: ceph_volume_pool_name not in pool_ls.stdout
+
+    # ── Auth: Libvirt client key (covers both pools) ─────────────────────────
+    - name: Create libvirt client auth (both pools)
+      command: >
+        cephadm shell -- ceph auth get-or-create client.libvirt
+        mon 'profile rbd'
+        osd 'profile rbd pool={{ ceph_pool_name }}, profile rbd pool={{ ceph_volume_pool_name }}'
       register: auth_create
       changed_when: "'added key' in auth_create.stdout"
-

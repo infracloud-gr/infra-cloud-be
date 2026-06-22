@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import site.viosmash.infra.dto.request.AttachVolumeRequest;
 import site.viosmash.infra.dto.request.VolumeCreatedRequest;
 import site.viosmash.infra.dto.request.VolumeResizeRequest;
 import site.viosmash.infra.dto.response.CommonResult;
@@ -43,9 +44,8 @@ public class VolumeController {
     }
 
     @PatchMapping("/v1/{id}/attach/vm/{vmId}")
-    public ResponseEntity<CommonResult<?>> attach(@PathVariable("id") String id,
-                                                  @PathVariable("vmId") String vmId) {
-        volumeService.attach(id, vmId);
+    public ResponseEntity<CommonResult<?>> attach(@RequestBody AttachVolumeRequest request) {
+        volumeService.attach(request);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 

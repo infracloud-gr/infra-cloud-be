@@ -61,7 +61,7 @@ public class VirtualMachineAgent {
             );
 
 
-            String result = sshService.executeScript(node, localScriptStream, parameters, "setup-vm.sh");
+            String result = sshService.executeScript(node, localScriptStream, parameters, String.format("setup-vm-%s.sh", OperatingSystemType.of(request.getOs()).name().toLowerCase()));
             log.info("[success][VirtualMachineAgent][createInstance](vmInstanceProperties: {})(result: {})", request, result);
             if (result.contains("STATUS:SUCCESS")) {
                 event.setStatus(Status.ACTIVE.getValue());

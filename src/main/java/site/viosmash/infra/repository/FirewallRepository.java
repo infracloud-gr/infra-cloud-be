@@ -22,7 +22,6 @@ public interface FirewallRepository extends JpaRepository<Firewall, String> {
     """)
     Page<FirewallResponse> findAllByKeyword(Pageable pageable, String keyword, String userId, Integer isApply);
 
-
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallResponse(
             f.id, f.name, f.createdAt, f.description

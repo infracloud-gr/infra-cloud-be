@@ -2,9 +2,12 @@ package site.viosmash.infra.agent;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import site.viosmash.infra.mq.event.VolumeEvent;
 import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.util.enums.VolumeStatus;
 
 
 @Service
@@ -13,6 +16,8 @@ import site.viosmash.infra.service.SshService;
 public class VolumeAgent {
 
     private final SshService sshService;
+
+    private final ApplicationContext context;
 
     public String size(Node node, String fileNamePath, int resizeGB) {
         String command = String.format("qemu-img resize %s +%dG", fileNamePath, resizeGB);
@@ -28,9 +33,17 @@ public class VolumeAgent {
         return message;
     }
 
-    public String create(Node storageNode, String fileNamePath, int sizeGB) {
-        String command = String.format("qemu-img create -f qcow2 %s %dG", fileNamePath, sizeGB);
+    public void attach(Node node, String command, VolumeEvent listener) {
+        String message = sshService.executeCommand(node, command);
+        listener.setStatus(VolumeStatus.IN_USE.getValue());
+        listener.setAction(1);
+        context.publishEvent(listener);
+    }
 
-        return sshService.executeCommand(storageNode, command);
+    public void detach(Node node, String command, VolumeEvent listener) {
+        String message = sshService.executeCommand(node, command);
+        listener.setStatus(VolumeStatus.AVAILABLE.getValue());
+        listener.setAction(2);
+        context.publishEvent(listener);
     }
 }

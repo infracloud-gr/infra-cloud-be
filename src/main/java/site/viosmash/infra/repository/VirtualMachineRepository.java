@@ -30,38 +30,13 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     """)
     Page<VirtualMachineResponse> findAllByKeyword(Pageable pageable, String keyword, Integer status, String userId);
 
-    Optional<VirtualMachine> findByIdAndStatus(String id, int status);
-
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id,
-            vm.name,
-            vm.ram,
-            vm.vcpu,
-            vm.rootDisk,
-            vm.volumeId,
-            vm.subnetId,
-            vm.ip,
-            vm.status,
-            vm.password,
-            vm.createdAt,
+            vm.id, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.volumeId,
+            vm.subnetId, vm.ip, vm.status, vm.password, vm.createdAt,
             new site.viosmash.infra.dto.response.ServerResponse(
-                cs.id,
-                cs.ip,
-                cs.name,
-                cs.username,
-                cs.password,
-                cs.ram,
-                cs.cpu,
-                cs.rootDisk,
-                cs.usedRam,
-                cs.usedCpu,
-                cs.usedDisk,
-                cs.status,
-                cs.sshPort,
-                cs.macAddress,
-                cs.privateDomain,
-                cs.publicDomain
+                cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu, cs.rootDisk, cs.usedRam,
+                cs.usedCpu, cs.usedDisk, cs.status,  cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
             )
         )
         FROM VirtualMachine vm

@@ -14,7 +14,6 @@ public interface FirewallRuleRepository extends JpaRepository<FirewallRule, Stri
 
     List<FirewallRule> findAllByFirewallId(String firewallId);
 
-
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallRuleResponse(
             fr.id, fr.firewallId, fr.protocol, fr.type, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action

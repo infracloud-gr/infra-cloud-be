@@ -141,7 +141,7 @@ ethernets:
       macaddress: ${VM_MAC}
     set-name: eth0
     addresses:
-      - ${VM_IP}/24
+      - ${VM_IP}/${CIDR#*/}
     routes:
       - to: default
         via: ${VM_GATEWAY}

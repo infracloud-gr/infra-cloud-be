@@ -105,10 +105,12 @@ cat > user-data <<EOF
 
 hostname: ${VM_NAME}
 
+# 1. Tell cloud-init NOT to lock the root account
 disable_root: false
 
 users:
   - name: root
+    shell: /bin/bash
     lock_passwd: false
 
 chpasswd:
@@ -116,17 +118,30 @@ chpasswd:
     root:${ROOT_PASS}
   expire: false
 
+# 2. Allow password authentication globally
 ssh_pwauth: true
 
-package_update: false
+package_update: true
 
 packages:
   - qemu-guest-agent
 
 runcmd:
+  # Force generation of missing SSH host keys
+  - ssh-keygen -A
+
+  # 3. Modify SSH config to explicitly allow root login with a password
+  - sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
+  - sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+  - sed -i 's/^#\?KbdInteractiveAuthentication.*/KbdInteractiveAuthentication no/' /etc/ssh/sshd_config
+  - sed -i 's/^#\?UsePAM.*/UsePAM yes/' /etc/ssh/sshd_config
+
+  # Start your QEMU guest agent
   - systemctl enable qemu-guest-agent
   - systemctl start qemu-guest-agent
-  - touch /root/cloud-init-success
+
+  # Restart the SSH service so it picks up the new keys and root login rules
+  - systemctl restart ssh
 EOF
 
 cat > meta-data <<EOF
@@ -135,19 +150,17 @@ local-hostname: ${VM_NAME}
 EOF
 
 cat > network-config <<EOF
-version: 2
-ethernets:
-  eth0:
-    match:
-      macaddress: ${VM_MAC}
-    set-name: eth0
-    addresses:
-      - ${VM_IP}/24
-    routes:
-      - to: default
-        via: ${VM_GATEWAY}
-    nameservers:
-      addresses: [${VM_DNS}]
+version: 1
+config:
+  - type: physical
+    name: ens2  # cloud-init will rename the matched interface to this
+    mac_address: '${VM_MAC}'
+    subnets:
+      - type: static
+        address: ${VM_IP}/${CIDR#*/}
+        gateway: ${VM_GATEWAY}
+        dns_nameservers:
+          - ${VM_DNS}
 EOF
 
 cloud-localds \
@@ -155,8 +168,6 @@ cloud-localds \
     seed.iso \
     user-data \
     meta-data
-
-isoinfo -d -i seed.iso | grep Volume
 
 sudo mv seed.iso "$SEED_ISO"
 

@@ -19,17 +19,33 @@ public class VolumeAgent {
 
     private final ApplicationContext context;
 
-    public String size(Node node, String fileNamePath, int resizeGB) {
-        String command = String.format("qemu-img resize %s +%dG", fileNamePath, resizeGB);
+    public String resize(Node node, String image, int size) {
+        String command = String.format("""
+             rbd resize %s --size %dG   
+        """, image, size);
         return sshService.executeCommand(node, command);
     }
 
     @Async
-    public String delete(Node node, String fileNamePath) {
-        String command = "rm " + fileNamePath;
+    public String delete(Node node, String image) {
+        String[] words = image.split("/");
+        String command = String.format("""        
+            # Find mapped device
+            RBD_DEVICE=$(rbd device list | awk -v img="%s" -v pool="%s" '
+             $0 ~ pool && $0 ~ img {print $NF}
+             ')
+        
+            # Unmap if mapped
+            if [[ -n "$RBD_DEVICE" ]]; then
+                echo "Unmapping $RBD_DEVICE"
+                rbd unmap "$RBD_DEVICE"
+            fi
+        
+            # Remove image
+            rbd rm %s
+        """, words[1], words[0], image);
         String message = sshService.executeCommand(node, command);
-
-        log.info("VolumeAgent[delete](agent run message: {})", message);
+        log.info("VolumeAgent[delete](agent run message: {})({})", message, image);
         return message;
     }
 

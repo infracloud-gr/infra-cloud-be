@@ -26,7 +26,8 @@ public class Volume extends BaseEntity {
 
     private Integer type;
 
-    public void resize(int sizeGB) {
-        this.sizeGB += sizeGB;
+    @Transient
+    public String getImage() {
+        return Constant.CEPH_VOLUME_POOL + "/" + getId() ;
     }
 }

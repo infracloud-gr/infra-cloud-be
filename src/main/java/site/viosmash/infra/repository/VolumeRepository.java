@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import site.viosmash.infra.dto.response.VolumeResponse;
 import site.viosmash.infra.entity.Volume;
 
+import java.util.List;
+
 public interface VolumeRepository extends JpaRepository<Volume, String>{
 
     @Query("""
@@ -20,6 +22,14 @@ public interface VolumeRepository extends JpaRepository<Volume, String>{
             AND (:userId IS NULL OR v.createdUser = :userId)
     """)
     Page<VolumeResponse> findAllByKeyword(Pageable pageable, Integer status, String vmId, String userId);
+
+    @Query("""
+        SELECT v
+        FROM Volume v
+        WHERE (:vmId IS NULL OR v.virtualMachineId = :vmId)
+            AND (:status IS NULL OR v.status = :status)
+    """)
+    List<Volume> findAllByKeyword(Integer status, String vmId);
 
     @Modifying
     void deleteAllByVirtualMachineId(String vmId);

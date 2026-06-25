@@ -23,28 +23,6 @@ cleanup() {
     fi
 }
 
-cidr_to_netmask() {
-    local cidr=$1
-    local mask=""
-    local full_octets=$((cidr / 8))
-    local partial_octet=$((cidr % 8))
-
-    for i in {1..4}; do
-        if (( i <= full_octets )); then
-            mask+="255"
-        elif (( partial_octet > 0 )); then
-            mask+=$((256 - 2**(8 - partial_octet)))
-            partial_octet=0
-        else
-            mask+="0"
-        fi
-
-        [[ $i -lt 4 ]] && mask+="."
-    done
-
-    echo "$mask"
-}
-
 trap cleanup EXIT
 trap 'fail "Unexpected error during VM creation"' ERR
 
@@ -57,7 +35,7 @@ VM_NAME=$2
 ROOT_PASS=$3
 VM_RAM=$4
 VM_VCPUS=$5
-BASE_IMAGE=$6
+BASE_IMAGE=$6  # Unused in script, but kept to maintain argument order
 VM_MAC=$7
 VM_IP=$8
 VM_GATEWAY=${9}
@@ -67,6 +45,7 @@ VM_LIBVIRT_NETWORK=${12}
 VM_DISK_SIZE=${13}
 OS_VARIANT=${14}
 CIDR=${15}
+VM_TEMPLATE=${16}
 
 SEED_ISO="/var/lib/libvirt/images/${VM_ID}-seed.iso"
 
@@ -77,19 +56,17 @@ progress 5 "Initializing VM creation"
 # =====================================================
 
 # Create RBD image
-rbd create vm-pool/${VM_ID} --size ${VM_DISK_SIZE}G
+VM="vm-pool/${VM_ID}"
+TEMPLATE="vm-pool/${VM_TEMPLATE}"
+rbd clone "$TEMPLATE" "$VM"
+
+# User-defined size
+rbd resize "$VM" --size "${VM_DISK_SIZE}G"
 
 # Map RBD image and capture device path
-RBD_DEVICE=$(rbd map vm-pool/${VM_ID})
+RBD_DEVICE=$(rbd map "${VM}")
 
 echo "Mapped RBD device: ${RBD_DEVICE}"
-
-# Copy cloud image into RBD
-qemu-img convert \
-    -f qcow2 \
-    -O raw \
-    "${BASE_IMAGE}" \
-    "${RBD_DEVICE}"
 
 progress 80 "Disk image ready"
 
@@ -153,7 +130,7 @@ cat > network-config <<EOF
 version: 1
 config:
   - type: physical
-    name: ens2  # cloud-init will rename the matched interface to this
+    name: ens2
     mac_address: '${VM_MAC}'
     subnets:
       - type: static
@@ -179,10 +156,10 @@ sudo virt-install \
     --name "$VM_ID" \
     --memory "$VM_RAM" \
     --vcpus "$VM_VCPUS" \
-    --disk path="${RBD_DEVICE}",format=raw,bus=virtio \
-    --disk path="$SEED_ISO",device=cdrom \
     --os-variant "$OS_VARIANT" \
-    --network network="$VM_LIBVIRT_NETWORK",model=virtio,mac=${VM_MAC} \
+    --network network="$VM_LIBVIRT_NETWORK",model=virtio,mac="$VM_MAC" \
+    --disk path="$RBD_DEVICE",format=raw,bus=virtio \
+    --disk path="$SEED_ISO",device=cdrom \
     --graphics vnc,listen=127.0.0.1,port=-1 \
     --video virtio \
     --import \

@@ -23,6 +23,10 @@ public interface Constant {
 
     String CLOUD_IMAGE_FOLDER = "/var/lib/libvirt/images/";
 
+    String CEPH_VM_POOL = "vm-pool";
+
+    String CEPH_VOLUME_POOL = "volume-pool";
+
     //NETWORK
     String ROUTER_PREFIX = "qrouter-%s";
 

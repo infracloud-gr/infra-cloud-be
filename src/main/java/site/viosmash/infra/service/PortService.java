@@ -1,5 +1,6 @@
 package site.viosmash.infra.service;
 
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class PortService {
 
     private final RouterRepository routerRepository;
 
+    @Getter
     private final PortRepository portRepository;
 
     private final NetworkAgentService networkAgentService;
@@ -152,7 +154,6 @@ public class PortService {
         } else {
 
         }
-
     }
 
     @Transactional

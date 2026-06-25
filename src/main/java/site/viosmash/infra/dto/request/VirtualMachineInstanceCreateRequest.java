@@ -42,4 +42,6 @@ public class VirtualMachineInstanceCreateRequest {
     private String osVariant;
 
     private Integer os;
+
+    private String template;
 }

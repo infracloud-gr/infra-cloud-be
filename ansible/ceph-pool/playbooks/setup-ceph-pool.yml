@@ -50,3 +50,29 @@
         osd 'profile rbd pool={{ ceph_pool_name }}, profile rbd pool={{ ceph_volume_pool_name }}'
       register: auth_create
       changed_when: "'added key' in auth_create.stdout"
+
+    # ── Phase 3: Create Cloud Image Templates in VM Pool ─────────────────────
+    - name: List existing RBD images in VM pool
+      command: cephadm shell -- rbd ls {{ ceph_pool_name }}
+      register: rbd_ls_vm_pool
+      changed_when: false
+
+    - name: Convert and upload cloud images to VM pool as RBD templates
+      command: >
+        qemu-img convert -f qcow2 -O raw
+        /var/lib/libvirt/images/{{ item.src }}
+        rbd:{{ ceph_pool_name }}/{{ item.dest }}
+      loop:
+        - { src: "{{ debian_cloud_image_name_11 }}", dest: "{{ ceph_template_image_debian_11 }}" }
+        - { src: "{{ ubuntu_cloud_image_name_22_04 }}", dest: "{{ ceph_template_image_ubuntu_22_04 }}" }
+        - { src: "{{ centos_cloud_image_name_7_0 }}", dest: "{{ ceph_template_image_centos_7 }}" }
+      when: item.dest not in rbd_ls_vm_pool.stdout
+
+- name: Install Ceph Dependencies on Secondary Nodes
+  hosts: ceph_secondary
+  become: yes
+  tasks:
+    - name: Install ceph-common
+      package:
+        name: ceph-common
+        state: present

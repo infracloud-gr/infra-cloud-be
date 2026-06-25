@@ -27,4 +27,6 @@ public class CloudImage extends BaseEntity {
     private String downloadUrl;
 
     private String variant;
+
+    private String template;
 }

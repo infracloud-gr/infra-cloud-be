@@ -1,6 +1,6 @@
 ---
 - name: Download and Install Cloud Images
-  hosts: compute_nodes
+  hosts: ceph_primary
   become: yes
 
   vars:
@@ -27,6 +27,10 @@
       - url: "{{ debian_cloud_image_url_12 }}"
         name: "{{ debian_cloud_image_name_12 }}"
         description: "Debian 12 Cloud Image"
+
+      - url: "{{ debian_cloud_image_url_11 }}"
+        name: "{{ debian_cloud_image_name_11 }}"
+        description: "Debian 11 Cloud Image"
 
   tasks:
     # ─── Prerequisites ───────────────────────────────────────────────────────────

@@ -25,10 +25,10 @@ run_playbook ceph setup_ceph.yml
 # ── 2. Libvirt / OVS / noVNC infrastructure ──────────────────────────────────
 run_playbook libvirt setup_infrastructure.yml
 
-# ── 3. Ceph pool, config distribution, libvirt secret ────────────────────────
+# ── 3. Cloud images ───────────────────────────────────────────────────────────
+run_playbook os-cloud-image cloud_image.yml
+
+# ── 4. Ceph pool, config distribution, libvirt secret ────────────────────────
 run_playbook ceph-pool distribute_ceph_config.yml
 run_playbook ceph-pool setup-ceph-pool.yml
 run_playbook ceph-pool setup_ceph_secret.yml
-
-# ── 4. Cloud images ───────────────────────────────────────────────────────────
-run_playbook os-cloud-image cloud_image.yml

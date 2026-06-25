@@ -20,7 +20,7 @@ public class VolumeController {
 
     @PatchMapping("/v1/resize")
     public ResponseEntity<CommonResult<?>> resize(@RequestBody VolumeResizeRequest req) {
-        volumeService.resize(req.getVolumeId(), req.getSizeGB());
+        volumeService.resize(req);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
@@ -52,7 +52,7 @@ public class VolumeController {
     @PatchMapping("/v1/{id}/detach/vm/{vmId}")
     public ResponseEntity<CommonResult<?>> detach(@PathVariable("id") String id,
                                                   @PathVariable("vmId") String vmId) {
-        volumeService.detach(id, vmId);
+//        volumeService.detach(id, vmId);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 }

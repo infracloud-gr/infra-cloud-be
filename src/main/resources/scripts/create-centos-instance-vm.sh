@@ -67,6 +67,7 @@ VM_LIBVIRT_NETWORK=${12}
 VM_DISK_SIZE=${13}
 OS_VARIANT=${14}
 CIDR=${15}
+VM_TEMPLATE=${16}
 
 SEED_ISO="/var/lib/libvirt/images/${VM_ID}-seed.iso"
 
@@ -79,19 +80,16 @@ progress 5 "Initializing VM creation"
 progress 10 "Creating disk image"
 
 # Create RBD image
-rbd create vm-pool/${VM_ID} --size ${VM_DISK_SIZE}G
+VM=vm-pool/${VM_ID}
+TEMPLATE=vm-pool/${VM_TEMPLATE}
+rbd clone "$TEMPLATE" "$VM"
+# user-defined size
+rbd resize "$VM" --size ${VM_DISK_SIZE}G
 
 # Map RBD image and capture device path
-RBD_DEVICE=$(rbd map vm-pool/${VM_ID})
+RBD_DEVICE=$(rbd map ${VM})
 
 echo "Mapped RBD device: ${RBD_DEVICE}"
-
-# Copy cloud image into RBD
-qemu-img convert \
-    -f qcow2 \
-    -O raw \
-    "${BASE_IMAGE}" \
-    "${RBD_DEVICE}"
 
 progress 80 "Disk image ready"
 

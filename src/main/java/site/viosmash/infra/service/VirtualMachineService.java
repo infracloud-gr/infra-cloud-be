@@ -18,11 +18,13 @@ import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.RouterType;
 import site.viosmash.infra.util.enums.Status;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -123,6 +125,7 @@ public class VirtualMachineService {
                         .setOs(cloudImage.getOs())
                         .setRootDisk(flavor.getRootDisk())
                         .setCidr(subnet.getCidr())
+                        .setTemplate(cloudImage.getTemplate())
         );
 
         Router router = routerService.create(new RouterCreateRequest()
@@ -139,16 +142,28 @@ public class VirtualMachineService {
         this.serverRepository.save(computeServer);
     }
 
+    @Transactional
     public void delete(String vmId) {
-        VirtualMachineResponse virtualMachine = this.virtualMachineRepository
-                .findOneById(vmId)
-                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
+        VirtualMachine virtualMachine = this.virtualMachineRepository
+                .findById(vmId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo với id: " + vmId));
 
-        virtualMachineAgent.deleteInstance(
-                util.copy(virtualMachine.getComputeServer(), Node.class),
-                virtualMachine.getId()
-        );
+        portService.getPortRepository().deleteAllByDeviceIdAndDeviceType(vmId, DeviceType.VM_INSTANCE.getValue());
 
+        Server server = serverRepository
+                .findById(virtualMachine.getId(), Status.ACTIVE.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa"));
+        server.setUsedRam(server.getUsedRam() - virtualMachine.getRam());
+        server.setUsedCpu(server.getUsedCpu() - virtualMachine.getVcpu());
+        server.setUsedDisk(server.getUsedDisk() - virtualMachine.getRootDisk());
+        serverRepository.save(server);
+
+        List<Volume> volumes = volumeService.getVolumeRepository().findAllByKeyword(null, vmId);
+        for (Volume volume : volumes) {
+            volumeService.delete(volume.getId(), true);
+        }
+
+        volumeService.getVolumeAgent().delete(util.copy(server, Node.class), virtualMachine.getImage());
         this.virtualMachineRepository.deleteById(vmId);
     }
 

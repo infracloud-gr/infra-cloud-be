@@ -2,8 +2,10 @@ package site.viosmash.infra.util;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.UserRepository;
@@ -26,6 +28,14 @@ public class Util {
     private final VirtualMachineRepository virtualMachineRepository;
 
     private final ServerRepository serverRepository;
+
+    public User getUser() {
+        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        if (principal instanceof User) {
+            return (User) principal;
+        }
+        throw new IllegalArgumentException("Thông tin đăng nhập của người dùng hiện tại đang có vấn để");
+    }
 
     public <T> T copy(Object source, Class<T> targetClass) {
         try {

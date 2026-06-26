@@ -239,15 +239,12 @@ public class VirtualMachineService {
         }
 
         if (flavor.getRootDisk() < virtualMachine.getRootDisk()) {
-            throw new IllegalArgumentException("Cấu hình volume không được nhỏ hơn cấu hình trước đó");
+            throw new IllegalArgumentException("Cấu hình ổ cứng không được nhỏ hơn cấu hình trước đó");
         }
 
         Server server = serverRepository
                 .findById(virtualMachine.getServerId())
                 .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ tính toán: " + virtualMachine.getServerId()));
-
-        int diffRam = flavor.getRam() - virtualMachine.getRam();
-        int diffCpu = flavor.getVcpu() - virtualMachine.getVcpu();
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa: " + virtualMachine.getServerId()));
     }
 }

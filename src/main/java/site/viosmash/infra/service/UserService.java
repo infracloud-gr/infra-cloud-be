@@ -35,14 +35,7 @@ public class UserService {
 
     @Transactional
     public User create(UserCreateRequest req) {
-
-        boolean isPresent = userRepository
-                .findByEmail(req.getEmail())
-                .isPresent();
-
-        if (isPresent) {
-            throw new IllegalArgumentException("Email đã tồn tại trong hệ thống");
-        }
+        userRepository.findByEmail(req.getEmail()).orElseThrow(() -> new IllegalArgumentException("Email đã tồn tại trong hệ thống"));
 
         User user = new User()
                 .setEmail(req.getEmail().toLowerCase())
@@ -65,13 +58,12 @@ public class UserService {
     }
 
     public void changePassword(ChangePasswordRequest req) {
-        String userId = "";
+        String userId = util.getUser().getId();
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("not found user id: " + userId));
 
         if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
             throw new IllegalArgumentException("Mật khẩu cũ không hợp lệ");
         }
-        ;
 
         user.setPassword(passwordEncoder.encode(req.getNewPassword()));
         this.userRepository.save(user);

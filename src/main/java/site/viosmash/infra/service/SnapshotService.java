@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.SnapshotAgent;
 import site.viosmash.infra.dto.request.SnapshotCreateRequest;
@@ -27,6 +28,7 @@ public class SnapshotService {
 
     private final Util util;
 
+    @Transactional
     public String create(SnapshotCreateRequest req) {
 
         int countSnapshot = this.snapshotRepository.countByVmId(req.getVmId());
@@ -45,18 +47,14 @@ public class SnapshotService {
         snapshot.setSize(vm.getRootDisk());
         this.snapshotRepository.save(snapshot);
 
-        snapshotAgent.create(
-                util.copy(vm.getComputeServer(), Node.class),
-                req.getVmId(),
-                snapshot.getId(),
-                req.getDescription()
-        );
-
+        snapshotAgent.create(util.copy(vm.getComputeServer(), Node.class), vm.getImage(), snapshot.getId());
         return snapshot.getId();
     }
 
     public String update(String id, SnapshotUpdateRequest req) {
-        Snapshot snapshot = this.snapshotRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy snapshot với id: " + id));
+        Snapshot snapshot = this.snapshotRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy snapshot với id: " + id));
 
         if (req.getName() != null && !req.getName().isEmpty()) {
             snapshot.setName(req.getName());
@@ -87,34 +85,27 @@ public class SnapshotService {
     }
 
     public void delete(String id) {
-        Snapshot snapshot = this.snapshotRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy snapshot với id: " + id));
+        Snapshot snapshot = this.snapshotRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy snapshot với id: " + id));
 
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(snapshot.getVmId())
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + snapshot.getVmId()));
 
-        snapshotAgent.delete(
-                util.copy(vm.getComputeServer(), Node.class),
-                vm.getId(),
-                snapshot.getId()
-        );
+        snapshotAgent.delete(util.copy(vm.getComputeServer(), Node.class), vm.getImage(), snapshot.getId());
         snapshotRepository.delete(snapshot);
     }
 
     public void revert(String id) {
-        Snapshot snapshot = this.snapshotRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy snapshot với id: " + id));
+        Snapshot snapshot = this.snapshotRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy snapshot với id: " + id));
+
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(snapshot.getVmId())
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + snapshot.getVmId()));
 
-        snapshotAgent.revert(
-                util.copy(vm.getComputeServer(), Node.class),
-                vm.getId(),
-                id
-        );
-    }
-
-    public void deleteAllByVmId(String id) {
-        this.snapshotRepository.deleteAllByVmId(id);
+        snapshotAgent.delete(util.copy(vm.getComputeServer(), Node.class), vm.getImage(), snapshot.getId());
     }
 }

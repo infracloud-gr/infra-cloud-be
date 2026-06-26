@@ -190,7 +190,6 @@ public class PortService {
 
         Port newPort = createVMPort(attachSubnet.getId(), vmId);
 
-
         Network network = networkRepository.findById(attachSubnet.getNetworkId())
                 .orElseThrow(() -> new IllegalArgumentException("not found network with id: " + attachSubnet.getNetworkId()));
 

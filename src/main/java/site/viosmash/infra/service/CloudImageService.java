@@ -25,25 +25,6 @@ public class CloudImageService {
 
     private final CloudImageRepository cloudImageRepository;
 
-    private final ServerRepository serverRepository;
-
-    private final Util util;
-
-    public CloudImage create(CloudImageCreateRequest req) {
-        List<Server> servers = serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue());
-
-        if (CollectionUtils.isEmpty(servers)) {
-            throw new IllegalArgumentException("Không tìm thấy máy chủ lưu chữ để tải cloud image");
-        }
-
-        Server storageServer = servers.get(0);
-        CloudImage cloudImage = util.copy(req, CloudImage.class)
-                .setName(OperatingSystemType.of(req.getOs()).name().toLowerCase() + "-" + req.getVersion() + ".img");
-
-        cloudImageRepository.save(cloudImage);
-        return cloudImage;
-    }
-
     public Page<CloudImageResponse> getList(Pageable pageable, String keyword, Integer os) {
         if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
@@ -54,12 +35,9 @@ public class CloudImageService {
         return cloudImageRepository.findAllByKeyword(pageable, keyword, os);
     }
 
-
-    public void deleteById(String id) {
-        this.cloudImageRepository.deleteById(id);
-    }
-
     public CloudImage getById(String id) {
-        return this.cloudImageRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found cloud image"));
+        return this.cloudImageRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("not found cloud image"));
     }
 }

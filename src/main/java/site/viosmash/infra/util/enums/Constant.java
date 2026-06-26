@@ -62,4 +62,23 @@ public interface Constant {
     String ATTACH_DISK_SCRIPT = "scripts/attach-disk.sh";
 
     String DETACH_DISK_SCRIPT = "scripts/detach-disk.sh";
+
+    String DELETE_VOLUME_SCRIPT = "scripts/delete-volume.sh";
+
+    // JWT Properties
+    String ID_TOKEN = "id_token";
+
+    String SUB = "sub";
+
+    String PREFERRED_NAME = "preferred_name";
+
+    String FULL_NAME = "full_name";
+
+    String EMAIL = "email";
+
+    String EXPIRED = "expired";
+
+    String REFRESH_TOKEN = "refresh_token";
+
+    String ROLE_TYPE = "role_type";
 }

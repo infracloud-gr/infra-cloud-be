@@ -1,12 +1,16 @@
 package site.viosmash.infra.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import site.viosmash.infra.util.enums.Constant;
 
 import java.time.LocalDateTime;
 
 @Data
 @NoArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class VirtualMachineResponse {
 
     private String id;
@@ -67,5 +71,10 @@ public class VirtualMachineResponse {
         this.ip = ip;
         this.status = status;
         this.createdAt = createdAt;
+    }
+
+    @JsonIgnore
+    public String getImage() {
+        return Constant.CEPH_VM_POOL + "/" + getId();
     }
 }

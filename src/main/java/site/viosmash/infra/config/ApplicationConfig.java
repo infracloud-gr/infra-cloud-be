@@ -36,9 +36,9 @@ public class ApplicationConfig {
     @Bean
     public ObjectMapper objectMapper() {
         ObjectMapper mapper = JsonMapper.builder()
-                .addModule(new JavaTimeModule())   // LocalDate, LocalDateTime, Instant
-                .addModule(new Jdk8Module())       // Optional<T>
-                .addModule(new ParameterNamesModule()) // Constructor parameter names
+                .addModule(new JavaTimeModule())
+                .addModule(new Jdk8Module())
+                .addModule(new ParameterNamesModule())
                 .build();
 
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);

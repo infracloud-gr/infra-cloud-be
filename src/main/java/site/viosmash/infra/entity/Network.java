@@ -18,7 +18,6 @@ public class Network extends BaseEntity {
     @Column(name = "vxlan_id")
     private Integer vxlanId;
 
-
     @Transient
     public String getOvsName() {
         return "ovs-" + code;

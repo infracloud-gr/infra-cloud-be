@@ -17,13 +17,12 @@ public class SubnetService {
     private final SubnetRepository subnetRepository;
 
     public Subnet create(SubnetCreateRequest req) {
-        boolean isPresent = this.subnetRepository.findByVlanIdOrLikeCidrAndNetworkId(
-                req.getVlanId(), req.getCidr().split("/")[0],req.getNetworkId())
-                .isPresent();
-
-        if(isPresent) {
-            throw new IllegalArgumentException("VlanId hoặc Cidr đã tồn tại trong network này.");
-        }
+        this.subnetRepository.findByVlanIdOrLikeCidrAndNetworkId(
+                        req.getVlanId(),
+                        req.getCidr().split("/")[0],
+                        req.getNetworkId()
+                )
+                .orElseThrow(() -> new IllegalArgumentException("VlanId hoặc Cidr đã tồn tại trong network này."));
 
         Subnet subnet = new Subnet().setName(req.getName())
                 .setCidr(req.getCidr()).setVlanId(req.getVlanId())
@@ -37,7 +36,7 @@ public class SubnetService {
 
     public Subnet update(String id, SubnetUpdateRequest req) {
         Subnet subnet = this.subnetRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found subnet"));
-        if(req.getName() != null && !req.getName().isEmpty()) {
+        if (req.getName() != null && !req.getName().isEmpty()) {
             subnet.setName(req.getName());
         }
         this.subnetRepository.save(subnet);
@@ -53,7 +52,7 @@ public class SubnetService {
     }
 
     public Page<SubnetResponse> getList(Pageable pageable, String networkId, String keyword) {
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword + "%";
         } else {
             keyword = "%%";

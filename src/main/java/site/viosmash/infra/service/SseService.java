@@ -15,7 +15,6 @@ public class SseService {
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
     public SseEmitter subscribe() {
-
         SseEmitter emitter = new SseEmitter(Long.MAX_VALUE);
 
         emitters.add(emitter);
@@ -28,16 +27,11 @@ public class SseService {
     }
 
     public void sendEvent(String eventName, Object data) {
-
         List<SseEmitter> deadEmitters = new ArrayList<>();
 
         for (SseEmitter emitter : emitters) {
             try {
-                emitter.send(
-                        SseEmitter.event()
-                                .name(eventName)
-                                .data(data)
-                );
+                emitter.send(SseEmitter.event().name(eventName).data(data));
             } catch (Exception e) {
                 deadEmitters.add(emitter);
             }
@@ -48,19 +42,10 @@ public class SseService {
 
     @Scheduled(fixedRate = 30_000)
     public void heartbeat() {
-
         for (SseEmitter emitter : emitters) {
-
             try {
-
-                emitter.send(
-                        SseEmitter.event()
-                                .name("ping")
-                                .data("alive")
-                );
-
+                emitter.send(SseEmitter.event().name("ping").data("alive"));
             } catch (Exception ex) {
-
                 emitter.complete();
             }
         }

@@ -4,10 +4,9 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import site.viosmash.infra.util.enums.JwtClaims;
+import site.viosmash.infra.util.enums.Constant;
 
 import javax.crypto.SecretKey;
 import java.util.Map;
@@ -27,10 +26,9 @@ public class JwtService {
     }
 
     public Boolean isExpired(String token) {
-        Long expiredAt = (Long) extractClaim(JwtClaims.EXPIRED, token);
+        Long expiredAt = (Long) extractClaim(Constant.EXPIRED, token);
         return System.currentTimeMillis() > expiredAt;
     }
-
 
     public Object extractClaim(String claim, String token) {
         Claims claims = Jwts.parserBuilder().setSigningKey(getSigningKey())
@@ -39,7 +37,6 @@ public class JwtService {
                 .getBody();
         return claims.get(claim);
     }
-
 
     private SecretKey getSigningKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);

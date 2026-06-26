@@ -39,26 +39,18 @@ public class VolumeAgent {
         return sshService.executeCommand(node, command);
     }
 
-    public String delete(Node node, String image) {
-        String[] words = image.split("/");
-        String command = String.format("""        
-            # Find mapped device
-            RBD_DEVICE=$(rbd device list | awk -v img="%s" -v pool="%s" '
-             $0 ~ pool && $0 ~ img {print $NF}
-             ')
-        
-            # Unmap if mapped
-            if [[ -n "$RBD_DEVICE" ]]; then
-                echo "Unmapping $RBD_DEVICE"
-                rbd unmap "$RBD_DEVICE"
-            fi
-        
-            # Remove image
-            rbd rm %s
-        """, words[1], words[0], image);
-        String message = sshService.executeCommand(node, command);
-        log.info("VolumeAgent[delete](agent run message: {})({})", message, image);
-        return message;
+    public void delete(Node node, String image) {
+        InputStream localScriptStream = VirtualMachineAgent.class
+                .getClassLoader()
+                .getResourceAsStream(Constant.DELETE_VOLUME_SCRIPT);
+
+        try {
+            String message = sshService.executeScript(node, localScriptStream, image, "delete-volume.sh");
+            log.info("VolumeAgent[delete](agent run message: {})({})", message, image);
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.warn("VolumeAgent[delete](agent run message: {})", image);
+        }
     }
 
     public void attach(Node node, String vmId, String image, VolumeEvent listener) {

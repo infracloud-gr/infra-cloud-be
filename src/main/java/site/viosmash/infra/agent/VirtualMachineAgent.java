@@ -13,9 +13,7 @@ import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.OperatingSystemType;
 import site.viosmash.infra.util.enums.Status;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.util.UUID;
 
 /**
  * @author Nguyen Quang Phu
@@ -40,7 +38,7 @@ public class VirtualMachineAgent {
                     .getResourceAsStream(request.getOs() == OperatingSystemType.UBUNTU.getValue()
                             ? Constant.VM_CREATE_UBUNTU_SCRIPT
                             : request.getOs() == OperatingSystemType.CENTOS.getValue()
-                                ? Constant.VM_CREATE_CENTOS_SCRIPT : Constant.VM_CREATE_DEBIAN_SCRIPT);
+                            ? Constant.VM_CREATE_CENTOS_SCRIPT : Constant.VM_CREATE_DEBIAN_SCRIPT);
             String parameters = String.format(
                     "%s %s %s %d %d %s %s %s %s %s %d %s %d %s %s %s",
                     request.getId(),
@@ -93,36 +91,10 @@ public class VirtualMachineAgent {
         sshService.executeCommand(computeNode, command);
     }
 
-    public String attachVolume(Node computeNode, String instanceName, String volumePath) {
-        return null;
-    }
-
     @Async("taskExecutor")
     public void startInstance(Node node, String instanceName) {
         String command = String.format("virsh start %s || true", instanceName);
 
         sshService.executeCommand(node, command);
-    }
-
-    @Async("taskExecutor")
-    public void updateConfig(Node node, InputStream localScriptStream, String instanceName, int cpu, int mem, int disk) throws IOException {
-        String params = String.format("%s %d %d %d", instanceName, cpu, mem, disk);
-
-        sshService.executeScript(node, localScriptStream, params, "update-config-" + UUID.randomUUID() + ".sh");
-    }
-
-    @Async("taskExecutor")
-    public void updateConfig(Node node, InputStream localScriptStream, String instanceName, int cpu, int mem, int disk, String storageServerPath) throws IOException {
-        String params = String.format("%s %d %d %d %s", instanceName, cpu, mem, disk, storageServerPath);
-        sshService.executeScript(node, localScriptStream, params, "update-config-" + UUID.randomUUID() + ".sh");
-    }
-
-    @Async("taskExecutor")
-    public void updateConfig(Node node, InputStream localScriptStream, String instanceName, int cpu, int mem, int disk, String storageServerPath, String computeServerHostname) throws IOException {
-        String params = String.format("""
-                     %s %d %d %d %s
-                """, instanceName, cpu, mem, disk, storageServerPath);
-
-        sshService.executeScript(node, localScriptStream, params, "update-config-" + UUID.randomUUID() + ".sh");
     }
 }

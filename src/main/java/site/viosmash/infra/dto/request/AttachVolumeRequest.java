@@ -5,7 +5,7 @@ import lombok.Data;
 @Data
 public class AttachVolumeRequest {
 
-    private String volumeId;
+    private String id;
 
     private String vmId;
 }

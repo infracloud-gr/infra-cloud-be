@@ -43,6 +43,15 @@
       args:
         creates: /usr/sbin/cephadm
 
+    - name: Install ceph-common
+      command: cephadm install ceph-common
+      args:
+        creates: /usr/bin/ceph
+      register: install_ceph_common
+      until: install_ceph_common is success
+      retries: 30
+      delay: 10
+
     - name: Bootstrap the cluster
       command: cephadm bootstrap --mon-ip {{ private_ip }}
       args:
@@ -54,11 +63,6 @@
         content: "{{ bootstrap_output.stdout }}\n{{ bootstrap_output.stderr }}"
         dest: /root/ceph_bootstrap_info.txt
       when: bootstrap_output.changed
-
-    - name: Install ceph-common
-      command: cephadm install ceph-common
-      args:
-        creates: /usr/bin/ceph
 
 - name: Step 3 - Fetch SSH Key from Primary Node
   hosts: ceph_primary

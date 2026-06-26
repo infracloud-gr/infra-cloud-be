@@ -19,14 +19,14 @@ run_playbook() {
   ansible-playbook -i "$INVENTORY" "$SCRIPT_DIR/$folder/playbooks/$playbook"
 }
 
-# ── 1. Ceph cluster bootstrap ─────────────────────────────────────────────────
-run_playbook ceph setup_ceph.yml
-
 # ── 2. Libvirt / OVS / noVNC infrastructure ──────────────────────────────────
 run_playbook libvirt setup_infrastructure.yml
 
 # ── 3. Cloud images ───────────────────────────────────────────────────────────
 run_playbook os-cloud-image cloud_image.yml
+
+# ── 1. Ceph cluster bootstrap ─────────────────────────────────────────────────
+run_playbook ceph setup_ceph.yml
 
 # ── 4. Ceph pool, config distribution, libvirt secret ────────────────────────
 run_playbook ceph-pool distribute_ceph_config.yml

@@ -151,7 +151,7 @@ public class VirtualMachineService {
         portService.getPortRepository().deleteAllByDeviceIdAndDeviceType(vmId, DeviceType.VM_INSTANCE.getValue());
 
         Server server = serverRepository
-                .findById(virtualMachine.getId(), Status.ACTIVE.getValue())
+                .findById(virtualMachine.getServerId(), Status.ACTIVE.getValue())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa"));
         server.setUsedRam(server.getUsedRam() - virtualMachine.getRam());
         server.setUsedCpu(server.getUsedCpu() - virtualMachine.getVcpu());
@@ -163,6 +163,7 @@ public class VirtualMachineService {
             volumeService.delete(volume.getId(), true);
         }
 
+        virtualMachineAgent.deleteInstance(util.copy(server, Node.class), vmId);
         volumeService.getVolumeAgent().delete(util.copy(server, Node.class), virtualMachine.getImage());
         this.virtualMachineRepository.deleteById(vmId);
     }

@@ -52,6 +52,11 @@ public class VolumeService {
                 .setDescription(req.getDescription());
         volume.setStatus(VolumeStatus.AVAILABLE.getValue());
 
+        Server server = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue())
+                .stream().findAny()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa"));
+
+        volumeAgent.create(util.copy(server, Node.class), volume.getImage(), volume.getSizeGB());
         this.volumeRepository.save(volume);
         return volume;
     }
@@ -109,28 +114,24 @@ public class VolumeService {
     @Transactional
     public void attach(AttachVolumeRequest request) {
         Volume volume = this.volumeRepository
-                .findById(request.getVolumeId())
+                .findById(request.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ổ cứng"));
 
         if (volume.getStatus() == VolumeStatus.IN_USE.getValue()) {
             throw new IllegalArgumentException("Ổ cứng đã được sử dụng");
         }
 
-        volume.setVirtualMachineId(request.getVolumeId()).setStatus(VolumeStatus.ATTACHING.getValue());
+        volume.setVirtualMachineId(request.getVmId()).setStatus(VolumeStatus.IN_USE.getValue());
         this.volumeRepository.save(volume);
 
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(request.getVmId())
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + request.getVmId()));
 
-        String command = String.format("""
-            rbd create %s --size %dG
-            virsh attach-disk %s rbd:%s --target bus virtio --persistent
-        """, volume.getImage(), volume.getSizeGB(), vm.getId(), volume.getImage());
-
         volumeAgent.attach(
                 util.copy(vm.getComputeServer(), Node.class),
-                command,
+                request.getVmId(),
+                volume.getImage(),
                 VolumeEvent.builder().volumeId(volume.getId()).action(1).build()
         );
     }
@@ -138,28 +139,25 @@ public class VolumeService {
     @Transactional
     public void detach(DetachVolumeRequest request) {
         Volume volume = this.volumeRepository
-                .findById(request.getVolumeId())
+                .findById(request.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ổ cứng"));
 
         if (volume.getStatus() == VolumeStatus.AVAILABLE.getValue()) {
             throw new IllegalArgumentException("Ổ cứng chưa được sử dụng nên không thể tách ổ");
         }
 
-        volume.setVirtualMachineId(null)
-                .setStatus(VolumeStatus.DETACHING.getValue());
+        volume.setVirtualMachineId(null).setStatus(VolumeStatus.AVAILABLE.getValue());
         this.volumeRepository.save(volume);
 
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(request.getVmId())
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + request.getVmId()));
 
-        String command = String.format("""
-            virsh detach-disk %s rbd:%s --target bus virtio --persistent
-        """, volume.getImage(), volume.getSizeGB(), vm.getId(), volume.getImage());
-        volumeAgent.attach(
+        volumeAgent.detach(
                 util.copy(vm.getComputeServer(), Node.class),
-                command,
-                VolumeEvent.builder().volumeId(volume.getId()).action(2).build()
+                request.getVmId(),
+                volume.getImage(),
+                VolumeEvent.builder().volumeId(volume.getId()).action(1).build()
         );
     }
 }

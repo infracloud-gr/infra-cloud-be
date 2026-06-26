@@ -77,11 +77,10 @@ public class VirtualMachineAgent {
         }
     }
 
-    @Async("taskExecutor")
     public void deleteInstance(Node node, String instanceName) {
         String command = String.format("""
-                virsh destroy <vm> || true
-                virsh undefine <vm> --remove-all-storage || true
+                virsh destroy %s || true
+                virsh undefine %s || true
                 """, instanceName, instanceName);
 
         sshService.executeCommand(node, command);

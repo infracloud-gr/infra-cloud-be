@@ -58,4 +58,8 @@ public interface Constant {
     String NAT_SCRIPT = "scripts/nat.sh";
 
     String OVS_LIBVIRT_SCRIPT = "scripts/ovs-libvirt.sh";
+
+    String ATTACH_DISK_SCRIPT = "scripts/attach-disk.sh";
+
+    String DETACH_DISK_SCRIPT = "scripts/detach-disk.sh";
 }

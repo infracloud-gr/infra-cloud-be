@@ -23,7 +23,7 @@ public class PortController {
     @PostMapping("/v1")
     public ResponseEntity<CommonResult<?>> attach(@Valid @RequestBody PortCreateRequest reqVO) {
         if(reqVO.getDeviceType() == DeviceType.ROUTER.getValue()) {
-            portService.createRouterPort(reqVO.getSubnetId(), reqVO.getDeviceId());
+            portService.attachNewRouterPort(reqVO.getDeviceId(), reqVO.getSubnetId());
         } else {
             portService.attachNewVMPort(reqVO.getDeviceId(), reqVO.getSubnetId());
         }

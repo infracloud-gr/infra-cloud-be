@@ -41,8 +41,26 @@ public class VirtualMachineResponse {
 
     private ServerResponse computeServer;
 
+    private Integer os;
+
     public VirtualMachineResponse(String id, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
         this.id = id;
+        this.name = name;
+        this.ram = ram;
+        this.vCpu = vCpu;
+        this.rootDisk = rootDisk;
+        this.ip = ip;
+        this.status = status;
+        this.password = password;
+        this.volumeId = volumeId;
+        this.subnetId = subnetId;
+        this.createdAt = createdAt;
+        this.computeServer = computeServer;
+    }
+
+    public VirtualMachineResponse(String id, Integer os, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
+        this.id = id;
+        this.os = os;
         this.name = name;
         this.ram = ram;
         this.vCpu = vCpu;

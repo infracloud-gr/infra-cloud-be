@@ -23,6 +23,6 @@ if [[ -n "$RBD_DEVICE" ]]; then
     rbd unmap "$RBD_DEVICE"
 fi
 
-rbd rm %s
+rbd rm $RBD_IMAGE
 
 echo "Delete volume image successfully: $RBD_IMAGE"

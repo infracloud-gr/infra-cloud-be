@@ -105,6 +105,7 @@ public class VirtualMachineService {
         CloudImage cloudImage = cloudImageRepository
                 .findById(req.getCloudImageId())
                 .orElseThrow(() -> new IllegalArgumentException("not found cloud image with id: " + req.getCloudImageId()));
+        virtualMachine.setCloudImageId(cloudImage.getId());
 
         virtualMachineAgent.createInstance(
                 util.copy(computeServer, Node.class),

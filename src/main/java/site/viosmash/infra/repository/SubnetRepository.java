@@ -27,15 +27,17 @@ public interface SubnetRepository extends JpaRepository<Subnet, String> {
     @Query("""
         SELECT s FROM Subnet s
         WHERE s.networkId = :networkId
-            AND (s.vlanId = :vlanId OR s.cidr LIKE CONCAT(:cidr, '%'))
+            AND s.vlanId = :vlanId
     """)
-    Optional<Subnet> findByVlanIdOrLikeCidrAndNetworkId(@Param("vlanId") int vlanId, @Param("cidr") String cidr, @Param("networkId") String networkId);
+    Optional<Subnet> findByNetworkIdAndVlanId(@Param("vlanId") int vlanId, @Param("networkId") String networkId);
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.SubnetResponse(
-            s.id, s.name, s.networkId, s.cidr, s.gatewayIp, s.dnsNameServers, s.startIp, s.endIp, s.vlanId
+            s.id, s.name, s.networkId, s.cidr, s.gatewayIp, s.dnsNameServers,
+            s.startIp, s.endIp, s.vlanId, CONCAT('ovs-', n.code)
         )
         FROM Subnet s
+            JOIN Network n ON s.networkId = n.id
         WHERE s.id = :id
     """)
     SubnetResponse findOneById(String id);

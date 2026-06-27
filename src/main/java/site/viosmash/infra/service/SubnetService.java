@@ -17,12 +17,13 @@ public class SubnetService {
     private final SubnetRepository subnetRepository;
 
     public Subnet create(SubnetCreateRequest req) {
-        this.subnetRepository.findByVlanIdOrLikeCidrAndNetworkId(
-                        req.getVlanId(),
-                        req.getCidr().split("/")[0],
-                        req.getNetworkId()
-                )
-                .orElseThrow(() -> new IllegalArgumentException("VlanId hoặc Cidr đã tồn tại trong network này."));
+        Subnet s = this.subnetRepository
+                .findByNetworkIdAndVlanId(req.getVlanId(), req.getNetworkId())
+                .filter(r -> !r.getCidr().trim().equals(req.getCidr().trim()))
+                .orElse(null);
+        if (s != null) {
+            throw new IllegalArgumentException("VlanId hoặc Cidr đã tồn tại trong network này.");
+        }
 
         Subnet subnet = new Subnet().setName(req.getName())
                 .setCidr(req.getCidr()).setVlanId(req.getVlanId())

@@ -44,7 +44,8 @@ public class RouterService {
         Optional<Router> routerOp = this.routerRepository.findByNetworkId(request.getNetworkId());
         if (routerOp.isPresent()) return routerOp.get();
 
-        Router router = new Router().setName(request.getName())
+        Router router = new Router()
+                .setName(request.getName())
                 .setType(request.getType())
                 .setNetworkId(request.getNetworkId());
         this.routerRepository.save(router);
@@ -53,7 +54,9 @@ public class RouterService {
     }
 
     public Router update(String id, String name) {
-        Router router = routerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found router with id: " + id));
+        Router router = routerRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("not found router with id: " + id));
 
         if (name != null && !name.isEmpty()) router.setName(name);
 
@@ -62,7 +65,10 @@ public class RouterService {
     }
 
     public void delete(String id) {
-        Router router = routerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found router with id: " + id));
+        Router router = routerRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("not found router with id: " + id));
+
         List<PortResponse> ports = this.portRepository.findAllByKeyword(
                 router.getId(),
                 DeviceType.ROUTER.getValue(),

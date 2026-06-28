@@ -21,20 +21,13 @@ public class Volume extends BaseEntity {
     @Column(name = "size_gb")
     private Integer sizeGB;
 
-    @Column(name = "storage_server_id")
-    private String storageServerId;
-
     @Column(name = "virtual_machine_id")
     private String virtualMachineId;
 
     private Integer type;
 
     @Transient
-    public String getFullPath() {
-        return Constant.STORAGE_SERVER_VM_STORAGE_PATH + "/" + getId() + ".qcow2";
-    }
-
-    public void resize(int sizeGB) {
-        this.sizeGB += sizeGB;
+    public String getImage() {
+        return Constant.CEPH_VOLUME_POOL + "/" + getId() ;
     }
 }

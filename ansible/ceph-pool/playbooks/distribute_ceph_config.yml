@@ -1,0 +1,69 @@
+---
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Play 1: From ceph primary, distribute ceph config files to all
+#          secondary ceph nodes via scp.
+#          SSH keys are assumed to be pre-distributed to each node.
+# ─────────────────────────────────────────────────────────────────────────────
+- name: Distribute Ceph config files from primary to secondary nodes
+  hosts: ceph_primary
+  become: yes
+
+  vars:
+    ceph_config_files:
+      - /etc/ceph/ceph.conf
+      - /etc/ceph/ceph.client.admin.keyring
+    ceph_secondary_nodes: "{{ groups['ceph_secondary'] }}"
+
+  tasks:
+    - name: Resolve secondary node IP addresses
+      set_fact:
+        secondary_ips: >-
+          {{
+            ceph_secondary_nodes
+            | map('extract', hostvars, 'ansible_host')
+            | list
+          }}
+
+    - name: Show secondary nodes that will receive ceph config
+      debug:
+        msg: "Distributing ceph config to: {{ secondary_ips }}"
+
+    - name: Ensure /etc/ceph directory exists on secondary nodes (via ssh)
+      command: >
+        ssh root@{{ item }} "mkdir -p /etc/ceph && chmod 755 /etc/ceph"
+      loop: "{{ secondary_ips }}"
+      changed_when: true
+
+    - name: SCP ceph config files to each secondary node
+      command: >
+        scp {{ item[1] }} root@{{ item[0] }}:{{ item[1] }}
+      loop: "{{ secondary_ips | product(ceph_config_files) | list }}"
+      loop_control:
+        label: "{{ item[1] }} → root@{{ item[0] }}:{{ item[1] }}"
+      changed_when: true
+
+    - name: Set correct permissions on ceph config files on secondary nodes
+      command: >
+        ssh root@{{ item }}
+            "chmod 644 /etc/ceph/ceph.conf && chmod 600 /etc/ceph/ceph.client.admin.keyring"
+      loop: "{{ secondary_ips }}"
+      loop_control:
+        label: "Fixing permissions on root@{{ item }}"
+      changed_when: true
+
+    - name: Verify ceph config files exist on secondary nodes
+      command: >
+        ssh root@{{ item[0] }} "ls -lh {{ item[1] }}"
+      loop: "{{ secondary_ips | product(ceph_config_files) | list }}"
+      loop_control:
+        label: "Verify {{ item[1] }} on root@{{ item[0] }}"
+      register: verify_results
+      changed_when: false
+
+    - name: Report file distribution status
+      debug:
+        msg: "{{ item.stdout }}"
+      loop: "{{ verify_results.results }}"
+      loop_control:
+        label: "{{ item.item[1] }} on {{ item.item[0] }}"

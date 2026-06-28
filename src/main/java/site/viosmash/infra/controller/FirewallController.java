@@ -42,12 +42,10 @@ public class FirewallController {
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
-
     @GetMapping("/v1/{id}")
     public CommonResult<?> getById(@PathVariable("id") String id) {
         return CommonResult.success(firewallService.getById(id));
     }
-
 
     @DeleteMapping("/v1/{id}")
     public CommonResult<String> delete(@PathVariable("id") String firewallId) {
@@ -74,12 +72,8 @@ public class FirewallController {
     @DeleteMapping("/v1/{firewallId}/applies")
     public CommonResult<Boolean> remove(@PathVariable("firewallId") String firewallId,
                                         @RequestParam("deviceId") String deviceId,
-                                        @RequestParam("deviceType") DeviceType deviceEnum) {
-        firewallApplyRuleService.removeApplyRules(
-                firewallId,
-                deviceId,
-                deviceEnum
-        );
+                                        @RequestParam("deviceType") Integer deviceType) {
+        firewallApplyRuleService.remove(firewallId, deviceId, deviceType);
         return CommonResult.success(true);
     }
 

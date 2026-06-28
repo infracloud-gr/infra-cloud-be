@@ -21,7 +21,5 @@ public class CloudImageResponse {
 
     private String downloadUrl;
 
-    private Boolean isDownloaded;
-
-    private String storageServerDownloadId;
+    private String variant;
 }

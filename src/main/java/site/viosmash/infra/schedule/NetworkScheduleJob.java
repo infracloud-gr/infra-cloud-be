@@ -12,10 +12,7 @@ import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.DeviceType;
-import site.viosmash.infra.util.enums.PortType;
-import site.viosmash.infra.util.enums.ServerType;
-import site.viosmash.infra.util.enums.Status;
+import site.viosmash.infra.util.enums.*;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -81,7 +78,7 @@ public class NetworkScheduleJob {
             for (Server compute : computeServers) {
                 Node node = util.copy(compute, Node.class);
 
-                String scriptPath = "scripts/ovs-libvirt.sh";
+                String scriptPath = Constant.OVS_LIBVIRT_SCRIPT;
                 InputStream scriptStream = NetworkScheduleJob.class
                         .getClassLoader()
                         .getResourceAsStream(scriptPath);
@@ -104,7 +101,7 @@ public class NetworkScheduleJob {
     private void createPortForwarding(Router router) {
         List<PortForwarding> portForwardings = portForwardingRepository.findAll();
         for (PortForwarding forwarding : portForwardings) {
-            String scriptPath = "scripts/port-forwarding.sh";
+            String scriptPath = Constant.PORT_FORWARDING_SCRIPT;
             InputStream localScriptStream = NetworkScheduleJob.class
                     .getClassLoader()
                     .getResourceAsStream(scriptPath);
@@ -148,7 +145,7 @@ public class NetworkScheduleJob {
                         port.getNetworkOvsName()
                 );
             } else {
-                String scriptPath = "scripts/nat.sh";
+                String scriptPath = Constant.NAT_SCRIPT;
                 InputStream localScriptStream = NetworkScheduleJob.class
                         .getClassLoader()
                         .getResourceAsStream(scriptPath);

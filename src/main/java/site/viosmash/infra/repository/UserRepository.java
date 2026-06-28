@@ -13,7 +13,6 @@ public interface UserRepository extends JpaRepository<User, String> {
 
     Optional<User> findByEmail(String email);
 
-
     @Query("""
          SELECT new site.viosmash.infra.dto.response.UserResponse(
             u.id, u.email, u.fullName, u.avatar, u.roleType, u.status

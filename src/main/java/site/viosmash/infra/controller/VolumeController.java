@@ -5,6 +5,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import site.viosmash.infra.dto.request.AttachVolumeRequest;
+import site.viosmash.infra.dto.request.DetachVolumeRequest;
 import site.viosmash.infra.dto.request.VolumeCreatedRequest;
 import site.viosmash.infra.dto.request.VolumeResizeRequest;
 import site.viosmash.infra.dto.response.CommonResult;
@@ -19,7 +21,7 @@ public class VolumeController {
 
     @PatchMapping("/v1/resize")
     public ResponseEntity<CommonResult<?>> resize(@RequestBody VolumeResizeRequest req) {
-        volumeService.resize(req.getVolumeId(), req.getSizeGB());
+        volumeService.resize(req);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
@@ -42,17 +44,15 @@ public class VolumeController {
         return ResponseEntity.ok(CommonResult.success(volumeService.getList(pageable, status, vmId)));
     }
 
-    @PatchMapping("/v1/{id}/attach/vm/{vmId}")
-    public ResponseEntity<CommonResult<?>> attach(@PathVariable("id") String id,
-                                                  @PathVariable("vmId") String vmId) {
-        volumeService.attach(id, vmId);
+    @PostMapping("/v1/attach")
+    public ResponseEntity<CommonResult<?>> attach(@RequestBody AttachVolumeRequest request) {
+        volumeService.attach(request);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
-    @PatchMapping("/v1/{id}/detach/vm/{vmId}")
-    public ResponseEntity<CommonResult<?>> detach(@PathVariable("id") String id,
-                                                  @PathVariable("vmId") String vmId) {
-        volumeService.detach(id, vmId);
+    @PostMapping("/v1/detach")
+    public ResponseEntity<CommonResult<?>> detach(@RequestBody DetachVolumeRequest request) {
+        volumeService.detach(request);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 }

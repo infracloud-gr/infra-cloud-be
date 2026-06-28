@@ -11,13 +11,11 @@ public interface CloudImageRepository extends JpaRepository<CloudImage, String> 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.CloudImageResponse(
-           ci.id, ci.name, ci.version, ci.os, ci.description, ci.downloadUrl,
-           ci.isDownloaded, ci.storageServerDownloadId
+           ci.id, ci.name, ci.version, ci.os, ci.description, ci.downloadUrl, ci.variant
         )
         FROM CloudImage ci
         WHERE LOWER(ci.name) LIKE :keyword
             AND (:os IS NULL OR ci.os = :os)
-            AND (:isDownloaded IS NULL OR ci.isDownloaded = :isDownloaded)
     """)
-    Page<CloudImageResponse> findAllByKeyword(Pageable pageable, String keyword, Integer os, Boolean isDownloaded);
+    Page<CloudImageResponse> findAllByKeyword(Pageable pageable, String keyword, Integer os);
 }

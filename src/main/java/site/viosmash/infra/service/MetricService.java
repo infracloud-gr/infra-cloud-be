@@ -29,7 +29,7 @@ public class MetricService {
         try {
             sseService.sendEvent(metric.getMachineId(), metric);
         } catch (Exception e) {
-            log.warn("Couldn't find the event name for sse: " + metric.getMachineId());
+            log.warn("Couldn't find the event name for sse: {}", metric.getMachineId());
         }
     }
 }

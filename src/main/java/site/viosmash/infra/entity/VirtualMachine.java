@@ -3,6 +3,7 @@ package site.viosmash.infra.entity;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
+import site.viosmash.infra.util.enums.Constant;
 
 @Data
 @Entity
@@ -44,4 +45,8 @@ public class VirtualMachine extends BaseEntity {
     private String cloudImageId;
 
     private String password;
+
+    public String getImage() {
+        return Constant.CEPH_VM_POOL + "/" + getId();
+    }
 }

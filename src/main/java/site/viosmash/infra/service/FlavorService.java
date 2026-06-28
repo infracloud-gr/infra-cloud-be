@@ -33,6 +33,7 @@ public class FlavorService {
                 .setRam(req.getRam())
                 .setRootDisk(req.getRootDisk())
                 .setVcpu(req.getVcpu());
+        flavor.setStatus(1);
 
         this.flavorRepository.save(flavor);
     }

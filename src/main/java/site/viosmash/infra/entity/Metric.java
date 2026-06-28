@@ -20,8 +20,10 @@ public class Metric {
     @Column(name = "machine_type")
     private int machineType;
 
+    @Column(name = "cpu_usage")
     private Double cpuUsage;
 
+    @Column(name = "ram_usage")
     private Double ramUsage;
 
     private LocalDateTime collectedAt;

@@ -16,15 +16,8 @@ public interface ServerRepository extends JpaRepository<Server, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.ServerResponse(
-            cs.id,
-            cs.ip,
-            cs.name,
-            cs.status,
-            cs.macAddress,
-            cs.sshPort,
-            cs.privateDomain,
-            cs.publicDomain,
-            cs.type
+            cs.id, cs.ip, cs.name, cs.status, cs.macAddress,
+            cs.sshPort, cs.privateDomain, cs.publicDomain, cs.type
         )
         FROM Server cs
         WHERE (LOWER(cs.name) LIKE :keyword OR cs.ip LIKE :keyword)
@@ -52,22 +45,9 @@ public interface ServerRepository extends JpaRepository<Server, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.ServerResponse(
-            cs.id,
-            cs.ip,
-            cs.name,
-            cs.username,
-            cs.password,
-            cs.ram,
-            cs.cpu,
-            cs.rootDisk,
-            cs.usedRam,
-            cs.usedCpu,
-            cs.usedDisk,
-            cs.status,
-            cs.sshPort,
-            cs.macAddress,
-            cs.privateDomain,
-            cs.publicDomain
+            cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram,
+            cs.cpu, cs.rootDisk, cs.usedRam, cs.usedCpu, cs.usedDisk,
+            cs.status, cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
         )
         FROM Server cs
         WHERE cs.id = :id

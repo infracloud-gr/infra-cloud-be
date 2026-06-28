@@ -23,7 +23,7 @@ public class PortController {
     @PostMapping("/v1")
     public ResponseEntity<CommonResult<?>> attach(@Valid @RequestBody PortCreateRequest reqVO) {
         if(reqVO.getDeviceType() == DeviceType.ROUTER.getValue()) {
-            portService.createRouterPort(reqVO.getSubnetId(), reqVO.getDeviceId());
+            portService.attachNewRouterPort(reqVO.getDeviceId(), reqVO.getSubnetId());
         } else {
             portService.attachNewVMPort(reqVO.getDeviceId(), reqVO.getSubnetId());
         }
@@ -36,9 +36,9 @@ public class PortController {
         return success(portService.getList(deviceId, device));
     }
 
-    @DeleteMapping("/v1/{id}")
+    @PostMapping("/v1/{id}")
     public CommonResult<Boolean> detach(@PathVariable("id") String id) {
-        portService.delete(id);
+        portService.detachPort(id);
         return success(true);
     }
 }

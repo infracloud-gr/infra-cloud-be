@@ -14,29 +14,31 @@ public class SnapshotAgent {
     private final SshService sshService;
 
     @Async
-    public void revert(Node node, String vmId, String name) {
+    public void create(Node node, String image, String prefix) {
+        String snapshot = image + "@" + prefix;
         String command = String.format("""
-                     virsh snapshot-revert %s %s
-                """, vmId, name);
+            rbd snap create %s
+        """, snapshot);
+        String message = sshService.executeCommand(node, command);
+        log.info("SnapshotAgent[create](agent run message: {})", message);
+    }
+
+    @Async
+    public void delete(Node node, String image, String prefix) {
+        String snapshot = image + "@" + prefix;
+        String command = String.format("""
+            rbd snap rm %s
+        """, snapshot);
         String message = sshService.executeCommand(node, command);
         log.info("SnapshotAgent[delete](agent run message: {})", message);
     }
 
     @Async
-    public void delete(Node node, String vmId, String name) {
+    public void revert(Node node, String image, String prefix) {
         String command = String.format("""
-                    virsh snapshot-delete %s %s    
-                """, vmId, name);
-        String message = sshService.executeCommand(node, command);
-        log.info("SnapshotAgent[delete](agent run message: {})", message);
-    }
-
-    @Async
-    public void create(Node node, String vmId, String name, String description) {
-        String command = String.format("""
-                     virsh snapshot-create-as %s %s   --description "%s"
-                """, vmId, name, description);
+             rbd ->   
+        """);
         String result = sshService.executeCommand(node, command);
-        log.info("[success][SnapshotAgent][create][message][{}]", result.isEmpty() ? "Success" : result);
+        log.info("[success][SnapshotAgent][revert][message][{}]", result);
     }
 }

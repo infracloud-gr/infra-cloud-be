@@ -11,20 +11,20 @@ import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.dto.request.RouterCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
-import site.viosmash.infra.dto.request.VolumeCreatedRequest;
 import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
-import site.viosmash.infra.dto.response.VolumeResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.RouterType;
 import site.viosmash.infra.util.enums.Status;
-import site.viosmash.infra.util.enums.VolumeType;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -99,27 +99,20 @@ public class VirtualMachineService {
         Port port = portService.createVMPort(subnet.getId(), virtualMachine.getId());
         virtualMachine.setIp(port.getIp());
 
-
-        Volume volume = volumeService.create(new VolumeCreatedRequest()
-                .setSizeGB(flavor.getRootDisk())
-                .setType(VolumeType.ROOT_DISK.getValue())
-                .setVmId(virtualMachine.getId())
-                .setName("root disk - " + virtualMachine.getId()));
-        virtualMachine.setVolumeId(volume.getId());
-
         /**
          * path of os cloud image
          */
         CloudImage cloudImage = cloudImageRepository
                 .findById(req.getCloudImageId())
                 .orElseThrow(() -> new IllegalArgumentException("not found cloud image with id: " + req.getCloudImageId()));
+        virtualMachine.setCloudImageId(cloudImage.getId());
 
         virtualMachineAgent.createInstance(
                 util.copy(computeServer, Node.class),
                 new VirtualMachineInstanceCreateRequest()
                         .setMac(port.getMacAddress())
                         .setIp(port.getIp())
-                        .setCloudImagePath(cloudImage.getFullPath())
+                        .setCloudImagePath(Constant.CLOUD_IMAGE_FOLDER + cloudImage.getName())
                         .setGateway(subnet.getGatewayIp())
                         .setName(virtualMachine.getName())
                         .setPassword(virtualMachine.getPassword())
@@ -129,8 +122,11 @@ public class VirtualMachineService {
                         .setVCpu(virtualMachine.getVcpu())
                         .setDomainNameServers(subnet.getDnsNameServers())
                         .setId(virtualMachine.getId())
+                        .setOsVariant(cloudImage.getVariant())
+                        .setOs(cloudImage.getOs())
                         .setRootDisk(flavor.getRootDisk())
-                        .setRootDiskPath(volume.getFullPath())
+                        .setCidr(subnet.getCidr())
+                        .setTemplate(cloudImage.getTemplate())
         );
 
         Router router = routerService.create(new RouterCreateRequest()
@@ -147,16 +143,29 @@ public class VirtualMachineService {
         this.serverRepository.save(computeServer);
     }
 
+    @Transactional
     public void delete(String vmId) {
-        VirtualMachineResponse virtualMachine = this.virtualMachineRepository
-                .findOneById(vmId)
-                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
+        VirtualMachine virtualMachine = this.virtualMachineRepository
+                .findById(vmId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo với id: " + vmId));
 
-        virtualMachineAgent.deleteInstance(
-                util.copy(virtualMachine.getComputeServer(), Node.class),
-                virtualMachine.getId()
-        );
+        portService.getPortRepository().deleteAllByDeviceIdAndDeviceType(vmId, DeviceType.VM_INSTANCE.getValue());
 
+        Server server = serverRepository
+                .findById(virtualMachine.getServerId(), Status.ACTIVE.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa"));
+        server.setUsedRam(server.getUsedRam() - virtualMachine.getRam());
+        server.setUsedCpu(server.getUsedCpu() - virtualMachine.getVcpu());
+        server.setUsedDisk(server.getUsedDisk() - virtualMachine.getRootDisk());
+        serverRepository.save(server);
+
+        List<Volume> volumes = volumeService.getVolumeRepository().findAllByKeyword(null, vmId);
+        for (Volume volume : volumes) {
+            volumeService.delete(volume.getId(), true);
+        }
+
+        virtualMachineAgent.deleteInstance(util.copy(server, Node.class), vmId);
+        volumeService.getVolumeAgent().delete(util.copy(server, Node.class), virtualMachine.getImage());
         this.virtualMachineRepository.deleteById(vmId);
     }
 
@@ -231,15 +240,12 @@ public class VirtualMachineService {
         }
 
         if (flavor.getRootDisk() < virtualMachine.getRootDisk()) {
-            throw new IllegalArgumentException("Cấu hình volume không được nhỏ hơn cấu hình trước đó");
+            throw new IllegalArgumentException("Cấu hình ổ cứng không được nhỏ hơn cấu hình trước đó");
         }
 
         Server server = serverRepository
                 .findById(virtualMachine.getServerId())
                 .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ tính toán: " + virtualMachine.getServerId()));
-
-        int diffRam = flavor.getRam() - virtualMachine.getRam();
-        int diffCpu = flavor.getVcpu() - virtualMachine.getVcpu();
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa: " + virtualMachine.getServerId()));
     }
 }

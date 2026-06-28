@@ -15,7 +15,7 @@ public interface PortRepository extends JpaRepository<Port, String> {
         SELECT new site.viosmash.infra.dto.response.PortResponse(
             p.id, p.iface, n.id, n.name, p.macAddress, p.ip, s.vlanId, s.gatewayIp,
             s.id, s.dnsNameServers, CONCAT('libvirt-', n.code),
-            p.portType, s.cidr, s.name, CONCAT('ovs-', n.code)
+            p.portType, s.cidr, s.name, CONCAT('ovs-', n.code), p.status
         )
         FROM Port p
         JOIN Subnet s ON p.subnetId = s.id
@@ -34,8 +34,10 @@ public interface PortRepository extends JpaRepository<Port, String> {
             AND (:subnetId IS NULL OR p.subnetId = :subnetId)
             AND (:deviceType IS NULL OR (p.deviceType = :deviceType AND p.deviceId = :deviceId))
             AND (:portType IS NULL OR p.portType = :portType)
+            AND (:id IS NULL OR p.id = :id)
+            AND (:status IS NULL OR p.status = :status)
     """)
-    Optional<Port> findOneByKeyword(String iface, String macAddress, String ip, String subnetId, Integer deviceType, String deviceId, Integer portType);
+    Optional<Port> findOneByKeyword(String iface, String macAddress, String ip, String subnetId, Integer deviceType, String deviceId, Integer portType, String id, Integer status);
 
     @Modifying
     void deleteAllByDeviceIdAndDeviceType(String vmId, int value);

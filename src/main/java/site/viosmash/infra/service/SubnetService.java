@@ -17,11 +17,11 @@ public class SubnetService {
     private final SubnetRepository subnetRepository;
 
     public Subnet create(SubnetCreateRequest req) {
-        boolean isPresent = this.subnetRepository.findByVlanIdOrLikeCidrAndNetworkId(
-                req.getVlanId(), req.getCidr().split("/")[0],req.getNetworkId())
-                .isPresent();
-
-        if(isPresent) {
+        Subnet s = this.subnetRepository
+                .findByNetworkIdAndVlanId(req.getVlanId(), req.getNetworkId())
+                .filter(r -> !r.getCidr().trim().equals(req.getCidr().trim()))
+                .orElse(null);
+        if (s != null) {
             throw new IllegalArgumentException("VlanId hoặc Cidr đã tồn tại trong network này.");
         }
 
@@ -37,7 +37,7 @@ public class SubnetService {
 
     public Subnet update(String id, SubnetUpdateRequest req) {
         Subnet subnet = this.subnetRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found subnet"));
-        if(req.getName() != null && !req.getName().isEmpty()) {
+        if (req.getName() != null && !req.getName().isEmpty()) {
             subnet.setName(req.getName());
         }
         this.subnetRepository.save(subnet);
@@ -53,7 +53,7 @@ public class SubnetService {
     }
 
     public Page<SubnetResponse> getList(Pageable pageable, String networkId, String keyword) {
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword + "%";
         } else {
             keyword = "%%";

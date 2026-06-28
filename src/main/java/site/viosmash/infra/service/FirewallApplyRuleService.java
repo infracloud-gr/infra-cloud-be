@@ -43,11 +43,11 @@ public class FirewallApplyRuleService {
 
     private final Util util;
 
-    public void apply(String firewallId, String deviceId, Integer deviceEnum) {
+    public void apply(String firewallId, String deviceId, Integer deviceType) {
         List<FirewallRule> firewallRules = firewallRuleRepository.findAllByFirewallId(firewallId);
         if (firewallRules.isEmpty()) return;
 
-        if (deviceEnum == DeviceType.ROUTER.getValue()) {
+        if (deviceType == DeviceType.ROUTER.getValue()) {
             Router router = routerRepository.findById(deviceId).orElseThrow(() -> new IllegalArgumentException("not found router with id: " + deviceId));
             String commands = firewallRules.stream().map(rule -> {
                 return buildCommand(rule, "ip netns exec " + router.getInstanceName() + " ");
@@ -64,11 +64,11 @@ public class FirewallApplyRuleService {
         FirewallApplyRule applyRule = new FirewallApplyRule();
         applyRule.setFirewallId(firewallId);
         applyRule.setDeviceId(deviceId);
-        applyRule.setDeviceType(deviceEnum);
+        applyRule.setDeviceType(deviceType);
         firewallApplyRulesRepository.save(applyRule);
     }
 
-    public void removeApplyRules(String firewallId, String deviceId, DeviceType deviceType) {
+    public void remove(String firewallId, String deviceId, Integer deviceType) {
 
     }
 
@@ -76,6 +76,7 @@ public class FirewallApplyRuleService {
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(virtualMachineId)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + virtualMachineId));
+
         Node node = util.copy(vm.getComputeServer(), Node.class);
         Subnet subnet = subnetRepository.findById(vm.getSubnetId())
                 .orElseThrow(() -> new IllegalArgumentException("not found subnet id: " + vm.getSubnetId()));
@@ -86,11 +87,11 @@ public class FirewallApplyRuleService {
 
         boolean isExistsNat = this.portRepository.findOneByKeyword(
                         null, null, null, null,
-                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue())
+                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue(), null, null)
                 .isPresent();
         if (isExistsNat) return;
 
-        String scriptPath = "scripts/nat.sh";
+        String scriptPath = Constant.NAT_SCRIPT;
         InputStream localScriptStream = FirewallApplyRuleService.class
                 .getClassLoader()
                 .getResourceAsStream(scriptPath);
@@ -100,13 +101,12 @@ public class FirewallApplyRuleService {
                 node.getIp()
         );
 
-
         try {
             String routerRandomIp = sshService.executeScript(node, localScriptStream, parameters, "apply-nat.sh");
 
             while (portRepository.findOneByKeyword(
                     null, null, routerRandomIp, null,
-                    DeviceType.ROUTER.getValue(), router.getId(), null
+                    DeviceType.ROUTER.getValue(), router.getId(), null, null, null
             ).isEmpty()) {
                 Port port = new Port().setIp(routerRandomIp)
                         .setDeviceType(DeviceType.ROUTER.getValue())

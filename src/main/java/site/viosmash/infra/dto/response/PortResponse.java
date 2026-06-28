@@ -42,23 +42,27 @@ public class PortResponse {
 
     private String subnetName;
 
-    public PortResponse(String id, String iface, String subnetId, String macAddress, String ip) {
+    private Integer status;
+
+    public PortResponse(String id, String iface, String subnetId, String macAddress, String ip, Integer status) {
         this.id = id;
         this.iface = iface;
         this.subnetId = subnetId;
         this.macAddress = macAddress;
         this.ip = ip;
+        this.status = status;
     }
 
-    public PortResponse(String id, String iface, String macAddress, String ip, SubnetResponse subnet) {
+    public PortResponse(String id, String iface, String macAddress, String ip, Integer status, SubnetResponse subnet) {
         this.id = id;
         this.iface = iface;
         this.macAddress = macAddress;
         this.ip = ip;
+        this.status = status;
         this.subnet = subnet;
     }
 
-    public PortResponse(String id, String iface, String networkId, String networkName, String macAddress, String ip, int vlanId, String gateway, String subnetId, String domainNameServers, String networkLibvirtName, Integer portType, String cidr, String subnetName, String networkOvsName) {
+    public PortResponse(String id, String iface, String networkId, String networkName, String macAddress, String ip, int vlanId, String gateway, String subnetId, String domainNameServers, String networkLibvirtName, Integer portType, String cidr, String subnetName, String networkOvsName, Integer status) {
         this.id = id;
         this.iface = iface;
         this.networkId = networkId;
@@ -74,5 +78,6 @@ public class PortResponse {
         this.cidr = cidr;
         this.subnetName = subnetName;
         this.networkOvsName = networkOvsName;
+        this.status = status;
     }
 }

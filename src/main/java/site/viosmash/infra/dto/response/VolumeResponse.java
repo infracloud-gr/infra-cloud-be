@@ -9,21 +9,22 @@ public class VolumeResponse {
 
     private String id;
 
+    private String name;
+
+    private String description;
+
     private Integer sizeGB;
 
     private Integer status;
 
-    private String storageServerId;
-
     private String virtualMachineId;
 
-    private ServerResponse storageServer;
-
-    public VolumeResponse(String id, Integer sizeGB, Integer status, String storageServerId, String virtualMachineId) {
+    public VolumeResponse(String id, String name, String description, Integer sizeGB, Integer status, String virtualMachineId) {
         this.id = id;
+        this.name = name;
+        this.description = description;
         this.sizeGB = sizeGB;
         this.status = status;
-        this.storageServerId = storageServerId;
         this.virtualMachineId = virtualMachineId;
     }
 }

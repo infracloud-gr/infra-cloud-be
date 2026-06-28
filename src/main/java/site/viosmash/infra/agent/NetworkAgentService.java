@@ -57,11 +57,10 @@ public class NetworkAgentService {
         String commands = String.format("""
                             ip netns exec %s ip link set %s down
                             ip netns exec %s ip link delete %s
-                            ovs-vsctl del-port %s %s
+                            ovs-vsctl del-port %s
                         """,
                 routerName, routerIface,
-                routerName, routerIface,
-                Constant.DEFAULT_OVS_BRIDGE, peerNameIface);
+                routerName, routerIface, peerNameIface);
         return sshService.executeCommand(node, commands);
     }
 

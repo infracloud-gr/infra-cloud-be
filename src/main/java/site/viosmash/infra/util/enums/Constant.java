@@ -19,11 +19,13 @@ public interface Constant {
 
     String URL_REGEX = "https?://(?:www\\.)?[\\w\\-]+(\\.[\\w\\-]+)+[/#?]?.*";
 
-    String STORAGE_SERVER_CLOUD_IMAGE_PATH = "/mnt/cloud-image";
-
-    String STORAGE_SERVER_VM_STORAGE_PATH = "/mnt/vm-storage";
-
     String DEFAULT_OVS_BRIDGE = "br-int";
+
+    String CLOUD_IMAGE_FOLDER = "/var/lib/libvirt/images/";
+
+    String CEPH_VM_POOL = "vm-pool";
+
+    String CEPH_VOLUME_POOL = "volume-pool";
 
     //NETWORK
     String ROUTER_PREFIX = "qrouter-%s";
@@ -47,5 +49,36 @@ public interface Constant {
 
     String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
 
-    String VM_CREATE_SCRIPT = "scripts/create-instance-vm.sh";
+    String VM_CREATE_UBUNTU_SCRIPT = "scripts/create-ubuntu-instance-vm.sh";
+
+    String VM_CREATE_CENTOS_SCRIPT = "scripts/create-centos-instance-vm.sh";
+
+    String VM_CREATE_DEBIAN_SCRIPT = "scripts/create-debian-instance-vm.sh";
+
+    String NAT_SCRIPT = "scripts/nat.sh";
+
+    String OVS_LIBVIRT_SCRIPT = "scripts/ovs-libvirt.sh";
+
+    String ATTACH_DISK_SCRIPT = "scripts/attach-disk.sh";
+
+    String DETACH_DISK_SCRIPT = "scripts/detach-disk.sh";
+
+    String DELETE_VOLUME_SCRIPT = "scripts/delete-volume.sh";
+
+    // JWT Properties
+    String ID_TOKEN = "id_token";
+
+    String SUB = "sub";
+
+    String PREFERRED_NAME = "preferred_name";
+
+    String FULL_NAME = "full_name";
+
+    String EMAIL = "email";
+
+    String EXPIRED = "expired";
+
+    String REFRESH_TOKEN = "refresh_token";
+
+    String ROLE_TYPE = "role_type";
 }

@@ -1,12 +1,16 @@
 package site.viosmash.infra.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import site.viosmash.infra.util.enums.Constant;
 
 import java.time.LocalDateTime;
 
 @Data
 @NoArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class VirtualMachineResponse {
 
     private String id;
@@ -37,8 +41,26 @@ public class VirtualMachineResponse {
 
     private ServerResponse computeServer;
 
+    private Integer os;
+
     public VirtualMachineResponse(String id, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
         this.id = id;
+        this.name = name;
+        this.ram = ram;
+        this.vCpu = vCpu;
+        this.rootDisk = rootDisk;
+        this.ip = ip;
+        this.status = status;
+        this.password = password;
+        this.volumeId = volumeId;
+        this.subnetId = subnetId;
+        this.createdAt = createdAt;
+        this.computeServer = computeServer;
+    }
+
+    public VirtualMachineResponse(String id, Integer os, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
+        this.id = id;
+        this.os = os;
         this.name = name;
         this.ram = ram;
         this.vCpu = vCpu;
@@ -67,5 +89,10 @@ public class VirtualMachineResponse {
         this.ip = ip;
         this.status = status;
         this.createdAt = createdAt;
+    }
+
+    @JsonIgnore
+    public String getImage() {
+        return Constant.CEPH_VM_POOL + "/" + getId();
     }
 }

@@ -32,8 +32,7 @@ public class AuthController {
 
     @PostMapping("/v1/logout")
     public ResponseEntity<CommonResult<?>> logout(HttpServletRequest request) {
-        String accessToken = "";
-        authService.logout(accessToken);
+        String accessToken = request.getHeader("Authorization").substring(7);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 

@@ -15,8 +15,8 @@ public class SpringSecurityAuditorAware implements AuditorAware<String> {
                 SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication == null ||
-            !authentication.isAuthenticated() ||
-            authentication.getPrincipal().equals("anonymousUser")) {
+                !authentication.isAuthenticated() ||
+                authentication.getPrincipal().equals("anonymousUser")) {
             return Optional.empty();
         }
 

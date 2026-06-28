@@ -52,12 +52,12 @@ public class PortService {
         Subnet subnet = subnetRepository.findById(subnetId).orElseThrow(() -> new IllegalArgumentException("not found subnet: " + subnetId));
 
         String macAddress = util.randomMacAddress().toLowerCase();
-        while (portRepository.findOneByKeyword(null, macAddress, null, null, null, null, null).isPresent()) {
+        while (portRepository.findOneByKeyword(null, macAddress, null, null, null, null, null, null, null).isPresent()) {
             macAddress = util.randomMacAddress();
         }
 
         String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
-        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null).isPresent()) {
+        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null, null, null).isPresent()) {
             iface = "_" + UUID.randomUUID().toString().substring(0, 10);
         }
 
@@ -94,7 +94,7 @@ public class PortService {
     public Port createRouterPort(String subnetId, String routerId) {
         Optional<Port> portOp = portRepository.findOneByKeyword(
                 null, null, null, subnetId,
-                DeviceType.ROUTER.getValue(), routerId, null
+                DeviceType.ROUTER.getValue(), routerId, null, null, null
         );
 
         if (portOp.isPresent()) {
@@ -107,11 +107,11 @@ public class PortService {
 
         List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
-        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null).isPresent()) {
+        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null, null, null).isPresent()) {
             iface = "_" + UUID.randomUUID().toString().substring(0, 10);
         }
         String mac = util.randomMacAddress();
-        while (this.portRepository.findOneByKeyword(null, mac, null, null, null, null, null).isPresent()) {
+        while (this.portRepository.findOneByKeyword(null, mac, null, null, null, null, null, null, null).isPresent()) {
             mac = util.randomMacAddress();
         }
         String prefixSubnet = subnet.getCidr().split("/")[1];
@@ -164,7 +164,7 @@ public class PortService {
             throw new IllegalArgumentException("Không tìm thấy subnet");
         }
 
-        Port ePort = this.portRepository.findOneByKeyword(null, null, null, subnetId, DeviceType.ROUTER.getValue(), routerId, null)
+        Port ePort = this.portRepository.findOneByKeyword(null, null, null, subnetId, DeviceType.ROUTER.getValue(), routerId, null, null, null)
                 .orElse(null);
         if (ePort != null) {
             throw new IllegalArgumentException("Subnet này đã có trong router rồi");
@@ -172,11 +172,11 @@ public class PortService {
 
         List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         String iface = "_" + UUID.randomUUID().toString().substring(0, 10);
-        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null).isPresent()) {
+        while (this.portRepository.findOneByKeyword(iface, null, null, null, null, null, null, null, null).isPresent()) {
             iface = "_" + UUID.randomUUID().toString().substring(0, 10);
         }
         String mac = util.randomMacAddress();
-        while (this.portRepository.findOneByKeyword(null, mac, null, null, null, null, null).isPresent()) {
+        while (this.portRepository.findOneByKeyword(null, mac, null, null, null, null, null, null, null).isPresent()) {
             mac = util.randomMacAddress();
         }
         String prefixSubnet = subnet.getCidr().split("/")[1];
@@ -199,12 +199,56 @@ public class PortService {
                     subnet.getNetworkOvs()
             );
         }
+    }
 
+    @Transactional
+    public void detachPort(String portId) {
+        Port port = this.portRepository.findOneByKeyword(null, null, null, null, null, null, null, portId, null)
+                .orElseThrow(() -> new IllegalArgumentException("not found port with id: " + portId));
+
+        if (port.getDeviceType() == DeviceType.ROUTER.getValue()) {
+            detachRouterPort(port);
+        } else {
+            detachVmPort(port);
+        }
+        this.portRepository.delete(port);
+    }
+
+    private void detachVmPort(Port port) {
+        String command = String.format("""
+                virsh detach-interface \\
+                    --domain %s \\
+                    --type bridge \\
+                    --mac %s \\
+                    --live
+                virsh detach-interface \\
+                    --domain %s \\
+                    --type network \\
+                    --mac %s \\
+                    --config
+                """, port.getDeviceId(), port.getMacAddress(), port.getDeviceId(), port.getMacAddress());
+
+        VirtualMachineResponse vm = virtualMachineRepository.findOneById(port.getDeviceId()).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + port.getDeviceId()));
+        sshService.executeCommand(util.copy(vm.getComputeServer(), Node.class), command);
+    }
+
+    private void detachRouterPort(Port port) {
+        Router router = this.routerRepository.findById(port.getDeviceId())
+                .orElseThrow(() -> new IllegalArgumentException("not found router with id: " + port.getDeviceId()));
+        List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+        for (Server server : servers) {
+            networkAgentService.removePortRouter(
+                    util.copy(server, Node.class),
+                    router.getInstanceName(),
+                    port.getIface(),
+                    "ovs-" + port.getIface()
+            );
+        }
     }
 
     @Transactional
     public void attachNewVMPort(String vmId, String subnetId) {
-        boolean isExistPortInSubnet = this.portRepository.findOneByKeyword(null, null, null, subnetId, DeviceType.VM_INSTANCE.getValue(), vmId, null).isPresent();
+        boolean isExistPortInSubnet = this.portRepository.findOneByKeyword(null, null, null, subnetId, DeviceType.VM_INSTANCE.getValue(), vmId, null, null, null).isPresent();
         if (isExistPortInSubnet) {
             throw new IllegalArgumentException("Máy ảo đã sử dụng subnet này, vui lòng chọn subnet khác");
         }
@@ -338,11 +382,11 @@ public class PortService {
     private String buildCentosNetworkScript(List<VMInterfaceConfigRequest> ifaceConfigs) {
         StringBuilder scriptBuilder = new StringBuilder();
         scriptBuilder.append("""
-            #!/bin/bash
-            set -euo pipefail
-            
-            echo "[INFO] Writing CentOS network scripts..."
-            """);
+                #!/bin/bash
+                set -euo pipefail
+                
+                echo "[INFO] Writing CentOS network scripts..."
+                """);
 
         for (VMInterfaceConfigRequest config : ifaceConfigs) {
             String targetMac = config.getMac() != null ? config.getMac() : "";
@@ -350,25 +394,25 @@ public class PortService {
 
             // 1. Bash logic to find the real OS interface (e.g., eth1) by matching the MAC address
             scriptBuilder.append(String.format("""
-                
-                TARGET_MAC="%s"
-                if [ -n "$TARGET_MAC" ]; then
-                    # Find interface name by MAC address, handling potential veth '@' symbols
-                    REAL_IFACE=$(ip -o link | grep -i "$TARGET_MAC" | awk -F': ' '{print $2}' | cut -d'@' -f1 | tr -d ' ' || true)
-                else
-                    REAL_IFACE=""
-                fi
-                
-                # Fallback to the provided DTO name if MAC is missing or not found
-                if [ -z "$REAL_IFACE" ]; then
-                    REAL_IFACE="%s"
-                fi
-                
-                echo "[INFO] Configuring interface: $REAL_IFACE (MAC: $TARGET_MAC)"
-                
-                # 2. We use cat <<EOF (without quotes) so Bash evaluates $REAL_IFACE
-                cat <<EOF > /etc/sysconfig/network-scripts/ifcfg-$REAL_IFACE
-                """, targetMac, fallbackName));
+                    
+                    TARGET_MAC="%s"
+                    if [ -n "$TARGET_MAC" ]; then
+                        # Find interface name by MAC address, handling potential veth '@' symbols
+                        REAL_IFACE=$(ip -o link | grep -i "$TARGET_MAC" | awk -F': ' '{print $2}' | cut -d'@' -f1 | tr -d ' ' || true)
+                    else
+                        REAL_IFACE=""
+                    fi
+                    
+                    # Fallback to the provided DTO name if MAC is missing or not found
+                    if [ -z "$REAL_IFACE" ]; then
+                        REAL_IFACE="%s"
+                    fi
+                    
+                    echo "[INFO] Configuring interface: $REAL_IFACE (MAC: $TARGET_MAC)"
+                    
+                    # 2. We use cat <<EOF (without quotes) so Bash evaluates $REAL_IFACE
+                    cat <<EOF > /etc/sysconfig/network-scripts/ifcfg-$REAL_IFACE
+                    """, targetMac, fallbackName));
 
             // 3. Append the configuration details
             String ifcfgContent = generateCentosIfcfgContent(config);
@@ -378,27 +422,27 @@ public class PortService {
 
         // 4. Restart services and dynamically bring up whatever files we just created
         scriptBuilder.append("""
-            
-            echo "[INFO] Restarting network services..."
-            if systemctl list-unit-files | grep -q NetworkManager.service; then
-                systemctl restart NetworkManager >/dev/null 2>&1 || true
-            fi
-            if systemctl list-unit-files | grep -q network.service; then
-                systemctl restart network >/dev/null 2>&1 || true
-            fi
-            
-            echo "[INFO] Bringing up all configured interfaces explicitly..."
-            for config_file in /etc/sysconfig/network-scripts/ifcfg-*; do
-                # Ignore the loopback interface
-                if [[ "$config_file" != *"-lo" ]]; then
-                    iface=$(basename "$config_file" | sed 's/ifcfg-//')
-                    ifup "$iface" >/dev/null 2>&1 || true
+                
+                echo "[INFO] Restarting network services..."
+                if systemctl list-unit-files | grep -q NetworkManager.service; then
+                    systemctl restart NetworkManager >/dev/null 2>&1 || true
                 fi
-            done
-            
-            echo "[INFO] CentOS network applied successfully"
-            ip addr show
-            """);
+                if systemctl list-unit-files | grep -q network.service; then
+                    systemctl restart network >/dev/null 2>&1 || true
+                fi
+                
+                echo "[INFO] Bringing up all configured interfaces explicitly..."
+                for config_file in /etc/sysconfig/network-scripts/ifcfg-*; do
+                    # Ignore the loopback interface
+                    if [[ "$config_file" != *"-lo" ]]; then
+                        iface=$(basename "$config_file" | sed 's/ifcfg-//')
+                        ifup "$iface" >/dev/null 2>&1 || true
+                    fi
+                done
+                
+                echo "[INFO] CentOS network applied successfully"
+                ip addr show
+                """);
 
         return scriptBuilder.toString();
     }
@@ -447,10 +491,6 @@ public class PortService {
         }
 
         return sb.toString();
-    }
-
-    public void detachVMPort(String portId) {
-
     }
 
     private void deletePortRouter(Port port) {
@@ -514,6 +554,6 @@ public class PortService {
     }
 
     public Boolean validateExistIp(String ip, String subnetId) {
-        return portRepository.findOneByKeyword(null, null, ip, subnetId, null, null, null).isPresent();
+        return portRepository.findOneByKeyword(null, null, ip, subnetId, null, null, null, null, null).isPresent();
     }
 }

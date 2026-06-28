@@ -87,7 +87,7 @@ public class FirewallApplyRuleService {
 
         boolean isExistsNat = this.portRepository.findOneByKeyword(
                         null, null, null, null,
-                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue())
+                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue(), null, null)
                 .isPresent();
         if (isExistsNat) return;
 
@@ -106,7 +106,7 @@ public class FirewallApplyRuleService {
 
             while (portRepository.findOneByKeyword(
                     null, null, routerRandomIp, null,
-                    DeviceType.ROUTER.getValue(), router.getId(), null
+                    DeviceType.ROUTER.getValue(), router.getId(), null, null, null
             ).isEmpty()) {
                 Port port = new Port().setIp(routerRandomIp)
                         .setDeviceType(DeviceType.ROUTER.getValue())

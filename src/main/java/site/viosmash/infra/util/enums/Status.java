@@ -6,7 +6,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum Status {
     DELETED(-1), FAILED(-2), INACTIVE(0),
-    ACTIVE(1), CREATING(2), HIDDEN(3);
+    ACTIVE(1), CREATING(2), HIDDEN(3), LOCKED(4);
 
     @Getter
     private final int value;

@@ -74,7 +74,7 @@ public class PortForwardingService {
 
         Port port = portRepository.findOneByKeyword(
                         null, null, null, null,
-                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue())
+                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue(), null, null)
                 .orElseThrow(() -> new IllegalArgumentException("Nat chưa được cài đặt, vui lòng cài đặt trước"));
 
         String parameters = String.format(

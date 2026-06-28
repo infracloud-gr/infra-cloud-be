@@ -36,9 +36,9 @@ public class PortController {
         return success(portService.getList(deviceId, device));
     }
 
-    @DeleteMapping("/v1/{id}")
+    @PostMapping("/v1/{id}")
     public CommonResult<Boolean> detach(@PathVariable("id") String id) {
-        portService.delete(id);
+        portService.detachPort(id);
         return success(true);
     }
 }

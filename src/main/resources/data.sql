@@ -11,3 +11,5 @@ INSERT INTO `user`(id, created_at, created_user, modified_at, modified_by, statu
 INSERT INTO `flavor`(id, created_at, created_user, modified_at, modified_by, status, name, ram, root_disk, vcpu) VALUES ('2d727445-cc0b-4c24-823c-81d4143022c6', '2026-05-15 21:24:15.027567', '8f2da1ab-232b-479e-9961-d532c8df8b97', '2026-05-21 08:50:50.756729', '8f2da1ab-232b-479e-9961-d532c8df8b97', 1, 'flavor-01', 2, 24, 2);
 
 INSERT INTO `network`(id, created_at, created_user, modified_at, modified_by, status, name, code, vxlan_id) VALUES ('2d72k445-cc0b-4c24-823c-81d4143022c6', '2026-05-15 21:24:15.027567', '8f2da1ab-232b-479e-9961-d532c8df8b97', '2026-05-21 08:50:50.756729', '8f2da1ab-232b-479e-9961-d532c8df8b97', 1, 'default network', 'default', 1000)
+
+INSERT INTO `firewall`()

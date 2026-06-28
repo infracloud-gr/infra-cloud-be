@@ -30,6 +30,4 @@ public interface FirewallRepository extends JpaRepository<Firewall, String> {
          WHERE f.id = :firewallId
     """)
     FirewallResponse findOneById(String firewallId);
-
-    Firewall findByIsDefault(boolean isDefault);
 }

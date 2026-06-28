@@ -12,25 +12,25 @@
         name: "{{ centos_cloud_image_name_8 }}"
         description: "CentOS 8 Cloud Image"
 
-      - url: "{{ centos_cloud_image_url_7_0 }}"
-        name: "{{ centos_cloud_image_name_7_0 }}"
-        description: "CentOS 7 Cloud Image"
+#      - url: "{{ centos_cloud_image_url_7_0 }}"
+#        name: "{{ centos_cloud_image_name_7_0 }}"
+#        description: "CentOS 7 Cloud Image"
 
       - url: "{{ ubuntu_cloud_image_url_22_04 }}"
         name: "{{ ubuntu_cloud_image_name_22_04 }}"
         description: "Ubuntu 22.04 Cloud Image"
 
-      - url: "{{ ubuntu_cloud_image_url_24_04 }}"
-        name: "{{ ubuntu_cloud_image_name_24_04 }}"
-        description: "Ubuntu 24.04 Cloud Image"
-
-      - url: "{{ debian_cloud_image_url_12 }}"
-        name: "{{ debian_cloud_image_name_12 }}"
-        description: "Debian 12 Cloud Image"
-
-      - url: "{{ debian_cloud_image_url_11 }}"
-        name: "{{ debian_cloud_image_name_11 }}"
-        description: "Debian 11 Cloud Image"
+#      - url: "{{ ubuntu_cloud_image_url_24_04 }}"
+#        name: "{{ ubuntu_cloud_image_name_24_04 }}"
+#        description: "Ubuntu 24.04 Cloud Image"
+#
+#      - url: "{{ debian_cloud_image_url_12 }}"
+#        name: "{{ debian_cloud_image_name_12 }}"
+#        description: "Debian 12 Cloud Image"
+#
+#      - url: "{{ debian_cloud_image_url_11 }}"
+#        name: "{{ debian_cloud_image_name_11 }}"
+#        description: "Debian 11 Cloud Image"
 
   tasks:
     # ─── Prerequisites ───────────────────────────────────────────────────────────

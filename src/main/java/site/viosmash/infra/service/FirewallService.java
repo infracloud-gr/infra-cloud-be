@@ -68,29 +68,4 @@ public class FirewallService {
     public FirewallResponse getById(String firewallId) {
         return this.firewallRepository.findOneById(firewallId);
     }
-
-    public Firewall copyFromDefault() {
-        Firewall firewall = this.firewallRepository.findByIsDefault(true);
-        if (firewall == null) return null;
-
-        List<FirewallRule> firewallRules = firewallRuleRepository.findAllByFirewallId(firewall.getId());
-        Firewall copyFirewall = new Firewall();
-        copyFirewall.setDefault(false);
-        copyFirewall.setName(firewall.getName());
-        copyFirewall.setDescription(firewall.getDescription());
-
-        List<FirewallRule> copyRules = firewallRules.stream()
-                .map(r -> {
-                    FirewallRule rule = new FirewallRule();
-                    rule.setFirewallId(copyFirewall.getId());
-                    rule.setType(r.getType());
-                    rule.setProtocol(r.getProtocol());
-                    rule.setPortRange(r.getPortRange());
-                    return rule;
-                })
-                .toList();
-        this.firewallRepository.save(copyFirewall);
-        this.firewallRuleRepository.saveAll(copyRules);
-        return firewall;
-    }
 }

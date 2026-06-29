@@ -32,19 +32,20 @@ public class NetworkAgentService {
 
     public String attachPortRouter(Node node, String iface1, String mac1, String iface2, String routerName, String ipCidr, int vlanId, String ovsName) {
         String commands = String.format("""
-                            ovs-vsctl del-port %s
-                            ip link add %s type veth peer name %s
+                            ovs-vsctl del-port %s > /dev/null 2>&1
+                            ip link delete %s > /dev/null 2>&1
+                            ip link add %s type veth peer name %s > /dev/null 2>&1
                         
-                            ip link set dev %s address %s
+                            ip link set dev %s address %s > /dev/null 2>&1
                         
-                            ip link set %s netns %s
-                            ip netns exec %s ip link set %s up
+                            ip link set %s netns %s > /dev/null 2>&1
+                            ip netns exec %s ip link set %s up > /dev/null 2>&1
                         
-                            ip link set %s up
-                            ovs-vsctl add-port %s %s tag=%d
-                            ip netns exec %s ip addr add %s dev %s
+                            ip link set %s up > /dev/null 2>&1
+                            ovs-vsctl add-port %s %s tag=%d > /dev/null 2>&1
+                            ip netns exec %s ip addr add %s dev %s > /dev/null 2>&1
                         """,
-                iface2, iface1, iface2,
+                iface2, iface1, iface1, iface2,
                 iface1, mac1, iface1, routerName,
                 routerName, iface1, iface2,
                 ovsName, iface2, vlanId,

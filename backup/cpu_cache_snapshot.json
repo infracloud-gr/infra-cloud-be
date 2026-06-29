@@ -21,18 +21,34 @@
       "timestamp" : 1782607561755
     },
     "510e2b34-4a08-4766-8cf7-00fef0c99627" : {
-      "cpuTime" : 132573647000,
-      "timestamp" : 1782617514799
+      "cpuTime" : 0,
+      "timestamp" : 1782745471838
+    },
+    "3ad7b12c-d610-44dd-8a33-a50d168fd676" : {
+      "cpuTime" : 1154822839000,
+      "timestamp" : 1782743944352
+    },
+    "0eb493a7-f0cb-471d-9ab4-c2920549e934" : {
+      "cpuTime" : 93147377000,
+      "timestamp" : 1782747585455
+    },
+    "67ba111d-e000-4fac-8f82-28e9b4fce964" : {
+      "cpuTime" : 105304992000,
+      "timestamp" : 1782747585960
+    },
+    "e111dc10-4e62-4eb0-8a8e-90945cd5ad4a" : {
+      "cpuTime" : 147773148000,
+      "timestamp" : 1782747586398
     }
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 3291087,
-      "idle" : 3097083
+      "total" : 2474706,
+      "idle" : 2090865
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
-      "total" : 3293205,
-      "idle" : 3096272
+      "total" : 2445093,
+      "idle" : 2268870
     }
   }
 }

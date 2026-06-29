@@ -65,7 +65,8 @@ public class VirtualMachineService {
 
         Server computeServer = serverRepository.findBestComputeServer(
                 flavor.getVcpu(),
-                flavor.getRam()
+                flavor.getRam(),
+                flavor.getRootDisk()
         );
 
         if (computeServer == null) {
@@ -189,10 +190,7 @@ public class VirtualMachineService {
                 .findOneByIdAndStatus(virtualMachine.getServerId(), Status.ACTIVE.getValue())
                 .orElseThrow(() -> new IllegalArgumentException("not found server with id: " + virtualMachine.getServerId()));
 
-        virtualMachineAgent.shutdownInstance(
-                util.copy(computeServer, Node.class),
-                virtualMachine.getId()
-        );
+        virtualMachineAgent.shutdownInstance(util.copy(computeServer, Node.class), virtualMachine.getId());
 
         virtualMachine.setStatus(Status.INACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
@@ -207,10 +205,7 @@ public class VirtualMachineService {
                 .findOneByIdAndStatus(virtualMachine.getServerId(), Status.ACTIVE.getValue())
                 .orElseThrow(() -> new IllegalArgumentException("not found server with id: " + virtualMachine.getServerId()));
 
-        virtualMachineAgent.startInstance(
-                util.copy(serverResponse, Node.class),
-                virtualMachine.getId()
-        );
+        virtualMachineAgent.startInstance(util.copy(serverResponse, Node.class), virtualMachine.getId());
 
         virtualMachine.setStatus(Status.ACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
@@ -246,6 +241,25 @@ public class VirtualMachineService {
         Server server = serverRepository
                 .findById(virtualMachine.getServerId())
                 .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa: " + virtualMachine.getServerId()));
+                .orElse(null);
+
+        if (server == null
+                || server.getCpuRemaining() < flavor.getVcpu()
+                || server.getDiskRemaining() < flavor.getRootDisk()
+                || server.getRamRemaining() < flavor.getRam()) {
+            Server newServer = serverRepository.findBestComputeServer(flavor.getVcpu(), flavor.getRam(), flavor.getRootDisk());
+            if (newServer == null) {
+                log.error("[updateConfig]Not found compute server meet the requirement for config: {}", flavor);
+                throw new IllegalArgumentException("Đang có lỗi tại server, vui lòng liên hệ quản trị viên để được hỗ trợ");
+            }
+
+            // 1. if server is null => create new vm inside new server
+            // 2. else migrate to new server
+
+        } else {
+            // update config to current server
+        }
+
+        // resize rbd image
     }
 }

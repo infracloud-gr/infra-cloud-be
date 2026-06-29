@@ -27,10 +27,28 @@ public class FirewallRuleService {
     }
 
     public FirewallRule update(String id, FirewallRuleUpdateRequest req) {
-        FirewallRule firewallRule = this.firewallRuleRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Not found firewall rule with id: " + id));
+        FirewallRule firewallRule = this.firewallRuleRepository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Not found firewall rule with id: " + id));
+
+        if (req.getProtocol() != null) firewallRule.setProtocol(req.getProtocol());
+
+        if (req.getType() != null) firewallRule.setType(req.getType());
+
+        if (req.getPortRange() != null && !req.getPortRange().isEmpty()) firewallRule.setPortRange(req.getPortRange());
+
+        if (req.getSourceIp() != null && !req.getSourceIp().isEmpty()) firewallRule.setSourceIp(req.getSourceIp());
+
+        if (req.getDestinationIp() != null && !req.getDestinationIp().isEmpty()) firewallRule.setDestinationIp(req.getDestinationIp());
+
+        if (req.getPriority() != null) firewallRule.setPriority(req.getPriority());
+
+        if (req.getDescription() != null && !req.getDescription().isEmpty()) firewallRule.setDescription(req.getDescription());
+
+        if (req.getAction() != null && !req.getAction().isEmpty()) firewallRule.setAction(req.getAction());
+
         return firewallRuleRepository.save(firewallRule);
     }
-
 
     public void deleteById(String firewallRulesId) {
         this.firewallRuleRepository.deleteById(firewallRulesId);

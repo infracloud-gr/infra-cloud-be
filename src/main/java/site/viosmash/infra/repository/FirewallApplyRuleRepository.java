@@ -18,4 +18,8 @@ public interface FirewallApplyRuleRepository extends JpaRepository<FirewallApply
         WHERE fa.deviceId = :deviceId AND fa.deviceType = :device
     """)
     List<FirewallApplyRuleResponse> findByDevice(Integer device, String deviceId);
+
+    boolean existsByFirewallIdAndDeviceIdAndDeviceType(String firewallId, String deviceId, Integer deviceType);
+
+    List<FirewallApplyRule> findAllByDeviceIdAndDeviceType(String deviceId, Integer deviceType);
 }

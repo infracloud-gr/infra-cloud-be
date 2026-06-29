@@ -61,11 +61,12 @@ public interface ServerRepository extends JpaRepository<Server, String> {
         WHERE c.status = 1
             AND (c.cpu - c.usedCpu) >= :cpu
             AND (c.ram - c.usedRam) >= :ram
+            AND (c.rootDisk - c.usedDisk) >= :disk
             AND c.type = 0
-        ORDER BY (c.cpu - c.usedCpu + c.ram - c.usedRam) DESC
+        ORDER BY (c.cpu - c.usedCpu + c.ram - c.usedRam + c.rootDisk - c.usedDisk) DESC
         LIMIT 1
     """)
-    Server findBestComputeServer(@Param("cpu") int cpu, @Param("ram") float ram);
+    Server findBestComputeServer(@Param("cpu") int cpu, @Param("ram") float ram, float disk);
 
     @Query("""
         SELECT c

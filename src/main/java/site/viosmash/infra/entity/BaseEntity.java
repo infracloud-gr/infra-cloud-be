@@ -30,7 +30,6 @@ public abstract class BaseEntity {
     @Column(name = "created_user")
     private String createdUser;
 
-
     @CreatedDate
     @Column(name = "created_at")
     private LocalDateTime createdAt;

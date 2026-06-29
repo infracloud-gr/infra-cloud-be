@@ -70,10 +70,9 @@ public class FirewallController {
     }
 
     @DeleteMapping("/v1/{firewallId}/applies")
-    public CommonResult<Boolean> remove(@PathVariable("firewallId") String firewallId,
-                                        @RequestParam("deviceId") String deviceId,
+    public CommonResult<Boolean> remove(@RequestParam("deviceId") String deviceId,
                                         @RequestParam("deviceType") Integer deviceType) {
-        firewallApplyRuleService.remove(firewallId, deviceId, deviceType);
+        firewallApplyRuleService.remove(deviceId, deviceType);
         return CommonResult.success(true);
     }
 

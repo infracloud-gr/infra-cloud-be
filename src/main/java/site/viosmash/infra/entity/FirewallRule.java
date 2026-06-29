@@ -6,7 +6,6 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
-
 @Data
 @Entity
 @Table(name = "firewall_rule")

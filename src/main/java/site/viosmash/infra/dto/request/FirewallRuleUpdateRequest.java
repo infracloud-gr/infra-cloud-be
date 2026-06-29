@@ -12,4 +12,12 @@ public class FirewallRuleUpdateRequest {
     private String portRange;
 
     private String sourceIp;
+
+    private String destinationIp;
+
+    private Integer priority;
+
+    private String description;
+
+    private String action;
 }

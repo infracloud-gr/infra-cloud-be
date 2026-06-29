@@ -16,7 +16,7 @@ public interface FirewallRuleRepository extends JpaRepository<FirewallRule, Stri
        SELECT fr
        FROM FirewallRule fr
        WHERE fr.firewallId = :firewallId
-       ORDER BY fr.priority DESC
+       ORDER BY fr.priority ASC
     """)
     List<FirewallRule> findAllByFirewallId(String firewallId);
 
@@ -27,7 +27,7 @@ public interface FirewallRuleRepository extends JpaRepository<FirewallRule, Stri
          FROM FirewallRule fr
          WHERE (:firewallId IS NULL OR fr.firewallId = :firewallId)
             AND (:protocol IS NULL OR fr.protocol = :protocol)
-         ORDER BY fr.priority DESC
+         ORDER BY fr.priority ASC
     """)
     Page<FirewallRuleResponse> findAllByKeyword(Pageable pageable, String firewallId, Integer protocol);
 

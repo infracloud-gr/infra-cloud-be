@@ -46,6 +46,8 @@ public class VirtualMachine extends BaseEntity {
 
     private String password;
 
+    private String code;
+
     public String getImage() {
         return Constant.CEPH_VM_POOL + "/" + getId();
     }

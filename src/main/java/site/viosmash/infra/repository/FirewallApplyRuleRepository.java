@@ -22,4 +22,9 @@ public interface FirewallApplyRuleRepository extends JpaRepository<FirewallApply
     boolean existsByFirewallIdAndDeviceIdAndDeviceType(String firewallId, String deviceId, Integer deviceType);
 
     List<FirewallApplyRule> findAllByDeviceIdAndDeviceType(String deviceId, Integer deviceType);
+
+    List<FirewallApplyRule> findAllByFirewallId(String firewallId);
+
+    @Modifying
+    void deleteByDeviceIdAndFirewallId(String vmId, String firewallId);
 }

@@ -77,23 +77,7 @@ public class NetworkScheduleJob {
 
             for (Server compute : computeServers) {
                 Node node = util.copy(compute, Node.class);
-
-                String scriptPath = Constant.OVS_LIBVIRT_SCRIPT;
-                InputStream scriptStream = NetworkScheduleJob.class
-                        .getClassLoader()
-                        .getResourceAsStream(scriptPath);
-
-                if (scriptStream == null) {
-                    throw new IllegalStateException("Cannot find script: " + scriptPath);
-                }
-
-                String params = String.format("%s %s", network.getOvsName(), network.getLibvirtNetworkName());
-
-                try {
-                    sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");
-                } catch (IOException e) {
-                    throw new RuntimeException("Failed to execute remote script", e);
-                }
+                networkAgentService.createNetwork(node, network);
             }
         }
     }

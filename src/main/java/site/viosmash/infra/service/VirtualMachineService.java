@@ -136,6 +136,11 @@ public class VirtualMachineService {
                 .setName("internal-router"));
         portService.createRouterPort(subnet.getId(), router.getId());
 
+        String code = "VM_" + UUID.randomUUID().toString().substring(0, 8);
+        while(virtualMachineRepository.findByCode(code).isPresent()) {
+            code = UUID.randomUUID().toString().substring(0, 8);
+        }
+        virtualMachine.setCode(code);
         virtualMachine.setStatus(Status.CREATING.getValue());
         this.virtualMachineRepository.save(virtualMachine);
 

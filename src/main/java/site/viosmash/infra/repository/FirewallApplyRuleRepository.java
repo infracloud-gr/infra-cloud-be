@@ -12,19 +12,15 @@ public interface FirewallApplyRuleRepository extends JpaRepository<FirewallApply
 
     @Query("""
         SELECT
-            f.id, f.name, fa.deviceId, fa.deviceType
+            f.id, f.name, fa.vmId
         FROM FirewallApplyRule fa
             JOIN Firewall f ON fa.firewallId = f.id
-        WHERE fa.deviceId = :deviceId AND fa.deviceType = :device
+        WHERE fa.vmId = :vmId
     """)
-    List<FirewallApplyRuleResponse> findByDevice(Integer device, String deviceId);
+    List<FirewallApplyRuleResponse> findAllByVmId(String vmId);
 
-    boolean existsByFirewallIdAndDeviceIdAndDeviceType(String firewallId, String deviceId, Integer deviceType);
-
-    List<FirewallApplyRule> findAllByDeviceIdAndDeviceType(String deviceId, Integer deviceType);
-
-    List<FirewallApplyRule> findAllByFirewallId(String firewallId);
+    boolean existsByVmId(String vmId);
 
     @Modifying
-    void deleteByDeviceIdAndFirewallId(String vmId, String firewallId);
+    void deleteByVmIdAndFirewallId(String vmId, String firewallId);
 }

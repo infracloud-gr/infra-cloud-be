@@ -33,8 +33,6 @@ public class FirewallRuleService {
 
         if (req.getProtocol() != null) firewallRule.setProtocol(req.getProtocol());
 
-        if (req.getType() != null) firewallRule.setType(req.getType());
-
         if (req.getPortRange() != null && !req.getPortRange().isEmpty()) firewallRule.setPortRange(req.getPortRange());
 
         if (req.getSourceIp() != null && !req.getSourceIp().isEmpty()) firewallRule.setSourceIp(req.getSourceIp());

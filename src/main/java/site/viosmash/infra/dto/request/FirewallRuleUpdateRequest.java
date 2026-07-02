@@ -7,8 +7,6 @@ public class FirewallRuleUpdateRequest {
 
     private Integer protocol;
 
-    private Integer type;
-
     private String portRange;
 
     private String sourceIp;

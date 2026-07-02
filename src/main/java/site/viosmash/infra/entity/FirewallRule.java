@@ -17,8 +17,6 @@ public class FirewallRule extends BaseEntity {
 
     private Integer protocol;
 
-    private Integer type;
-
     @Column(name = "port_range")
     private String portRange;
 

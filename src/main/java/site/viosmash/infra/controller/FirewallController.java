@@ -11,7 +11,6 @@ import site.viosmash.infra.dto.request.FirewallUpdateRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.FirewallApplyRuleService;
 import site.viosmash.infra.service.FirewallService;
-import site.viosmash.infra.util.enums.DeviceType;
 
 @RestController
 @RequiredArgsConstructor
@@ -56,7 +55,7 @@ public class FirewallController {
 
     @PostMapping("/v1/apply")
     public CommonResult<?> apply(@RequestParam("firewallId") String firewallId,
-                                       @RequestParam("vmId") String vmId) {
+                                 @RequestParam("vmId") String vmId) {
         firewallApplyRuleService.apply(vmId, firewallId);
         return CommonResult.success(true);
     }
@@ -67,16 +66,15 @@ public class FirewallController {
         return CommonResult.success(true);
     }
 
-    @GetMapping("/v1/apply")
+    @GetMapping("/v1/apply/refresh")
     public CommonResult<CommonResult<?>> refresh(@RequestParam("vmId") String vmId,
                                                  @RequestParam("firewallId") String firewallId) {
         firewallApplyRuleService.refresh(vmId, firewallId);
         return CommonResult.success(CommonResult.success(null));
     }
 
-    @GetMapping("/v1/device/{device}/id/{deviceId}")
-    public CommonResult<?> getListByDevice(@PathVariable("device") Integer device,
-                                           @PathVariable("deviceId") String deviceId) {
-        return CommonResult.success(firewallApplyRuleService.getListByDevice(device, deviceId));
+    @GetMapping("/v1/apply")
+    public CommonResult<?> getList(@RequestParam String vmId) {
+        return CommonResult.success(firewallApplyRuleService.getList(vmId));
     }
 }

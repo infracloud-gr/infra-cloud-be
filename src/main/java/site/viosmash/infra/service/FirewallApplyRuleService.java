@@ -1,5 +1,6 @@
 package site.viosmash.infra.service;
 
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class FirewallApplyRuleService {
 
     private static final String CLOUD_FW_CHAIN = "CLOUD_FW";
 
+    @Getter
     private final FirewallApplyRuleRepository firewallApplyRulesRepository;
 
     private final FirewallRuleRepository firewallRuleRepository;
@@ -53,8 +55,7 @@ public class FirewallApplyRuleService {
 
         FirewallApplyRule applyRule = new FirewallApplyRule();
         applyRule.setFirewallId(firewallId);
-        applyRule.setDeviceId(vmId);
-        applyRule.setDeviceType(DeviceType.VM_INSTANCE.getValue());
+        applyRule.setVmId(vmId);
         firewallApplyRulesRepository.save(applyRule);
     }
 
@@ -77,7 +78,6 @@ public class FirewallApplyRuleService {
 
         List<String> commands = new ArrayList<>();
 
-        // 1. Remove dispatcher rules (both src and dst)
         commands.add(nsPrefix + "iptables -D " + CLOUD_FW_CHAIN
                 + " -m set --match-set " + ipsetName + " src -j " + vmChain + " 2>/dev/null || true");
 
@@ -94,7 +94,7 @@ public class FirewallApplyRuleService {
         for (Server server : servers) {
             sshService.executeCommand(util.copy(server, Node.class), fullCommand);
         }
-        firewallApplyRulesRepository.deleteByDeviceIdAndFirewallId(vmId, firewallId);
+        firewallApplyRulesRepository.deleteByVmIdAndFirewallId(vmId, firewallId);
         log.info("Removed firewall for VM: {}, chain: {}, ipset: {}", vmId, vmChain, ipsetName);
     }
 
@@ -145,10 +145,10 @@ public class FirewallApplyRuleService {
         }
     }
 
-    public List<FirewallApplyRuleResponse> getListByDevice(Integer device, String deviceId) {
-        List<FirewallApplyRuleResponse> firewallApplyRules = firewallApplyRulesRepository.findByDevice(device, deviceId);
+    public List<FirewallApplyRuleResponse> getList(String vmId) {
+        List<FirewallApplyRuleResponse> firewallApplyRules = firewallApplyRulesRepository.findAllByVmId(vmId);
         firewallApplyRules.forEach(firewallRule -> {
-            firewallRule.setFirewallRules(firewallRuleRepository.findAllByFirewallId(firewallRule.getFirewallId()));
+            firewallRule.setFirewallRules(firewallRuleRepository.findAllByFirewallId(firewallRule.getId()));
         });
         return firewallApplyRules;
     }
@@ -227,9 +227,9 @@ public class FirewallApplyRuleService {
             return;
         }
 
-        boolean alreadyApplied = firewallApplyRulesRepository.existsByFirewallIdAndDeviceIdAndDeviceType(firewallId, vmId, DeviceType.VM_INSTANCE.getValue());
+        boolean alreadyApplied = firewallApplyRulesRepository.existsByVmId(vmId);
         if (alreadyApplied) {
-            throw new IllegalArgumentException("Firewall " + firewallId + " is already applied to device " + vmId);
+            throw new IllegalArgumentException("Mỗi máy ảo chỉ được gắn vào 1 tường lửa duy nhất, bạn nên cập nhật luật trong tường lửa đã dùng và click refresh đề làm mới");
         }
 
         List<FirewallRule> allFirewallRules = new ArrayList<>();

@@ -22,7 +22,7 @@ public interface FirewallRuleRepository extends JpaRepository<FirewallRule, Stri
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallRuleResponse(
-            fr.id, fr.firewallId, fr.protocol, fr.type, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
+            fr.id, fr.firewallId, fr.protocol, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
          )
          FROM FirewallRule fr
          WHERE (:firewallId IS NULL OR fr.firewallId = :firewallId)
@@ -33,7 +33,7 @@ public interface FirewallRuleRepository extends JpaRepository<FirewallRule, Stri
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallRuleResponse(
-            fr.id, fr.firewallId, fr.protocol, fr.type, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
+            fr.id, fr.firewallId, fr.protocol, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
          )
          FROM FirewallRule fr
          WHERE fr.id = :id

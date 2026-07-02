@@ -89,7 +89,6 @@ public class FirewallService {
                                 .setAction(rule.getAction())
                                 .setPriority(rule.getPriority())
                                 .setProtocol(rule.getProtocol())
-                                .setType(rule.getType())
                                 .setDescription(rule.getDescription())
                                 .setPortRange(rule.getPortRange())
                                 .setSourceIp(rule.getSourceIp())

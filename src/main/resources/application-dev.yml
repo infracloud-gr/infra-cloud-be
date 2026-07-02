@@ -22,3 +22,5 @@ jwt:
 schedule:
   server:
     fixed-rate: 30000
+    refresh-firewall:
+      fixed-rate: 300000

@@ -9,15 +9,20 @@ import java.util.List;
 
 public interface TicketCommentRepository extends JpaRepository<TicketComment, String> {
 
-    @Query("""
-         SELECT new site.viosmash.infra.dto.response.TicketCommentResponse(
-            c.id, c.ticketId, c.content, c.createdAt, c.createdUser, u.fullName
-         )
-         FROM TicketComment c
-             LEFT JOIN User u ON c.createdUser = u.id
-         WHERE c.ticketId = :ticketId
-         ORDER BY c.createdAt ASC
-    """)
+    @Query(value = """
+         SELECT
+            c.id AS id,
+            c.ticket_id AS ticketId,
+            c.content AS content,
+            c.created_at AS createdAt,
+            c.created_user AS createdUser,
+            u.full_name AS createdUserName,
+            CAST(c.images AS CHAR) AS images
+         FROM ticket_comment c
+             LEFT JOIN user u ON c.created_user = u.id
+         WHERE c.ticket_id = :ticketId
+         ORDER BY c.created_at ASC
+    """, nativeQuery = true)
     List<TicketCommentResponse> findAllByTicketId(String ticketId);
 
     void deleteAllByTicketId(String ticketId);

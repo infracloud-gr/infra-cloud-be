@@ -18,4 +18,6 @@ public class TicketCreateRequest {
 
     @NotNull(message = "Danh mục không được để trống")
     private Integer category;
+
+    private java.util.List<String> images;
 }

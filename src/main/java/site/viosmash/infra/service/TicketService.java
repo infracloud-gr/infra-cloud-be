@@ -1,6 +1,7 @@
 package site.viosmash.infra.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,11 @@ import site.viosmash.infra.repository.TicketCommentRepository;
 import site.viosmash.infra.repository.TicketRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.TicketStatus;
+import java.util.UUID;
+import java.util.List;
+import java.util.ArrayList;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TicketService {
@@ -25,6 +30,7 @@ public class TicketService {
     private final Util util;
 
     public Ticket create(TicketCreateRequest req) {
+        log.info("data: {}", req);
         Ticket ticket = util.copy(req, Ticket.class);
         ticket.setTicketStatus(TicketStatus.OPEN.getValue());
         ticketRepository.save(ticket);
@@ -53,6 +59,10 @@ public class TicketService {
 
         if (req.getCategory() != null) {
             ticket.setCategory(req.getCategory());
+        }
+
+        if (req.getImages() != null) {
+            ticket.setImages(req.getImages());
         }
 
         this.ticketRepository.save(ticket);

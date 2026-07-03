@@ -21,14 +21,17 @@ public class TicketCommentResponse {
 
     private String createdUserName;
 
+    private String images;
+
     public TicketCommentResponse(String id, String ticketId, String content,
-                                 LocalDateTime createdAt, String createdUser,
-                                 String createdUserName) {
+                                 java.sql.Timestamp createdAt, String createdUser,
+                                 String createdUserName, String images) {
         this.id = id;
         this.ticketId = ticketId;
         this.content = content;
-        this.createdAt = createdAt;
+        this.createdAt = createdAt != null ? createdAt.toLocalDateTime() : null;
         this.createdUser = createdUser;
         this.createdUserName = createdUserName;
+        this.images = images;
     }
 }

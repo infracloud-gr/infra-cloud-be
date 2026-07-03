@@ -17,4 +17,8 @@ public class TicketComment extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String content;
+
+    @jakarta.persistence.Convert(converter = site.viosmash.infra.util.StringListConverter.class)
+    @Column(name = "images", columnDefinition = "TEXT")
+    private java.util.List<String> images = new java.util.ArrayList<>();
 }

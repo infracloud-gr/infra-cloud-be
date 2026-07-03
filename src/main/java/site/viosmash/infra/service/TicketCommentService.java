@@ -31,6 +31,9 @@ public class TicketCommentService {
         TicketComment comment = new TicketComment();
         comment.setTicketId(ticketId);
         comment.setContent(req.getContent());
+        if (req.getImages() != null) {
+            comment.setImages(req.getImages());
+        }
         ticketCommentRepository.save(comment);
         return comment;
     }

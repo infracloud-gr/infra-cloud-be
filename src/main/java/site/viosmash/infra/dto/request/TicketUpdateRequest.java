@@ -14,4 +14,6 @@ public class TicketUpdateRequest {
     private Integer priority;
 
     private Integer category;
+
+    private java.util.List<String> images;
 }

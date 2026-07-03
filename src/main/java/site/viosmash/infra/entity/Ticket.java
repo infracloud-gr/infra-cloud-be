@@ -24,4 +24,8 @@ public class Ticket extends BaseEntity {
     private Integer priority = TicketPriority.MEDIUM.getValue();
 
     private Integer category = TicketCategory.OTHER.getValue();
+
+    @Convert(converter = site.viosmash.infra.util.StringListConverter.class)
+    @Column(name = "images", columnDefinition = "TEXT")
+    private java.util.List<String> images = new java.util.ArrayList<>();
 }

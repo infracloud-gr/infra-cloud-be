@@ -1,6 +1,7 @@
 package site.viosmash.infra.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,20 +32,41 @@ public class UserService {
 
     private final UserOtpRepository userOtpRepository;
 
+    private final EmailService emailService;
+
     private final Util util;
+
+    @Value("${app.fe-base-url:http://localhost:3000}")
+    private String feBaseUrl;
 
     @Transactional
     public User create(UserCreateRequest req) {
-        userRepository.findByEmail(req.getEmail()).orElseThrow(() -> new IllegalArgumentException("Email đã tồn tại trong hệ thống"));
+        boolean isEmpty = userRepository.findByEmailAndStatus(req.getEmail(), null).isEmpty();
+        if (!isEmpty) {
+            throw new IllegalArgumentException("Email đã tồn tại trong hệ thống");
+        }
 
         User user = new User()
                 .setEmail(req.getEmail().toLowerCase())
                 .setPassword(passwordEncoder.encode(req.getPassword()))
                 .setFullName(req.getFullName())
                 .setRoleType(RoleType.USER.getValue())
-                .setStatus(Status.ACTIVE.getValue());
+                .setStatus(Status.INACTIVE.getValue());
 
         this.userRepository.save(user);
+
+        String token = java.util.UUID.randomUUID().toString();
+        UserOtp otp = new UserOtp().setOtp(token)
+                .setUserId(user.getId())
+                .setExpiredAt(LocalDateTime.now().plusHours(24));
+        userOtpRepository.save(otp);
+
+        java.util.Map<String, String> params = new java.util.HashMap<>();
+        params.put("activationUrl", feBaseUrl + "/activate?token=" + token);
+        params.put("subject", "Kích hoạt tài khoản");
+        params.put("templateName", "activate-account.html");
+        emailService.sendTemplatedEmail(user.getEmail(), params);
+
         return user;
     }
 
@@ -70,10 +92,10 @@ public class UserService {
     }
 
     public String forgotPassword(String email) {
-        User user = userRepository.findByEmail(email).orElse(null);
+        User user = userRepository.findByEmailAndStatus(email, Status.ACTIVE.getValue()).orElse(null);
         assert user != null;
-        if (user.getStatus() == Status.INACTIVE.getValue()) {
-            throw new IllegalArgumentException("Tài khoản đã bị khóa, bạn không thể lấy lại mật khẩu.");
+        if (user.getStatus() != Status.ACTIVE.getValue()) {
+            throw new IllegalArgumentException("Tài khoản đã bị khóa hoặc chưa kích hoạt, bạn không thể lấy lại mật khẩu.");
         }
 
         SecureRandom secureRandom = new SecureRandom();
@@ -84,6 +106,12 @@ public class UserService {
                 .setExpiredAt(LocalDateTime.now().plusMinutes(5));
 
         userOtpRepository.save(otp);
+
+        java.util.Map<String, String> params = new java.util.HashMap<>();
+        params.put("otp", otpCode);
+        params.put("subject", "Yêu cầu khôi phục mật khẩu");
+        params.put("templateName", "forgot-password.html");
+        emailService.sendTemplatedEmail(email, params);
 
         return "Chúng tôi đã gửi mã otp gồm 6 số tới email của bạn, vui lòng nhập tại đây để thực hiện đổi mật khẩu mới.";
     }
@@ -106,6 +134,22 @@ public class UserService {
         User user = userRepository.findById(userOtp.getUserId()).orElseThrow(() -> new IllegalArgumentException("not found user id: " + userOtp.getUserId()));
 
         user.setPassword(passwordEncoder.encode(req.getPassword()));
+        userOtpRepository.delete(userOtp);
+    }
+
+    @Transactional
+    public void activateAccount(String token) {
+        UserOtp userOtp = userOtpRepository.findByOtp(token)
+                .orElseThrow(() -> new IllegalArgumentException("Token không hợp lệ"));
+
+        if (userOtp.getExpiredAt().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Token đã hết hạn");
+        }
+
+        User user = userRepository.findById(userOtp.getUserId()).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        user.setStatus(Status.ACTIVE.getValue());
+        userRepository.save(user);
+
         userOtpRepository.delete(userOtp);
     }
 }

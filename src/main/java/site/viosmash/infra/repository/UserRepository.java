@@ -11,7 +11,13 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, String> {
 
-    Optional<User> findByEmail(String email);
+    @Query("""
+        SELECT u
+        FROM User u
+        WHERE u.email = :email
+            AND (:status IS NULL OR u.status = :status)
+    """)
+    Optional<User> findByEmailAndStatus(String email, Integer status);
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.UserResponse(

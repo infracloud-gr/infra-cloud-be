@@ -106,7 +106,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(CommonResult.error(
-                        "Invalid username or password",
+                        ex.getMessage(),
                         HttpStatus.UNAUTHORIZED.value()
                 ));
     }

@@ -10,6 +10,7 @@ import site.viosmash.infra.dto.request.AuthLoginRequest;
 import site.viosmash.infra.dto.response.AuthResponse;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.AuthService;
+import site.viosmash.infra.service.UserService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -17,6 +18,8 @@ import site.viosmash.infra.service.AuthService;
 public class AuthController {
 
     private final AuthService authService;
+
+    private final UserService userService;
 
     @PostMapping("/v1/login")
     public ResponseEntity<CommonResult<?>> login(@RequestBody AuthLoginRequest req, HttpServletRequest request) {
@@ -41,5 +44,15 @@ public class AuthController {
                                                    @RequestParam(required = false) String keyword,
                                                    @RequestParam(required = false) Integer status) {
         return ResponseEntity.ok(CommonResult.success(authService.getList(pageable, keyword, status)));
+    }
+
+    @PostMapping("/v1/forgot-password")
+    public ResponseEntity<CommonResult<?>> forgotPassword(@RequestParam("email") String email) {
+        return ResponseEntity.ok(CommonResult.success(userService.forgotPassword(email)));
+    }
+
+    @PostMapping("/v1/validate-otp")
+    public ResponseEntity<CommonResult<?>> validateOtp(@RequestParam("otp") String otp) {
+        return ResponseEntity.ok(CommonResult.success(userService.validateOtp(otp)));
     }
 }

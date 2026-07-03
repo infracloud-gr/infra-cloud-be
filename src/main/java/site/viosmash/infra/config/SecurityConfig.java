@@ -50,7 +50,8 @@ public class SecurityConfig {
                                     "/api/sse-event/**",
                                     "/api/user/v1/activate",
                                     "/api/user/v1/reset-password",
-                                    "/api/vnc/**").permitAll()
+                                    "/api/vnc/**",
+                                    "/uploads/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
                             .anyRequest().authenticated();
                 });

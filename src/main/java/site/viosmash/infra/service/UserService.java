@@ -152,4 +152,9 @@ public class UserService {
 
         userOtpRepository.delete(userOtp);
     }
+
+    public UserResponse getCurrentUser() {
+        User user = util.getUser();
+        return new UserResponse(user.getId(), user.getEmail(), user.getFullName(), user.getAvatar(), user.getRoleType(), user.getStatus());
+    }
 }

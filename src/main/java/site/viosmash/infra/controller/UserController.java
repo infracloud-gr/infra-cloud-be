@@ -38,20 +38,15 @@ public class UserController {
         return null;
     }
 
-
-    @PostMapping("/v1/forgot-password")
-    public ResponseEntity<CommonResult<?>> forgotPassword(@RequestParam("email") String email) {
-        return ResponseEntity.ok(CommonResult.success(userService.forgotPassword(email)));
-    }
-
-    @PostMapping("/v1/validate-otp")
-    public ResponseEntity<CommonResult<?>> validateOtp(@RequestParam("otp") String otp) {
-        return ResponseEntity.ok(CommonResult.success(userService.validateOtp(otp)));
-    }
-
     @PostMapping("/v1/reset-password")
     public ResponseEntity<CommonResult<?>> updateNewPassword(@RequestBody ResetPasswordRequest req) {
         userService.resetPassword(req);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @PostMapping("/v1/activate")
+    public ResponseEntity<CommonResult<?>> activateAccount(@RequestParam("token") String token) {
+        userService.activateAccount(token);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 

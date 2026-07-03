@@ -47,10 +47,14 @@ public class AuthService {
     private Long refreshToken;
 
     public AuthResponse login(AuthLoginRequest loginRequest, HttpServletRequest request) {
-        User user = userRepository.findByEmail(loginRequest.getUsername()).orElse(null);
+        User user = userRepository.findByEmailAndStatus(loginRequest.getUsername(), null).orElse(null);
+
+        if (user != null && user.getStatus() == Status.INACTIVE.getValue()) {
+            throw new BadCredentialsException("Tài khoản của bạn chưa được kích hoạt, vui lòng kích hoạt để sử dụng");
+        }
 
         if (user == null || !passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
-            throw new IllegalArgumentException("Tai khoan không hợp lệ, vui lòng nhập lại.");
+            throw new BadCredentialsException("Tài khoản không hợp lệ, vui lòng nhập lại.");
         }
 
         String refreshToken = buildRefreshToken(user);

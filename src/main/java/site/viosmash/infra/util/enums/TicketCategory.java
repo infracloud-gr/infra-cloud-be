@@ -5,10 +5,7 @@ import lombok.Getter;
 
 @AllArgsConstructor
 public enum TicketCategory {
-    BILLING(0),
-    TECHNICAL(1),
-    FEATURE_REQUEST(2),
-    OTHER(3);
+    BILLING(0), TECHNICAL(1), FEATURE_REQUEST(2), OTHER(3);
 
     @Getter
     private final int value;

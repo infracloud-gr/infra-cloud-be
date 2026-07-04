@@ -53,24 +53,31 @@ public class FirewallController {
     }
 
 
-    @PostMapping("/v1/apply")
-    public CommonResult<?> apply(@RequestParam("firewallId") String firewallId,
-                                 @RequestParam("vmId") String vmId) {
+    @PostMapping("/v1/attach")
+    public CommonResult<?> attach(@RequestParam("firewallId") String firewallId,
+                                  @RequestParam("vmId") String vmId) {
         firewallApplyRuleService.apply(vmId, firewallId);
         return CommonResult.success(true);
+    }
+
+    @PostMapping("/v1/detach")
+    public CommonResult<?> detach(@RequestParam("firewallId") String firewallId,
+                                  @RequestParam("vmId") String vmId) {
+        firewallApplyRuleService.remove(vmId, firewallId);
+        return CommonResult.success(true);
+    }
+
+    @GetMapping("/v1/attach/refresh")
+    public CommonResult<CommonResult<?>> refresh(@RequestParam("vmId") String vmId,
+                                                 @RequestParam("firewallId") String firewallId) {
+        firewallApplyRuleService.refresh(vmId, firewallId);
+        return CommonResult.success(CommonResult.success(null));
     }
 
     @PostMapping("/v1/nat")
     public CommonResult<?> applyNat(@RequestParam("vmId") String vmId) {
         firewallApplyRuleService.applyNat(vmId);
         return CommonResult.success(true);
-    }
-
-    @GetMapping("/v1/apply/refresh")
-    public CommonResult<CommonResult<?>> refresh(@RequestParam("vmId") String vmId,
-                                                 @RequestParam("firewallId") String firewallId) {
-        firewallApplyRuleService.refresh(vmId, firewallId);
-        return CommonResult.success(CommonResult.success(null));
     }
 
     @GetMapping("/v1/apply")

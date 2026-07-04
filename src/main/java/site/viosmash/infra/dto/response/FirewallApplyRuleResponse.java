@@ -8,20 +8,17 @@ import java.util.List;
 @Data
 public class FirewallApplyRuleResponse {
 
-    private String firewallId;
+    private String id;
 
-    private String firewallName;
+    private String name;
 
-    private String deviceId;
-
-    private Integer deviceType;
+    private String vmId;
 
     private List<FirewallRule> firewallRules;
 
-    public FirewallApplyRuleResponse(String firewallId, String firewallName, String deviceId, Integer deviceType) {
-        this.firewallId = firewallId;
-        this.firewallName = firewallName;
-        this.deviceId = deviceId;
-        this.deviceType = deviceType;
+    public FirewallApplyRuleResponse(String firewallId, String firewallName, String vmId) {
+        this.id = firewallId;
+        this.name = firewallName;
+        this.vmId = vmId;
     }
 }

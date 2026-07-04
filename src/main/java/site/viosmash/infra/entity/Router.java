@@ -21,10 +21,6 @@ public class Router extends BaseEntity {
     @Column(name = "network_id")
     private String networkId;
 
-    /**
-     * get name router in server
-     * @return
-     */
     @Transient
     public String getInstanceName() {
         return String.format(Constant.ROUTER_PREFIX, this.getId());

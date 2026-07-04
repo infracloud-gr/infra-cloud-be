@@ -13,9 +13,6 @@ public class FirewallRuleCreateRequest {
     @NotNull(message = "protocol is required")
     private Integer protocol;
 
-    @NotNull(message = "type is required")
-    private Integer type;
-
     @NotEmpty(message = "portRange is required")
     private String portRange;
 

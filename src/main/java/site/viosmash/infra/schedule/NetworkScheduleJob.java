@@ -1,6 +1,7 @@
 package site.viosmash.infra.schedule;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -10,6 +11,7 @@ import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
+import site.viosmash.infra.service.FirewallApplyRuleService;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.*;
@@ -24,6 +26,7 @@ import java.util.UUID;
  * @author Nguyen Quang Phu
  * @since 14/12/2025
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class NetworkScheduleJob {
@@ -43,6 +46,8 @@ public class NetworkScheduleJob {
     private final PortForwardingRepository portForwardingRepository;
 
     private final VirtualMachineRepository virtualMachineRepository;
+
+    private final FirewallApplyRuleService firewallApplyRuleService;
 
     private final Util util;
 
@@ -77,23 +82,7 @@ public class NetworkScheduleJob {
 
             for (Server compute : computeServers) {
                 Node node = util.copy(compute, Node.class);
-
-                String scriptPath = Constant.OVS_LIBVIRT_SCRIPT;
-                InputStream scriptStream = NetworkScheduleJob.class
-                        .getClassLoader()
-                        .getResourceAsStream(scriptPath);
-
-                if (scriptStream == null) {
-                    throw new IllegalStateException("Cannot find script: " + scriptPath);
-                }
-
-                String params = String.format("%s %s", network.getOvsName(), network.getLibvirtNetworkName());
-
-                try {
-                    sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");
-                } catch (IOException e) {
-                    throw new RuntimeException("Failed to execute remote script", e);
-                }
+                networkAgentService.createNetwork(node, network);
             }
         }
     }
@@ -166,7 +155,6 @@ public class NetworkScheduleJob {
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void autoMountVxlan() {
-
         List<Network> networks = this.networkRepository.findAll();
         List<Server> servers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
 
@@ -207,6 +195,20 @@ public class NetworkScheduleJob {
                             commands.toString()
                     );
                 }
+            }
+        }
+    }
+
+    @Scheduled(fixedRateString = "${schedule.server.refresh-firewall.fixed-rate}", initialDelay = 30_000)
+    public void refreshFirewall() {
+        List<FirewallApplyRule> firewallApplyRules = firewallApplyRuleService.getFirewallApplyRulesRepository().findAll();
+
+        for (FirewallApplyRule applyRule : firewallApplyRules) {
+            try {
+                firewallApplyRuleService.refresh(applyRule.getVmId(), applyRule.getFirewallId());
+            } catch (Exception ex) {
+                log.warn("[schedule][refresh-firewall]: {}", ex.getMessage());
+                ex.printStackTrace();
             }
         }
     }

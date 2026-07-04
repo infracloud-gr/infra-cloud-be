@@ -21,18 +21,90 @@
       "timestamp" : 1782607561755
     },
     "510e2b34-4a08-4766-8cf7-00fef0c99627" : {
-      "cpuTime" : 132573647000,
-      "timestamp" : 1782617514799
+      "cpuTime" : 0,
+      "timestamp" : 1782745471838
+    },
+    "3ad7b12c-d610-44dd-8a33-a50d168fd676" : {
+      "cpuTime" : 1154822839000,
+      "timestamp" : 1782743944352
+    },
+    "0eb493a7-f0cb-471d-9ab4-c2920549e934" : {
+      "cpuTime" : 0,
+      "timestamp" : 1782829425689
+    },
+    "67ba111d-e000-4fac-8f82-28e9b4fce964" : {
+      "cpuTime" : 0,
+      "timestamp" : 1782829426086
+    },
+    "e111dc10-4e62-4eb0-8a8e-90945cd5ad4a" : {
+      "cpuTime" : 0,
+      "timestamp" : 1782829426561
+    },
+    "0e023979-9409-4da5-b461-70bafe3b4ff3" : {
+      "cpuTime" : 102114711000,
+      "timestamp" : 1782830768283
+    },
+    "26f15b2c-a56e-40ce-9d3d-565b948f95d9" : {
+      "cpuTime" : 0,
+      "timestamp" : 1782830798704
+    },
+    "23c189bb-ae83-440c-b34d-334b7ac07d06" : {
+      "cpuTime" : 0,
+      "timestamp" : 1783123265352
+    },
+    "c8577939-8e59-45f8-8908-714d46ca62b0" : {
+      "cpuTime" : 0,
+      "timestamp" : 1783123266859
+    },
+    "fbb6191f-3829-480e-85a0-caa2bbb62ef4" : {
+      "cpuTime" : 1734472310000,
+      "timestamp" : 1782876364292
+    },
+    "63d1b84f-e6a0-410a-b6dc-ff376a9c3264" : {
+      "cpuTime" : 745257731000,
+      "timestamp" : 1782879306154
+    },
+    "074f138e-a248-409e-be4b-e806f14d5170" : {
+      "cpuTime" : 957098650000,
+      "timestamp" : 1782881101052
+    },
+    "b5e39be9-be96-444f-98c9-e302112ac2e2" : {
+      "cpuTime" : 0,
+      "timestamp" : 1783123265846
+    },
+    "c13d4562-8eda-4e93-a068-c31ed3919adb" : {
+      "cpuTime" : 0,
+      "timestamp" : 1783123266353
+    },
+    "39d4d93d-3954-4d3e-b7ce-c741e750b740" : {
+      "cpuTime" : 197510202000,
+      "timestamp" : 1783130042842
+    },
+    "a2c91248-9e1e-4b51-ad76-3a61fb7cc056" : {
+      "cpuTime" : 144446562000,
+      "timestamp" : 1783130043324
+    },
+    "a56631d4-7884-45ed-a57a-151f8b5a3715" : {
+      "cpuTime" : 88161128000,
+      "timestamp" : 1783131155014
+    },
+    "3d9cf190-0f9a-43a5-a228-002faa3c9579" : {
+      "cpuTime" : 71914054000,
+      "timestamp" : 1783131154426
+    },
+    "e8293690-24de-4ae5-806c-11b6bc3064d0" : {
+      "cpuTime" : 68349602000,
+      "timestamp" : 1783131155689
     }
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 3291087,
-      "idle" : 3097083
+      "total" : 2709433,
+      "idle" : 2395385
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
-      "total" : 3293205,
-      "idle" : 3096272
+      "total" : 2704379,
+      "idle" : 2324527
     }
   }
 }

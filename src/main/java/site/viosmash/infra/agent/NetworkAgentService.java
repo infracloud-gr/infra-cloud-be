@@ -1,22 +1,45 @@
 package site.viosmash.infra.agent;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import site.viosmash.infra.entity.Network;
+import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.schedule.NetworkScheduleJob;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class NetworkAgentService {
 
     private final SshService sshService;
 
-    public String createRouter(Node node, String name) {
-        String command = String.format("ip netns add %s", name);
-        String messageResult = sshService.executeCommand(node, command);
-        return messageResult;
+    public void createNetwork(Node node, Network network) {
+        String scriptPath = Constant.OVS_LIBVIRT_SCRIPT;
+        InputStream scriptStream = NetworkScheduleJob.class
+                .getClassLoader()
+                .getResourceAsStream(scriptPath);
+
+        if (scriptStream == null) {
+            throw new IllegalStateException("Cannot find script: " + scriptPath);
+        }
+
+        String params = String.format("%s %s", network.getOvsName(), network.getLibvirtNetworkName());
+
+        try {
+            sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");
+        } catch (IOException e) {
+            log.error("[error][NetworkAgentServer][createNetwork]: failed to setup network: {} {}", e.getMessage(), network);
+        }
     }
 
     public String removeRouter(Node node, List<String> ovsPeerInterfaces, String name) {
@@ -32,19 +55,20 @@ public class NetworkAgentService {
 
     public String attachPortRouter(Node node, String iface1, String mac1, String iface2, String routerName, String ipCidr, int vlanId, String ovsName) {
         String commands = String.format("""
-                            ovs-vsctl del-port %s
-                            ip link add %s type veth peer name %s
+                            ovs-vsctl del-port %s > /dev/null 2>&1
+                            ip link delete %s > /dev/null 2>&1
+                            ip link add %s type veth peer name %s > /dev/null 2>&1
                         
-                            ip link set dev %s address %s
+                            ip link set dev %s address %s > /dev/null 2>&1
                         
-                            ip link set %s netns %s
-                            ip netns exec %s ip link set %s up
+                            ip link set %s netns %s > /dev/null 2>&1
+                            ip netns exec %s ip link set %s up > /dev/null 2>&1
                         
-                            ip link set %s up
-                            ovs-vsctl add-port %s %s tag=%d
-                            ip netns exec %s ip addr add %s dev %s
+                            ip link set %s up > /dev/null 2>&1
+                            ovs-vsctl add-port %s %s tag=%d > /dev/null 2>&1
+                            ip netns exec %s ip addr add %s dev %s > /dev/null 2>&1
                         """,
-                iface2, iface1, iface2,
+                iface2, iface1, iface1, iface2,
                 iface1, mac1, iface1, routerName,
                 routerName, iface1, iface2,
                 ovsName, iface2, vlanId,
@@ -63,5 +87,4 @@ public class NetworkAgentService {
                 routerName, routerIface, peerNameIface);
         return sshService.executeCommand(node, commands);
     }
-
 }

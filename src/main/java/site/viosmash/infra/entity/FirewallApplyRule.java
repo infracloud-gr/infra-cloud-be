@@ -15,9 +15,6 @@ public class FirewallApplyRule extends BaseEntity {
     @Column(name = "firewall_id")
     private String firewallId;
 
-    @Column(name = "device_id")
-    private String deviceId;
-
-    @Column(name = "device_type")
-    private Integer deviceType;
+    @Column(name = "vm_id")
+    private String vmId;
 }

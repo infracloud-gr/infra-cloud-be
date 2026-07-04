@@ -26,7 +26,7 @@ public class VolumeAgent {
 
     public void create(Node node, String image, int size) {
         String command = String.format("""
-             rbd create %s --size %dG   
+             rbd create %s --size %dG
         """, image, size);
 
         sshService.executeCommand(node, command);
@@ -34,7 +34,7 @@ public class VolumeAgent {
 
     public String resize(Node node, String image, int size) {
         String command = String.format("""
-             rbd resize %s --size %dG   
+             rbd resize %s --size %dG
         """, image, size);
         return sshService.executeCommand(node, command);
     }

@@ -117,6 +117,15 @@ ssh_pwauth: true
 
 disable_root: false
 
+write_files:
+  - path: /etc/ssh/ssh_config.d/99-custom.conf
+    permissions: "0644"
+    owner: root:root
+    content: |
+      Host *
+          KexAlgorithms diffie-hellman-group14-sha256
+          Ciphers aes128-ctr
+
 bootcmd:
   - echo "ttyS0" >> /etc/securetty
 

@@ -13,7 +13,9 @@ import site.viosmash.infra.entity.FirewallRule;
 import site.viosmash.infra.repository.FirewallRepository;
 import site.viosmash.infra.repository.FirewallRuleRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Status;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -67,5 +69,36 @@ public class FirewallService {
 
     public FirewallResponse getById(String firewallId) {
         return this.firewallRepository.findOneById(firewallId);
+    }
+
+    @Transactional
+    public void copy(String userId) {
+        List<Firewall> firewalls = this.firewallRepository.findAllByStatus(Status.LOCKED.getValue());
+
+        for (Firewall firewall : firewalls) {
+            Firewall copyFirewall = new Firewall();
+            copyFirewall.setDescription(firewall.getDescription());
+            copyFirewall.setName(firewall.getName());
+            copyFirewall.setCreatedUser(userId);
+            firewallRepository.save(copyFirewall);
+
+            List<FirewallRule> copyRules = firewallRuleRepository.findAllByFirewallId(firewall.getId())
+                    .stream().map(rule -> {
+                        FirewallRule copyRule = new FirewallRule()
+                                .setFirewallId(copyFirewall.getId())
+                                .setAction(rule.getAction())
+                                .setPriority(rule.getPriority())
+                                .setProtocol(rule.getProtocol())
+                                .setDescription(rule.getDescription())
+                                .setPortRange(rule.getPortRange())
+                                .setSourceIp(rule.getSourceIp())
+                                .setDestinationIp(rule.getDestinationIp());
+
+                        return copyRule;
+                    })
+                    .toList();
+
+            firewallRuleRepository.saveAll(copyRules);
+        }
     }
 }

@@ -3,12 +3,6 @@
   hosts: ceph_nodes
   become: yes
   tasks:
-    - name: Disable needrestart prompts
-      copy:
-        dest: /etc/needrestart/conf.d/99-ansible.conf
-        content: |
-          $nrconf{restart} = 'a';
-
     - name: Update apt cache and install required packages
       apt:
         name:
@@ -18,8 +12,6 @@
           - python3
         state: present
         update_cache: yes
-      environment:
-        DEBIAN_FRONTEND: noninteractive
 
     - name: Ensure exact time synchronization (chrony enabled and started)
       systemd:

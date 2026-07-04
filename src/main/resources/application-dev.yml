@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
   datasource:
     url: jdbc:mysql://localhost:3306/infracloud_stg?createDatabaseIfNotExist=true
     username: root
@@ -11,6 +15,17 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: quangphu2050@gmail.com
+    password: ccil zujc vjhr tdkn
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
 server:
   port: 8080
 
@@ -24,3 +39,6 @@ schedule:
     fixed-rate: 30000
     refresh-firewall:
       fixed-rate: 300000
+
+app:
+  fe-base-url: http://localhost:3000/infra

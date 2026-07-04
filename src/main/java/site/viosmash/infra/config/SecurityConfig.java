@@ -46,10 +46,13 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(context.getBean(SecurityFilter.class), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(request -> {
-                    request.requestMatchers("/api/auth/**").permitAll()
-                            .requestMatchers("/api/sse-event/**").permitAll()
+                    request.requestMatchers("/api/auth/**",
+                                    "/api/sse-event/**",
+                                    "/api/user/v1/activate",
+                                    "/api/user/v1/reset-password",
+                                    "/api/vnc/**",
+                                    "/uploads/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
-                            .requestMatchers("/api/vnc/**").permitAll()
                             .anyRequest().authenticated();
                 });
 

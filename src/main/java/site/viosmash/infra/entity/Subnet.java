@@ -37,7 +37,6 @@ public class Subnet extends BaseEntity {
     @Column(name = "dns_name_servers")
     private String dnsNameServers;
 
-
     public List<String> getDnsNameServers() {
         return dnsNameServers != null ? Arrays.stream(dnsNameServers.split(",")).toList() : List.of();
     }

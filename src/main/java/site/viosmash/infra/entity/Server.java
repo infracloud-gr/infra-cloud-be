@@ -3,6 +3,7 @@ package site.viosmash.infra.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.Data;
 
 @Table(name = "server")
@@ -10,16 +11,8 @@ import lombok.Data;
 @Data
 public class Server extends BaseEntity {
 
-    /**
-     * Note:
-     * username: default is root(if admin don't provide)
-     * password and sshPrivateKey can null but one of them must have value
-     * ram: unit is MB
-     * disk: unit is GB
-     */
-
     @Column(unique = true)
-    private String ip; //private ip
+    private String ip;
 
     @Column(name = "public_ip")
     private String publicIp;
@@ -74,4 +67,19 @@ public class Server extends BaseEntity {
     private String privateDomain;
 
     private Integer type;
+
+    @Transient
+    public float getCpuRemaining() {
+        return cpu - usedCpu;
+    }
+
+    @Transient
+    public float getRamRemaining() {
+        return ram - usedRam;
+    }
+
+    @Transient
+    public float getDiskRemaining() {
+        return rootDisk - usedDisk;
+    }
 }

@@ -1,5 +1,6 @@
 package site.viosmash.infra.repository;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import site.viosmash.infra.entity.Metric;
@@ -15,5 +16,5 @@ public interface MetricRepository extends JpaRepository<Metric, MetricRepository
             AND m.machineId = :machineId
         ORDER BY m.collectedAt DESC
     """)
-    List<Metric> findAllByKeyword(Integer machineType, String machineId);
+    List<Metric> findAllByKeyword(Pageable pageable, Integer machineType, String machineId);
 }

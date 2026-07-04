@@ -4,15 +4,25 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import site.viosmash.infra.agent.NetworkAgentService;
+import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.NetworkCreateRequest;
 import site.viosmash.infra.dto.request.NetworkUpdateRequest;
 import site.viosmash.infra.dto.response.NetworkResponse;
 import site.viosmash.infra.entity.Network;
+import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.repository.NetworkRepository;
 import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.schedule.NetworkScheduleJob;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -23,7 +33,7 @@ public class NetworkService {
 
     private final ServerRepository serverRepository;
 
-    private final SshService sshService;
+    private final NetworkAgentService networkAgentService;
 
     private final Util util;
 
@@ -45,6 +55,11 @@ public class NetworkService {
         network.setVxlanId(vxlanId);
 
         this.networkRepository.save(network);
+
+        List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+        for (Server compute : computeServers) {
+            networkAgentService.createNetwork(util.copy(compute, Node.class), network);
+        }
 
         return network;
     }

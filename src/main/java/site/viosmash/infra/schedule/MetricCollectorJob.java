@@ -52,7 +52,7 @@ public class MetricCollectorJob {
 
     private final CacheCpuSnapshot CACHE_CPU_SNAPSHOT = new CacheCpuSnapshot();
 
-    @Scheduled(fixedDelay = 300_000)
+    @Scheduled(fixedDelay = 60_000)
     public void collectVirtualMachine() {
         try {
             List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(Status.ACTIVE.getValue(), Status.ACTIVE.getValue());
@@ -66,7 +66,7 @@ public class MetricCollectorJob {
         }
     }
 
-    @Scheduled(fixedDelay = 300_000)
+    @Scheduled(fixedDelay = 60_000)
     public void collectServer() {
         List<Server> servers = this.serverRepository.findAllByKeyword(null, null, Status.ACTIVE.getValue());
         for (Server server : servers) {

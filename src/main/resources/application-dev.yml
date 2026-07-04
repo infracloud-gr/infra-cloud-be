@@ -37,6 +37,8 @@ jwt:
 schedule:
   server:
     fixed-rate: 30000
+    refresh-firewall:
+      fixed-rate: 300000
 
 app:
   fe-base-url: http://localhost:3000/infra

@@ -13,8 +13,6 @@ public class FirewallRuleResponse {
 
     private Integer protocol;
 
-    private Integer type;
-
     private String portRange;
 
     private String sourceIp;

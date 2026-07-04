@@ -6,7 +6,6 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
-
 @Data
 @Entity
 @Table(name = "firewall_rule")
@@ -17,8 +16,6 @@ public class FirewallRule extends BaseEntity {
     private String firewallId;
 
     private Integer protocol;
-
-    private Integer type;
 
     @Column(name = "port_range")
     private String portRange;

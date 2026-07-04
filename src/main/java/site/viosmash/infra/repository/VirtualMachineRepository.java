@@ -17,6 +17,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
             vm.id,
+            vm.code,
             vm.name,
             vm.ip,
             vm.status,
@@ -32,7 +33,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id, ci.os, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.volumeId,
+            vm.id, vm.code, ci.os, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.volumeId,
             vm.subnetId, vm.ip, vm.status, vm.password, vm.createdAt,
             new site.viosmash.infra.dto.response.ServerResponse(
                 cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu, cs.rootDisk, cs.usedRam,
@@ -49,7 +50,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id, vm.subnetId, vm.ip, vm.sshPrivateKey, vm.password,
+            vm.id, vm.code, vm.subnetId, vm.ip, vm.sshPrivateKey, vm.password,
             new site.viosmash.infra.dto.response.ServerResponse(
                 cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu,
                 cs.rootDisk, cs.usedRam, cs.usedCpu, cs.usedDisk, cs.status,
@@ -83,4 +84,6 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
         GROUP BY month
     """, nativeQuery = true)
     List<StatisticCount> countByYear(Integer year);
+
+    Optional<VirtualMachine> findByCode(String code);
 }

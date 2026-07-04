@@ -11,7 +11,6 @@ import site.viosmash.infra.dto.request.FirewallUpdateRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.FirewallApplyRuleService;
 import site.viosmash.infra.service.FirewallService;
-import site.viosmash.infra.util.enums.DeviceType;
 
 @RestController
 @RequiredArgsConstructor
@@ -48,38 +47,41 @@ public class FirewallController {
     }
 
     @DeleteMapping("/v1/{id}")
-    public CommonResult<String> delete(@PathVariable("id") String firewallId) {
+    public CommonResult<?> delete(@PathVariable("id") String firewallId) {
         firewallService.deleteById(firewallId);
         return CommonResult.success(firewallId);
     }
 
 
-    @PostMapping("/v1/{firewallId}/resources")
-    public CommonResult<Boolean> apply(
-            @PathVariable("firewallId") String firewallId,
-            @RequestParam("deviceId") String deviceId,
-            @RequestParam("deviceType") Integer deviceEnum) {
-        firewallApplyRuleService.apply(firewallId, deviceId, deviceEnum);
+    @PostMapping("/v1/attach")
+    public CommonResult<?> attach(@RequestParam("firewallId") String firewallId,
+                                  @RequestParam("vmId") String vmId) {
+        firewallApplyRuleService.apply(vmId, firewallId);
         return CommonResult.success(true);
     }
 
+    @PostMapping("/v1/detach")
+    public CommonResult<?> detach(@RequestParam("firewallId") String firewallId,
+                                  @RequestParam("vmId") String vmId) {
+        firewallApplyRuleService.remove(vmId, firewallId);
+        return CommonResult.success(true);
+    }
+
+    @GetMapping("/v1/attach/refresh")
+    public CommonResult<CommonResult<?>> refresh(@RequestParam("vmId") String vmId,
+                                                 @RequestParam("firewallId") String firewallId) {
+        firewallApplyRuleService.refresh(vmId, firewallId);
+        return CommonResult.success(CommonResult.success(null));
+    }
+
     @PostMapping("/v1/nat")
-    public CommonResult<Boolean> applyNat(@RequestParam("vmId") String vmId) {
+    public CommonResult<?> applyNat(@RequestParam("vmId") String vmId) {
         firewallApplyRuleService.applyNat(vmId);
         return CommonResult.success(true);
     }
 
-    @DeleteMapping("/v1/{firewallId}/applies")
-    public CommonResult<Boolean> remove(@PathVariable("firewallId") String firewallId,
-                                        @RequestParam("deviceId") String deviceId,
-                                        @RequestParam("deviceType") Integer deviceType) {
-        firewallApplyRuleService.remove(firewallId, deviceId, deviceType);
-        return CommonResult.success(true);
-    }
-
-    @GetMapping("/v1/device/{device}/id/{deviceId}")
-    public CommonResult<?> getListByDevice(@PathVariable("device") Integer device,
-                                           @PathVariable("deviceId") String deviceId) {
-        return CommonResult.success(firewallApplyRuleService.getListByDevice(device, deviceId));
+    @GetMapping("/v1/apply")
+    public CommonResult<?> getList(@RequestParam String vmId) {
+        return CommonResult.success(firewallApplyRuleService.getList(vmId));
     }
 }

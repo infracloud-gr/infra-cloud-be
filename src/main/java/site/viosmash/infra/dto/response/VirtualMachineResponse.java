@@ -43,8 +43,11 @@ public class VirtualMachineResponse {
 
     private Integer os;
 
-    public VirtualMachineResponse(String id, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
+    private String code;
+
+    public VirtualMachineResponse(String id, String code, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
         this.id = id;
+        this.code = code;
         this.name = name;
         this.ram = ram;
         this.vCpu = vCpu;
@@ -58,8 +61,9 @@ public class VirtualMachineResponse {
         this.computeServer = computeServer;
     }
 
-    public VirtualMachineResponse(String id, Integer os, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
+    public VirtualMachineResponse(String id, String code, Integer os, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
         this.id = id;
+        this.code = code;
         this.os = os;
         this.name = name;
         this.ram = ram;
@@ -74,8 +78,9 @@ public class VirtualMachineResponse {
         this.computeServer = computeServer;
     }
 
-    public VirtualMachineResponse(String id, String subnetId, String ip, String sshPrivateKey, String password, ServerResponse computeServer) {
+    public VirtualMachineResponse(String id, String code, String subnetId, String ip, String sshPrivateKey, String password, ServerResponse computeServer) {
         this.id = id;
+        this.code = code;
         this.subnetId = subnetId;
         this.ip = ip;
         this.sshPrivateKey = sshPrivateKey;
@@ -83,8 +88,9 @@ public class VirtualMachineResponse {
         this.computeServer = computeServer;
     }
 
-    public VirtualMachineResponse(String id, String name, String ip, Integer status, LocalDateTime createdAt) {
+    public VirtualMachineResponse(String id, String code, String name, String ip, Integer status, LocalDateTime createdAt) {
         this.id = id;
+        this.code = code;
         this.name = name;
         this.ip = ip;
         this.status = status;

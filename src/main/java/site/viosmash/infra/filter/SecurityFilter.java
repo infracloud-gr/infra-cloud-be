@@ -47,7 +47,11 @@ public class SecurityFilter extends OncePerRequestFilter {
 
         User user = authService.getUserRepository().findById(userSession.getUserId()).get();
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                user, null, Collections.emptyList()
+                user, null, java.util.Collections.singletonList(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                                user.getRoleType() == site.viosmash.infra.util.enums.RoleType.ADMIN.getValue() ? "ROLE_ADMIN" : "ROLE_USER"
+                        )
+                )
         );
         authentication.setDetails(new WebAuthenticationDetails(request));
         SecurityContextHolder.getContext().setAuthentication(authentication);

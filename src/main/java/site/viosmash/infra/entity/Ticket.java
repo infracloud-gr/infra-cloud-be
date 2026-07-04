@@ -3,6 +3,7 @@ package site.viosmash.infra.entity;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
+import site.viosmash.infra.util.converter.StringListConverter;
 import site.viosmash.infra.util.enums.TicketCategory;
 import site.viosmash.infra.util.enums.TicketPriority;
 import site.viosmash.infra.util.enums.TicketStatus;
@@ -25,7 +26,7 @@ public class Ticket extends BaseEntity {
 
     private Integer category = TicketCategory.OTHER.getValue();
 
-    @Convert(converter = site.viosmash.infra.util.StringListConverter.class)
+    @Convert(converter = StringListConverter.class)
     @Column(name = "images", columnDefinition = "TEXT")
     private java.util.List<String> images = new java.util.ArrayList<>();
 }

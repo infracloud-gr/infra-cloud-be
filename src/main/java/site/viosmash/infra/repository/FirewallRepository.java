@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.Query;
 import site.viosmash.infra.dto.response.FirewallResponse;
 import site.viosmash.infra.entity.Firewall;
 
+import java.util.List;
+
 public interface FirewallRepository extends JpaRepository<Firewall, String> {
 
     @Query("""
@@ -18,7 +20,7 @@ public interface FirewallRepository extends JpaRepository<Firewall, String> {
          WHERE (LOWER(f.name) LIKE :keyword
                 OR LOWER(f.description) LIKE :keyword)
              AND (:userId IS NULL OR f.createdUser = :userId)
-             AND (:isApply IS NULL OR far.id IS NULL)
+             AND (:isApply IS NULL OR far.id IS NOT NULL)
     """)
     Page<FirewallResponse> findAllByKeyword(Pageable pageable, String keyword, String userId, Integer isApply);
 
@@ -30,4 +32,6 @@ public interface FirewallRepository extends JpaRepository<Firewall, String> {
          WHERE f.id = :firewallId
     """)
     FirewallResponse findOneById(String firewallId);
+
+    List<Firewall> findAllByStatus(int status);
 }

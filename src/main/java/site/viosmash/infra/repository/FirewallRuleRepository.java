@@ -16,24 +16,24 @@ public interface FirewallRuleRepository extends JpaRepository<FirewallRule, Stri
        SELECT fr
        FROM FirewallRule fr
        WHERE fr.firewallId = :firewallId
-       ORDER BY fr.priority DESC
+       ORDER BY fr.priority ASC
     """)
     List<FirewallRule> findAllByFirewallId(String firewallId);
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallRuleResponse(
-            fr.id, fr.firewallId, fr.protocol, fr.type, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
+            fr.id, fr.firewallId, fr.protocol, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
          )
          FROM FirewallRule fr
          WHERE (:firewallId IS NULL OR fr.firewallId = :firewallId)
             AND (:protocol IS NULL OR fr.protocol = :protocol)
-         ORDER BY fr.priority DESC
+         ORDER BY fr.priority ASC
     """)
     Page<FirewallRuleResponse> findAllByKeyword(Pageable pageable, String firewallId, Integer protocol);
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallRuleResponse(
-            fr.id, fr.firewallId, fr.protocol, fr.type, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
+            fr.id, fr.firewallId, fr.protocol, fr.portRange, fr.sourceIp, fr.destinationIp, fr.priority, fr.description, fr.action
          )
          FROM FirewallRule fr
          WHERE fr.id = :id

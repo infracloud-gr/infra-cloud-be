@@ -40,7 +40,7 @@ public class VirtualMachineAgent {
                             : request.getOs() == OperatingSystemType.CENTOS.getValue()
                             ? Constant.VM_CREATE_CENTOS_SCRIPT : Constant.VM_CREATE_DEBIAN_SCRIPT);
             String parameters = String.format(
-                    "%s %s %s %d %d %s %s %s %s %s %d %s %d %s %s %s",
+                    "%s %s %s %d %d %s %s %s %s %s %d %s %d %s %s %s %s",
                     request.getId(),
                     request.getName(),
                     request.getPassword(),
@@ -56,7 +56,8 @@ public class VirtualMachineAgent {
                     request.getRootDisk(),
                     request.getOsVariant(),
                     request.getCidr(),
-                    request.getTemplate()
+                    request.getTemplate(),
+                    request.getSshPublicKey()
             );
 
 

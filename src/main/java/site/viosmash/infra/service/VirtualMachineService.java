@@ -84,15 +84,10 @@ public class VirtualMachineService {
 
 
         SSHKey sshKey = sshKeyRepository.findById(req.getSshKeyId()).orElse(null);
-        if (sshKey != null) {
-            virtualMachine.setSshPrivateKey(sshKey.getPrivateKey());
-            virtualMachine.setSshPublicKey(sshKey.getPublicKey());
-        }
 
         /**
          * create a port and allocate ip to virtual machine
          */
-
         SubnetResponse subnet = subnetRepository.findOneById(req.getSubnetId());
         Network network = networkRepository.findById(subnet.getNetworkId())
                 .orElseThrow(() -> new IllegalArgumentException("not found network with id: " + subnet.getNetworkId()));
@@ -128,6 +123,7 @@ public class VirtualMachineService {
                         .setRootDisk(flavor.getRootDisk())
                         .setCidr(subnet.getCidr())
                         .setTemplate(cloudImage.getTemplate())
+                        .setSshPublicKey(sshKey.getPublicKey())
         );
 
         Router router = routerService.create(new RouterCreateRequest()

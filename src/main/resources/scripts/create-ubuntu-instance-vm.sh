@@ -68,6 +68,7 @@ VM_DISK_SIZE=${13}
 OS_VARIANT=${14}
 CIDR=${15}
 VM_TEMPLATE=${16}
+SSH_PUBLIC_KEY=${17}
 
 SEED_ISO="/var/lib/libvirt/images/${VM_ID}-seed.iso"
 
@@ -105,6 +106,8 @@ users:
     lock_passwd: false
     plain_text_passwd: '${ROOT_PASS}'
     sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ${SSH_PUBLIC_KEY}
 
 chpasswd:
   list: |

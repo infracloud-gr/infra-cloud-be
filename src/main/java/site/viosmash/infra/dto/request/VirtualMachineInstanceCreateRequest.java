@@ -21,7 +21,7 @@ public class VirtualMachineInstanceCreateRequest {
 
     private String password;
 
-    private String sshKey;
+    private String sshPublicKey;
 
     private String ip;
 

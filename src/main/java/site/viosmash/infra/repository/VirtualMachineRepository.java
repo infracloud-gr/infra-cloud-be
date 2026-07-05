@@ -50,12 +50,12 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id, vm.code, vm.subnetId, vm.ip, vm.sshPrivateKey, vm.password,
+            vm.id, vm.code, vm.subnetId, vm.ip, vm.password,
             new site.viosmash.infra.dto.response.ServerResponse(
                 cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu,
                 cs.rootDisk, cs.usedRam, cs.usedCpu, cs.usedDisk, cs.status,
                 cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
-            )
+            ), 1
         )
         FROM VirtualMachine vm
           JOIN Server cs ON vm.serverId = cs.id

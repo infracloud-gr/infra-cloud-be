@@ -31,8 +31,6 @@ public class VirtualMachineResponse {
 
     private String firewallId;
 
-    private String sshPrivateKey;
-
     private Integer status;
 
     private String password;
@@ -78,12 +76,11 @@ public class VirtualMachineResponse {
         this.computeServer = computeServer;
     }
 
-    public VirtualMachineResponse(String id, String code, String subnetId, String ip, String sshPrivateKey, String password, ServerResponse computeServer) {
+    public VirtualMachineResponse(String id, String code, String subnetId, String ip, String password, ServerResponse computeServer, Number x) {
         this.id = id;
         this.code = code;
         this.subnetId = subnetId;
         this.ip = ip;
-        this.sshPrivateKey = sshPrivateKey;
         this.password = password;
         this.computeServer = computeServer;
     }

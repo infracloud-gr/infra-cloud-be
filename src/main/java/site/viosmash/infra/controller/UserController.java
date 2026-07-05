@@ -52,6 +52,6 @@ public class UserController {
 
     @GetMapping("/v1/me")
     public ResponseEntity<CommonResult<?>> getCurrentUser() {
-        return null;
+        return ResponseEntity.ok(CommonResult.success(userService.getCurrentUser()));
     }
 }

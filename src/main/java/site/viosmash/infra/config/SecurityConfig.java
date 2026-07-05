@@ -53,7 +53,24 @@ public class SecurityConfig {
                                     "/api/vnc/**",
                                     "/uploads/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
-                            .anyRequest().authenticated();
+                            .requestMatchers("/api/ticket/**",
+                                    "/api/volume/**",
+                                    "/api/virtual-machine/**",
+                                    "/api/subnet/**",
+                                    "/api/ssh-key/**",
+                                    "/api/snapshot/**",
+                                    "/api/router/**",
+                                    "/api/port-forwarding/**",
+                                    "/api/port/**",
+                                    "/api/network/**",
+                                    "/api/firewall/**",
+                                    "/api/firewall-rule/**",
+                                    "/api/file/**",
+                                    "/api/dashboard/**",
+                                    "/api/metric/**",
+                                    "/api/user/v1/me",
+                                    "/api/user/v1/password").hasAnyRole("ADMIN", "USER")
+                            .anyRequest().hasRole("ADMIN");
                 });
 
         return httpSecurity.build();

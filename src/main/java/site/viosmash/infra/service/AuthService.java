@@ -16,7 +16,10 @@ import site.viosmash.infra.entity.User;
 import site.viosmash.infra.entity.UserSession;
 import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.repository.UserSessionRepository;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
 import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.Module;
 import site.viosmash.infra.util.enums.Status;
 
 import java.time.LocalDateTime;
@@ -46,6 +49,7 @@ public class AuthService {
     @Value("${jwt.refresh-token}")
     private Long refreshToken;
 
+    @LogActivity(action = Action.LOGIN, module = Module.AUTH, description = "Đăng nhập hệ thống")
     public AuthResponse login(AuthLoginRequest loginRequest, HttpServletRequest request) {
         User user = userRepository.findByEmailAndStatus(loginRequest.getUsername(), null).orElse(null);
 

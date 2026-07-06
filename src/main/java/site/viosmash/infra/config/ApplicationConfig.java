@@ -28,6 +28,17 @@ public class ApplicationConfig {
         return executor;
     }
 
+    @Bean(name = "logActivityExecutor")
+    public Executor logActivityExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(5);
+        executor.setMaxPoolSize(10);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("Async-Log-Activity");
+        executor.initialize();
+        return executor;
+    }
+
     @Bean
     public RestTemplate restTemplate() {
         return new RestTemplate();

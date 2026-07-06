@@ -31,11 +31,11 @@ public class ActivityLog extends BaseEntity {
     String errorMessage;
 
     @Column(name = "device_type", length = 20)
-    private String deviceType;   // DESKTOP | MOBILE | TABLET | BOT | UNKNOWN
+    String deviceType;   // DESKTOP | MOBILE | TABLET | BOT | UNKNOWN
 
     @Column(name = "os_name", length = 50)
-    private String osName;
+    String osName;
 
     @Column(name = "browser_name", length = 50)
-    private String browserName;
+    String browserName;
 }

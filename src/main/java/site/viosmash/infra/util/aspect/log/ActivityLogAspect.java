@@ -9,6 +9,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.ParameterNameDiscoverer;
 import org.springframework.expression.Expression;
@@ -18,6 +19,7 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.entity.ActivityLog;
+import site.viosmash.infra.mq.event.ActivityLogEvent;
 import site.viosmash.infra.repository.ActivityLogRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Status;
@@ -31,7 +33,7 @@ import java.lang.reflect.Method;
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class ActivityLogAspect {
 
-    ActivityLogRepository activityLogRepository;
+    ApplicationContext applicationContext;
 
     Util util;
 
@@ -48,7 +50,7 @@ public class ActivityLogAspect {
     public Object around(ProceedingJoinPoint pjp, LogActivity logActivity) throws Throwable {
 
         String userAgent = request.getHeader("User-Agent");
-        var log = ActivityLog.builder()
+        var event = ActivityLogEvent.builder()
                 .module(logActivity.module().getValue())
                 .action(logActivity.action().getValue())
                 .ipAddress(util.getIpAddress(request))
@@ -74,16 +76,16 @@ public class ActivityLogAspect {
             if (description == null || description.isBlank()) {
                 description = logActivity.module() + " - " + logActivity.action(); // fallback cuối cùng
             }
-            log.setDescription(description);
+            event.setDescription(description);
 
             if (error != null) {
-                log.setStatus(Status.FAILED.getValue());
-                log.setErrorMessage(error.getMessage());
+                event.setStatus(Status.FAILED.getValue());
+                event.setErrorMessage(error.getMessage());
             } else {
-                log.setStatus(Status.ACTIVE.getValue());
+                event.setStatus(Status.ACTIVE.getValue());
             }
 
-            activityLogRepository.save(log);
+            applicationContext.publishEvent(event);
             ActivityLogContext.clear();
         }
     }

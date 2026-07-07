@@ -98,4 +98,9 @@ public class VirtualMachineAgent {
 
         sshService.executeCommand(node, command);
     }
+
+    @Async("taskExecutor")
+    public void migrate(Node currentNode, Node targetNode, String instanceName) {
+
+    }
 }

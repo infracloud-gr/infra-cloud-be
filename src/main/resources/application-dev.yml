@@ -39,6 +39,14 @@ schedule:
     fixed-rate: 30000
     refresh-firewall:
       fixed-rate: 300000
+    rebalance:
+      enabled: true
+      interval-milliseconds: 30000
+      max-migrations-per-cycle: 3
+      ram-max-threshold: 75
+      cpu-max-threshold: 75
+      ram-min-threshold: 30
+      cpu-min-threshold: 30
 
 app:
   fe-base-url: http://localhost:3000/infra

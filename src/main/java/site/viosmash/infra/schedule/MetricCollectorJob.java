@@ -1,6 +1,7 @@
 package site.viosmash.infra.schedule;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.AllArgsConstructor;
@@ -11,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import site.viosmash.infra.agent.Node;
+import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Metric;
 import site.viosmash.infra.entity.Server;
@@ -52,10 +54,12 @@ public class MetricCollectorJob {
 
     private final CacheCpuSnapshot CACHE_CPU_SNAPSHOT = new CacheCpuSnapshot();
 
+    private final RebalanceConfig config;
+
     @Scheduled(fixedDelay = 60_000)
     public void collectVirtualMachine() {
         try {
-            List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(Status.ACTIVE.getValue(), Status.ACTIVE.getValue());
+            List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(Status.ACTIVE.getValue(), Status.ACTIVE.getValue(), null);
             for (VirtualMachineResponse vm : vms) {
                 String output = sshService.executeCommand(util.copy(vm.getComputeServer(), Node.class), "virsh domstats " + vm.getId());
                 Metric metric = parseVmMetrics(vm.getId(), output);
@@ -73,49 +77,73 @@ public class MetricCollectorJob {
             try {
                 Metric metric = collectHostMetric(server);
                 metricService.save(metric);
+
+                server.setCpuUsagePercent(metric.getCpuUsage());
+                server.setRamUsagePercent(metric.getRamUsage());
             } catch (Exception ex) {
                 ex.printStackTrace();
             }
         }
+
+        serverRepository.saveAll(servers);
     }
 
-    private Metric collectHostMetric(Server server) {
+    private Metric collectHostMetric(Server server) throws IOException {
         String key = server.getId() + "_" + server.getType();
         Node node = util.copy(server, Node.class);
-        String output = sshService.executeCommand(node, "cat /proc/stat | head -n 1 && cat /proc/meminfo");
-        String[] lines = output.split("\n");
 
-        String cpuLine = lines[0];
+        String cmd = String.join(" && ",
+                "cat /proc/stat | head -n1",
+                "grep -E 'MemTotal|MemAvailable' /proc/meminfo",
+                "echo '__CEPH__'",
+                "ceph df -f json"
+        );
+
+        String output = sshService.executeCommand(node, cmd);
+
+        String[] parts = output.split("__CEPH__", 2);
+
+        // Parse CPU + RAM
+        String[] hostLines = parts[0].split("\\R");
+
+        String cpuLine = hostLines[0];
         long memTotal = 0;
         long memAvailable = 0;
 
-        for (String line : lines) {
-
+        for (String line : hostLines) {
             if (line.startsWith("MemTotal:")) {
                 memTotal = Long.parseLong(line.replaceAll("\\D+", ""));
-            }
-
-            if (line.startsWith("MemAvailable:")) {
+            } else if (line.startsWith("MemAvailable:")) {
                 memAvailable = Long.parseLong(line.replaceAll("\\D+", ""));
             }
         }
 
-        double ramUsage = 0;
+        double ramUsage = memTotal > 0
+                ? (memTotal - memAvailable) * 100.0 / memTotal
+                : 0;
 
-        if (memTotal > 0) {
-            ramUsage = ((double) (memTotal - memAvailable) / memTotal) * 100;
+        // Parse Ceph JSON
+        double diskUsage = 0;
+        if (parts.length > 1) {
+            ObjectMapper mapper = new ObjectMapper();
+            JsonNode stats = mapper.readTree(parts[1]).path("stats");
+
+            long total = stats.path("total_bytes").asLong();
+            long used = stats.path("total_used_raw_bytes").asLong();
+
+            if (total > 0) {
+                diskUsage = used * 100.0 / total;
+            }
         }
-
-        double cpuUsage = calculateCpuUsage(key, cpuLine);
 
         Metric metric = new Metric();
         metric.setMachineId(server.getId());
         metric.setMachineType(MachineType.SERVER.getValue());
-        metric.setCpuUsage(cpuUsage);
+        metric.setCpuUsage(calculateCpuUsage(key, cpuLine));
         metric.setRamUsage(ramUsage);
-
         metric.setCollectedAt(LocalDateTime.now());
 
+        server.setDiskUsagePercent(diskUsage);
         return metric;
     }
 

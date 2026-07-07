@@ -26,3 +26,12 @@ jwt:
 schedule:
   server:
     fixed-rate: 30000
+    refresh-firewall:
+      fixed-rate: 300000
+    rebalance:
+      enabled: true
+      interval-milliseconds: 30000
+      max-migrations-per-cycle: 3
+
+app:
+  fe-base-url: ${APP_FE_BASE_URL}

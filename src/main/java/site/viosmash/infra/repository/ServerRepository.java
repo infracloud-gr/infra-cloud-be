@@ -32,6 +32,7 @@ public interface ServerRepository extends JpaRepository<Server, String> {
         WHERE (:keyword IS NULL OR (LOWER(cs.name) LIKE :keyword OR cs.ip LIKE :keyword))
             AND (:status IS NULL OR cs.status = :status)
             AND (:type IS NULL OR cs.type = :type)
+        ORDER BY cs.cpuUsagePercent DESC, cs.ramUsagePercent DESC, cs.diskUsagePercent DESC
     """)
     List<Server> findAllByKeyword(Integer type, String keyword, Integer status);
 
@@ -67,17 +68,6 @@ public interface ServerRepository extends JpaRepository<Server, String> {
         LIMIT 1
     """)
     Server findBestComputeServer(@Param("cpu") int cpu, @Param("ram") float ram, float disk);
-
-    @Query("""
-        SELECT c
-        FROM Server c
-        WHERE c.status = 1
-            AND (c.rootDisk - c.usedDisk) >= :size
-            AND c.type = 1
-        ORDER BY (c.rootDisk - c.usedDisk) DESC
-        LIMIT 1
-    """)
-    Optional<Server> findBestStorageServerBySize(int size);
 
     @Query(value = """
         SELECT

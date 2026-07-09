@@ -22,4 +22,6 @@ public class RebalanceConfig {
     private int ramMinThreshold;
 
     private int cpuMinThreshold;
+
+    private int diskMaxThreshold;
 }

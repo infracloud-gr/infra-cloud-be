@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
@@ -50,6 +52,8 @@ public class ServerSchedule {
     RebalanceConfig rebalanceConfig;
 
     Util util;
+
+    ApplicationContext context;
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkVlanPort() {
@@ -202,16 +206,14 @@ public class ServerSchedule {
                                 targetServer.getRamUsagePercent()
                         );
 
-                        virtualMachineAgent.migrate(
-                                util.copy(overloadedServer, Node.class),
-                                util.copy(targetServer, Node.class),
-                                vm.getId()
-                        );
                         migrationCount++;
 
-                        updateServerUtilization(overloadedServer, vm, false);
-                        updateServerUtilization(targetServer, vm, true);
+                        VmMigrationEvent event = new VmMigrationEvent();
+                        event.setDesServerId(targetServer.getId());
+                        event.setCurServerId(overloadedServer.getId());
+                        event.setVmId(vm.getId());
 
+                        context.publishEvent(event);
                     } catch (Exception e) {
                         log.error("Failed to migrate VM {}: {}", vm.getName(), e.getMessage());
                     }
@@ -251,18 +253,5 @@ public class ServerSchedule {
         double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
 
         return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
-    }
-
-    private void updateServerUtilization(Server server, VirtualMachineResponse vm, boolean adding) {
-        if (adding) {
-            server.setUsedCpu(server.getUsedCpu() + vm.getVCpu());
-            server.setUsedRam(server.getUsedRam() + vm.getRam());
-            server.setUsedDisk(server.getUsedDisk() + vm.getRootDisk());
-        } else {
-            server.setUsedCpu(Math.max(0, server.getUsedCpu() - vm.getVCpu()));
-            server.setUsedRam(Math.max(0, server.getUsedRam() - vm.getRam()));
-            server.setUsedDisk(Math.max(0, server.getUsedDisk() - vm.getRootDisk()));
-        }
-        serverRepository.save(server);
     }
 }

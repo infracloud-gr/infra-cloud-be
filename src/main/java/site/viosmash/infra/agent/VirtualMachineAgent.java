@@ -3,15 +3,12 @@ package site.viosmash.infra.agent;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
-import site.viosmash.infra.mq.event.VmCreatedEvent;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.OperatingSystemType;
-import site.viosmash.infra.util.enums.Status;
 
 import java.io.InputStream;
 
@@ -27,11 +24,7 @@ public class VirtualMachineAgent {
     @Getter
     private final SshService sshService;
 
-    private final ApplicationContext context;
-
-    @Async("taskExecutor")
-    public void createInstance(Node node, VirtualMachineInstanceCreateRequest request) {
-        VmCreatedEvent event = new VmCreatedEvent().setId(request.getId());
+    public String create(Node node, VirtualMachineInstanceCreateRequest request) {
         try {
             InputStream localScriptStream = VirtualMachineAgent.class
                     .getClassLoader()
@@ -60,47 +53,47 @@ public class VirtualMachineAgent {
                     request.getSshPublicKey()
             );
 
-
             String result = sshService.executeScript(node, localScriptStream, parameters, String.format("setup-vm-%s.sh", OperatingSystemType.of(request.getOs()).name().toLowerCase()));
             log.info("[success][VirtualMachineAgent][createInstance](vmInstanceProperties: {})(result: {})", request, result);
-            if (result.contains("STATUS:SUCCESS")) {
-                event.setStatus(Status.ACTIVE.getValue());
-            } else {
-                event.setStatus(Status.FAILED.getValue());
-            }
+            return result;
         } catch (Exception ex) {
-            log.error("[error][VirtualMachineAgent][createInstance](vmInstanceProperties: {})", request);
-            event.setStatus(Status.FAILED.getValue());
-        } finally {
-            context.publishEvent(event);
+            ex.printStackTrace();
+            return "STATUS:ERROR";
         }
     }
 
-    public void deleteInstance(Node node, String instanceName) {
+    public void delete(Node node, String instanceName) {
         String command = String.format("""
                 virsh destroy %s || true
                 virsh undefine %s || true
                 """, instanceName, instanceName);
-
         sshService.executeCommand(node, command);
     }
 
     @Async
-    public void shutdownInstance(Node computeNode,
-                                 String instanceName) {
+    public void shutdown(Node computeNode,
+                         String instanceName) {
         String command = "virsh destroy " + instanceName;
         sshService.executeCommand(computeNode, command);
     }
 
     @Async("taskExecutor")
-    public void startInstance(Node node, String instanceName) {
+    public void start(Node node, String instanceName) {
         String command = String.format("virsh start %s || true", instanceName);
-
         sshService.executeCommand(node, command);
     }
 
-    @Async("taskExecutor")
     public void migrate(Node currentNode, Node targetNode, String instanceName) {
+        String command = String.format("""
+            virsh migrate \\
+              --live \\
+              --persistent \\
+              --undefinesource \\
+              --verbose \\
+              %s \\
+              qemu+ssh://%s/system
+        """, instanceName, targetNode.getIp());
 
+        sshService.executeCommand(currentNode, command);
     }
 }

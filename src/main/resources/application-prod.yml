@@ -7,7 +7,7 @@ spring:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
-    driver-class-name: org.mysql.Driver
+    driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
       ddl-auto: update  # or use validate, create, create-drop
@@ -15,6 +15,17 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${SPRING_MAIL_USERNAME}
+    password: ${SPRING_MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
 server:
   port: 8080
 
@@ -39,4 +50,4 @@ app:
 # ── Ceph cluster settings ─────────────────────────────────────────────────────
 # Set CEPH_MONITORS env var in production, e.g.: "host1:6789,host2:6789"
 ceph:
-  monitors: ${CEPH_MONITORS}
+  monitors: ${CEPH_MONITORS}

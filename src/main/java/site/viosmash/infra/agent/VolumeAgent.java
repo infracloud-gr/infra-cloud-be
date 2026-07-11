@@ -77,7 +77,7 @@ public class VolumeAgent {
         String parameters = String.format("%s %s", vmId, image);
 
         try {
-            sshService.executeScript(node, localScriptStream, parameters, "attach-disk.sh");
+            sshService.executeScript(node, localScriptStream, parameters, "detach-disk.sh");
             listener.setStatus(VolumeStatus.AVAILABLE.getValue());
         } catch (IOException e) {
             listener.setStatus(VolumeStatus.FAILED_ATTACH_OR_DETACH.getValue());

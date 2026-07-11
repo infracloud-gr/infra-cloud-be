@@ -3,6 +3,7 @@ package site.viosmash.infra.agent;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
@@ -24,6 +25,9 @@ public class VirtualMachineAgent {
     @Getter
     private final SshService sshService;
 
+    @Value("${ceph.monitors}")
+    private String cephMonitors;
+
     public String create(Node node, VirtualMachineInstanceCreateRequest request) {
         try {
             InputStream localScriptStream = VirtualMachineAgent.class
@@ -33,7 +37,7 @@ public class VirtualMachineAgent {
                             : request.getOs() == OperatingSystemType.CENTOS.getValue()
                             ? Constant.VM_CREATE_CENTOS_SCRIPT : Constant.VM_CREATE_DEBIAN_SCRIPT);
             String parameters = String.format(
-                    "%s %s %s %d %d %s %s %s %s %s %d %s %d %s %s %s \"%s\"",
+                    "%s %s %s %d %d %s %s %s %s %s %d %s %d %s %s %s \"%s\" %s",
                     request.getId(),
                     request.getName(),
                     request.getPassword(),
@@ -50,7 +54,8 @@ public class VirtualMachineAgent {
                     request.getOsVariant(),
                     request.getCidr(),
                     request.getTemplate(),
-                    request.getSshPublicKey()
+                    request.getSshPublicKey(),
+                    cephMonitors
             );
 
             String result = sshService.executeScript(node, localScriptStream, parameters, String.format("setup-vm-%s.sh", OperatingSystemType.of(request.getOs()).name().toLowerCase()));
@@ -85,14 +90,17 @@ public class VirtualMachineAgent {
 
     public void migrate(Node currentNode, Node targetNode, String instanceName) {
         String command = String.format("""
-            virsh migrate \\
-              --live \\
-              --persistent \\
-              --undefinesource \\
-              --verbose \\
-              %s \\
-              qemu+ssh://%s/system
-        """, instanceName, targetNode.getIp());
+                            scp /var/lib/libvirt/images/%s.iso root@%s:/var/lib/libvirt/images/%s.iso
+                            virsh migrate \\
+                              --live \\
+                              --persistent \\
+                              --undefinesource \\
+                              --verbose \\
+                              %s \\
+                              qemu+ssh://%s/system
+                        """,
+                instanceName, targetNode.getIp(), instanceName,
+                instanceName, targetNode.getIp());
 
         sshService.executeCommand(currentNode, command);
     }

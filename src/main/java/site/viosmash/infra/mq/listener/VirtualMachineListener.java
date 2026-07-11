@@ -3,6 +3,7 @@ package site.viosmash.infra.mq.listener;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,7 @@ import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.Status;
 
+@Slf4j
 @Component
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
@@ -46,30 +48,32 @@ public class VirtualMachineListener {
 
     @Async("taskExecutor")
     @EventListener
-    @Transactional
     public void listenVmCreation(VmCreationEvent event) {
+        VirtualMachine virtualMachine = virtualMachineRepository.findById(event.getId()).get();
+        Server server = serverRepository.findById(event.getServerId()).get();
+
         try {
             VirtualMachineInstanceCreateRequest request = util.copy(event, VirtualMachineInstanceCreateRequest.class);
-            Server server = serverRepository.findById(event.getServerId()).get();
-
             String result = virtualMachineAgent.create(util.copy(server, Node.class), request);
-            Thread.sleep(300);
 
-            VirtualMachine virtualMachine = virtualMachineRepository.findById(event.getId()).get();
             if (result.contains("STATUS:SUCCESS")) {
                 virtualMachine.setStatus(Status.ACTIVE.getValue());
-                this.virtualMachineRepository.save(virtualMachine);
+
+                server.setUsedCpu(server.getUsedCpu() + event.getVCpu());
+                server.setUsedRam(server.getUsedRam() + event.getRam());
+
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {
-                portRepository.deleteAllByDeviceIdAndDeviceType(event.getId(), DeviceType.VM_INSTANCE.getValue());
-
-                server.setUsedCpu(server.getUsedCpu() - virtualMachine.getVcpu());
-                server.setUsedRam(server.getUsedRam() - virtualMachine.getRam());
-                serverRepository.save(server);
+                virtualMachine.setStatus(Status.FAILED.getValue());
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), false);
             }
+            serverRepository.save(server);
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            virtualMachine.setStatus(Status.FAILED.getValue());
+            e.printStackTrace();
+            log.error("Cannot create virtual machine: {}", event.getId());
+        } finally {
+            virtualMachineRepository.save(virtualMachine);
         }
     }
 

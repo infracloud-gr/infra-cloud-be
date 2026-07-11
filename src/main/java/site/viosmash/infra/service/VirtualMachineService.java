@@ -117,6 +117,20 @@ public class VirtualMachineService {
                 .orElseThrow(() -> new IllegalArgumentException("not found cloud image with id: " + req.getCloudImageId()));
         virtualMachine.setCloudImageId(cloudImage.getId());
 
+        Router router = routerService.create(new RouterCreateRequest()
+                .setType(RouterType.INTERNAL.getValue())
+                .setNetworkId(subnet.getNetworkId())
+                .setName("internal-router"));
+        portService.createRouterPort(subnet.getId(), router.getId());
+
+        String code = "VM_" + UUID.randomUUID().toString().substring(0, 8);
+        while (virtualMachineRepository.findByCode(code).isPresent()) {
+            code = UUID.randomUUID().toString().substring(0, 8);
+        }
+        virtualMachine.setCode(code);
+        virtualMachine.setStatus(Status.CREATING.getValue());
+        this.virtualMachineRepository.save(virtualMachine);
+
         VmCreationEvent event = new VmCreationEvent()
                 .setMac(port.getMacAddress())
                 .setIp(port.getIp())
@@ -135,26 +149,9 @@ public class VirtualMachineService {
                 .setRootDisk(flavor.getRootDisk())
                 .setCidr(subnet.getCidr())
                 .setTemplate(cloudImage.getTemplate())
-                .setSshPublicKey(sshKey == null ? null : sshKey.getPublicKey());
+                .setSshPublicKey(sshKey == null ? null : sshKey.getPublicKey())
+                .setServerId(computeServer.getId());
         context.publishEvent(event);
-
-        Router router = routerService.create(new RouterCreateRequest()
-                .setType(RouterType.INTERNAL.getValue())
-                .setNetworkId(subnet.getNetworkId())
-                .setName("internal-router"));
-        portService.createRouterPort(subnet.getId(), router.getId());
-
-        String code = "VM_" + UUID.randomUUID().toString().substring(0, 8);
-        while (virtualMachineRepository.findByCode(code).isPresent()) {
-            code = UUID.randomUUID().toString().substring(0, 8);
-        }
-        virtualMachine.setCode(code);
-        virtualMachine.setStatus(Status.CREATING.getValue());
-        this.virtualMachineRepository.save(virtualMachine);
-
-        computeServer.setUsedCpu(computeServer.getUsedCpu() + flavor.getVcpu());
-        computeServer.setUsedRam(computeServer.getUsedRam() + flavor.getRam());
-        this.serverRepository.save(computeServer);
     }
 
     public void recreate(String id) {
@@ -191,6 +188,15 @@ public class VirtualMachineService {
 
         SSHKey sshKey = sshKeyRepository.findById(vm.getSshId()).orElse(null);
 
+        Router router = routerService.create(new RouterCreateRequest()
+                .setType(RouterType.INTERNAL.getValue())
+                .setNetworkId(subnet.getNetworkId())
+                .setName("internal-router"));
+        portService.createRouterPort(subnet.getId(), router.getId());
+
+        vm.setStatus(Status.CREATING.getValue());
+        this.virtualMachineRepository.save(vm);
+
         VmCreationEvent event = new VmCreationEvent()
                 .setMac(port.getMacAddress())
                 .setIp(port.getIp())
@@ -211,19 +217,6 @@ public class VirtualMachineService {
                 .setTemplate(cloudImage.getTemplate())
                 .setSshPublicKey(sshKey != null ? sshKey.getPublicKey() : null);
         context.publishEvent(event);
-
-        Router router = routerService.create(new RouterCreateRequest()
-                .setType(RouterType.INTERNAL.getValue())
-                .setNetworkId(subnet.getNetworkId())
-                .setName("internal-router"));
-        portService.createRouterPort(subnet.getId(), router.getId());
-
-        vm.setStatus(Status.CREATING.getValue());
-        this.virtualMachineRepository.save(vm);
-
-        computeServer.setUsedCpu(computeServer.getUsedCpu() + vm.getVcpu());
-        computeServer.setUsedRam(computeServer.getUsedRam() + vm.getRam());
-        this.serverRepository.save(computeServer);
     }
 
     @Transactional

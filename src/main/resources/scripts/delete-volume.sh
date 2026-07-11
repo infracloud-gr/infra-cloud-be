@@ -1,28 +1,17 @@
 #!/bin/bash
+# delete-volume.sh
+# Removes a Ceph RBD image.
+# No rbd unmap step is needed — native RBD images are never kernel-mapped.
+#
+# Usage: delete-volume.sh <pool/image>
+# Example: delete-volume.sh volume-pool/my-volume
+
 set -euo pipefail
 
 RBD_IMAGE="$1"
 
-POOL="${RBD_IMAGE%%/*}"
-IMAGE="${RBD_IMAGE##*/}"
+echo "Deleting RBD image: ${RBD_IMAGE}"
 
-# Check whether the RBD image is already mapped.
-RBD_DEVICE=$(
-    rbd device list |
-    awk -v pool="$POOL" -v image="$IMAGE" '
-        $0 ~ ("^.*" pool) && $0 ~ image {
-            print $NF
-            exit
-        }
-    '
-)
+rbd rm "$RBD_IMAGE"
 
-# Unmap if mapped
-if [[ -n "$RBD_DEVICE" ]]; then
-    echo "Unmapping $RBD_DEVICE"
-    rbd unmap "$RBD_DEVICE"
-fi
-
-rbd rm $RBD_IMAGE
-
-echo "Delete volume image successfully: $RBD_IMAGE"
+echo "Successfully deleted volume image: $RBD_IMAGE"

@@ -5,94 +5,84 @@ set -e
 # Helper functions
 # =====================================================
 
-progress() {
-    echo "PROGRESS:$1:$2"
-}
-
-fail() {
-    echo "STATUS:FAILED:$1"
-}
-
-success() {
-    echo "STATUS:SUCCESS:$1"
-}
+progress() { echo "PROGRESS:$1:$2"; }
+fail()     { echo "STATUS:FAILED:$1"; exit 1; }
+success()  { echo "STATUS:SUCCESS:$1"; }
 
 cleanup() {
-    if [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]]; then
-        rm -rf "$WORK_DIR"
-    fi
+    [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]] && rm -rf "$WORK_DIR"
+    [[ -n "$DOMAIN_XML" && -f "$DOMAIN_XML" ]] && rm -f "$DOMAIN_XML"
 }
 
 cidr_to_netmask() {
-    local cidr=$1
-    local mask=""
-    local full_octets=$((cidr / 8))
-    local partial_octet=$((cidr % 8))
-
+    local cidr=$1 mask="" full_octets=$((cidr / 8)) partial_octet=$((cidr % 8))
     for i in {1..4}; do
-        if (( i <= full_octets )); then
-            mask+="255"
-        elif (( partial_octet > 0 )); then
-            mask+=$((256 - 2**(8 - partial_octet)))
-            partial_octet=0
-        else
-            mask+="0"
-        fi
-
+        if (( i <= full_octets )); then mask+="255"
+        elif (( partial_octet > 0 )); then mask+=$((256 - 2**(8-partial_octet))); partial_octet=0
+        else mask+="0"; fi
         [[ $i -lt 4 ]] && mask+="."
     done
-
     echo "$mask"
+}
+
+# Generate <host> XML entries from "host:port,host:port"
+generate_rbd_hosts_xml() {
+    IFS=',' read -ra MON_LIST <<< "$1"
+    for mon in "${MON_LIST[@]}"; do
+        printf "        <host name='%s' port='%s'/>\n" "${mon%%:*}" "${mon##*:}"
+    done
 }
 
 trap cleanup EXIT
 trap 'fail "Unexpected error during VM creation"' ERR
 
+# ── Argument guard ────────────────────────────────────────────────────────────
+if [[ $# -lt 18 ]]; then
+    echo "ERROR: Expected 18 arguments, got $#" >&2
+    echo "Usage: $0 VM_ID VM_NAME ROOT_PASS RAM VCPUS BASE_IMAGE MAC IP GATEWAY DNS VLAN LIBVIRT_NET DISK OS_VARIANT CIDR TEMPLATE SSH_KEY CEPH_MONITORS" >&2
+    exit 1
+fi
+
 # =====================================================
-# Configurable Variables
+# Configurable Variables  ($1–$18)
 # =====================================================
 
-VM_ID=$1
-VM_NAME=$2
-ROOT_PASS=$3
-VM_RAM=$4
-VM_VCPUS=$5
-BASE_IMAGE=$6
-VM_MAC=$7
-VM_IP=$8
-VM_GATEWAY=${9}
-VM_DNS=${10}
-VM_VLAN=${11}
-VM_LIBVIRT_NETWORK=${12}
-VM_DISK_SIZE=${13}
-OS_VARIANT=${14}
-CIDR=${15}
-VM_TEMPLATE=${16}
-SSH_PUBLIC_KEY=${17}
+VM_ID=$1; VM_NAME=$2; ROOT_PASS=$3; VM_RAM=$4; VM_VCPUS=$5
+BASE_IMAGE=$6; VM_MAC=$7; VM_IP=$8; VM_GATEWAY=${9}; VM_DNS=${10}
+VM_VLAN=${11}; VM_LIBVIRT_NETWORK=${12}; VM_DISK_SIZE=${13}
+OS_VARIANT=${14}; CIDR=${15}; VM_TEMPLATE=${16}; SSH_PUBLIC_KEY=${17}
+CEPH_MONITORS=${18}   # e.g. "103.82.20.29:6789" or "h1:6789,h2:6789"
+
+CEPH_SECRET_UUID="022a5761-0954-4cef-b283-7bc194865dad"
+CEPH_POOL="vm-pool"
+CEPH_AUTH_USER="libvirt"
 
 SEED_ISO="/var/lib/libvirt/images/${VM_ID}-seed.iso"
+DOMAIN_XML="/tmp/vm-${VM_ID}.xml"
 
 progress 5 "Initializing VM creation"
 
 # =====================================================
-# Create disk image
+# Create RBD disk image (clone + resize, no rbd map)
 # =====================================================
 
-VM=vm-pool/${VM_ID}
-TEMPLATE=vm-pool/${VM_TEMPLATE}
-rbd clone "$TEMPLATE" "$VM"
-# user-defined size
-rbd resize "$VM" --size ${VM_DISK_SIZE}G
+progress 10 "Creating RBD disk image from template"
 
-# Map RBD image and capture device path
-RBD_DEVICE=$(rbd map ${VM})
+# If template has no '@snapshot' part, default to @golden
+# (rbd clone requires pool/image@snapshot — bare image names are rejected)
+if [[ "$VM_TEMPLATE" != *@* ]]; then
+    VM_TEMPLATE="${VM_TEMPLATE}@golden"
+fi
 
-echo "Mapped RBD device: ${RBD_DEVICE}"
+echo "Cloning template: ${CEPH_POOL}/${VM_TEMPLATE} → ${CEPH_POOL}/${VM_ID}"
+rbd clone "${CEPH_POOL}/${VM_TEMPLATE}" "${CEPH_POOL}/${VM_ID}"
+rbd resize "${CEPH_POOL}/${VM_ID}" --size "${VM_DISK_SIZE}G"
 
-progress 80 "Disk image ready"
+echo "RBD image ready: ${CEPH_POOL}/${VM_ID} — no kernel mapping needed"
+progress 30 "Disk image ready"
 
 # =====================================================
-# Create cloud-init config
+# Cloud-init config (Ubuntu — netplan v2)
 # =====================================================
 
 WORK_DIR=$(mktemp -d)
@@ -130,10 +120,10 @@ bootcmd:
   - echo "ttyS0" >> /etc/securetty
 
 runcmd:
-  - [ sed, -i, 's/^#\\?PasswordAuthentication.*/PasswordAuthentication yes/', /etc/ssh/sshd_config ]
-  - [ sed, -i, 's/^#\\?PermitRootLogin.*/PermitRootLogin yes/', /etc/ssh/sshd_config ]
-  - [ sed, -i, 's/^#\\?ChallengeResponseAuthentication.*/ChallengeResponseAuthentication no/', /etc/ssh/sshd_config ]
-  - [ sed, -i, 's/^#\\?UsePAM.*/UsePAM yes/', /etc/ssh/sshd_config ]
+  - [ sed, -i, 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/', /etc/ssh/sshd_config ]
+  - [ sed, -i, 's/^#\?PermitRootLogin.*/PermitRootLogin yes/', /etc/ssh/sshd_config ]
+  - [ sed, -i, 's/^#\?ChallengeResponseAuthentication.*/ChallengeResponseAuthentication no/', /etc/ssh/sshd_config ]
+  - [ sed, -i, 's/^#\?UsePAM.*/UsePAM yes/', /etc/ssh/sshd_config ]
   - [ systemctl, restart, ssh ]
 EOF
 
@@ -158,44 +148,96 @@ ethernets:
       addresses: [${VM_DNS}]
 EOF
 
-cloud-localds \
-    --network-config=network-config \
-    seed.iso \
-    user-data \
-    meta-data
-
+cloud-localds --network-config=network-config seed.iso user-data meta-data
 sudo mv seed.iso "$SEED_ISO"
 
-# =====================================================
-# Create VM
-# =====================================================
-
-sudo virt-install \
-    --name "$VM_ID" \
-    --memory "$VM_RAM" \
-    --vcpus "$VM_VCPUS" \
-    --disk path="${RBD_DEVICE}",format=raw,bus=virtio \
-    --disk path="$SEED_ISO",device=cdrom \
-    --os-variant "$OS_VARIANT" \
-    --network network="$VM_LIBVIRT_NETWORK",model=virtio,mac=${VM_MAC} \
-    --graphics vnc,listen=127.0.0.1,port=-1 \
-    --video virtio \
-    --import \
-    --noautoconsole
+progress 60 "Cloud-init ISO ready"
 
 # =====================================================
-# Configure VLAN
+# Generate domain XML and define VM via virsh
 # =====================================================
 
+progress 70 "Generating libvirt domain XML"
+
+RBD_HOSTS_XML=$(generate_rbd_hosts_xml "$CEPH_MONITORS")
+QEMU_EMULATOR=$(command -v qemu-system-x86_64 2>/dev/null || echo /usr/bin/qemu-system-x86_64)
+DOMAIN_UUID=$(uuidgen)
+
+cat > "$DOMAIN_XML" <<EOF
+<domain type='kvm'>
+  <name>${VM_ID}</name>
+  <uuid>${DOMAIN_UUID}</uuid>
+  <memory unit='MiB'>${VM_RAM}</memory>
+  <currentMemory unit='MiB'>${VM_RAM}</currentMemory>
+  <vcpu placement='static'>${VM_VCPUS}</vcpu>
+  <os>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <!-- Boot order is controlled per-device via <boot order='N'/> inside each disk -->
+  </os>
+  <features><acpi/><apic/></features>
+  <cpu mode='host-passthrough' check='none' migratable='on'/>
+  <clock offset='utc'>
+    <timer name='rtc' tickpolicy='catchup'/>
+    <timer name='pit' tickpolicy='delay'/>
+    <timer name='hpet' present='no'/>
+  </clock>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>destroy</on_crash>
+  <devices>
+    <emulator>${QEMU_EMULATOR}</emulator>
+    <!-- Primary disk: native Ceph RBD — survives host reboots, no rbd map needed -->
+    <disk type='network' device='disk'>
+      <driver name='qemu' type='raw' cache='writeback' discard='unmap'/>
+      <source protocol='rbd' name='${CEPH_POOL}/${VM_ID}'>
+${RBD_HOSTS_XML}      </source>
+      <auth username='${CEPH_AUTH_USER}'>
+        <secret type='ceph' uuid='${CEPH_SECRET_UUID}'/>
+      </auth>
+      <target dev='vda' bus='virtio'/>
+      <boot order='1'/>
+    </disk>
+    <!-- Cloud-init seed ISO -->
+    <disk type='file' device='cdrom'>
+      <driver name='qemu' type='raw'/>
+      <source file='${SEED_ISO}'/>
+      <target dev='sda' bus='sata'/>
+      <readonly/>
+      <boot order='2'/>
+    </disk>
+    <!-- Network via OVS-backed libvirt network -->
+    <interface type='network'>
+      <mac address='${VM_MAC}'/>
+      <source network='${VM_LIBVIRT_NETWORK}'/>
+      <model type='virtio'/>
+    </interface>
+    <serial type='pty'><target port='0'/></serial>
+    <console type='pty'><target type='serial' port='0'/></console>
+    <channel type='unix'>
+      <target type='virtio' name='org.qemu.guest_agent.0'/>
+    </channel>
+    <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1'>
+      <listen type='address' address='127.0.0.1'/>
+    </graphics>
+    <video><model type='virtio'/></video>
+    <memballoon model='virtio'/>
+  </devices>
+</domain>
+EOF
+
+progress 80 "Defining VM in libvirt"
+
+sudo virsh define "$DOMAIN_XML"
+sudo virsh start "$VM_ID"
+
+# =====================================================
+# Configure VLAN tag on OVS port
+# =====================================================
+
+sleep 3
 OVS_PORT_NAME=$(sudo virsh domiflist "$VM_ID" | awk -v mac="$VM_MAC" '$5==mac {print $1}')
 sudo ovs-vsctl set port "$OVS_PORT_NAME" tag="$VM_VLAN"
 
-# =====================================================
-# Wait for SSH
-# =====================================================
-
 sleep 60
-
 progress 100 "VM fully initialized"
-
 success "VM created successfully"

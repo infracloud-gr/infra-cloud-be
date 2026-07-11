@@ -21,8 +21,8 @@ run_playbook() {
 
 # ── 2. Libvirt / OVS / noVNC infrastructure ──────────────────────────────────
 run_playbook libvirt setup_infrastructure.yml
-#
-## ── 3. Cloud images ───────────────────────────────────────────────────────────
+##
+### ── 3. Cloud images ───────────────────────────────────────────────────────────
 run_playbook os-cloud-image cloud_image.yml
 #
 ## ── 1. Ceph cluster bootstrap ─────────────────────────────────────────────────

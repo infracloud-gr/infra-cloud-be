@@ -23,12 +23,16 @@
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 1236341,
-      "idle" : 1101476
+      "total" : 531679,
+      "idle" : 474046
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
-      "total" : 1241781,
-      "idle" : 1085256
+      "total" : 536524,
+      "idle" : 412649
+    },
+    "23f8fb7c-37a4-4dd8-88af-30fa92e5de82_0" : {
+      "total" : 518928,
+      "idle" : 464451
     }
   }
 }

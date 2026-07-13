@@ -4,10 +4,11 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
@@ -15,13 +16,10 @@ import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmCreationEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
-import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
-import site.viosmash.infra.repository.VolumeRepository;
 import site.viosmash.infra.service.SseService;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.Status;
 
 @Slf4j
@@ -31,10 +29,6 @@ import site.viosmash.infra.util.enums.Status;
 public class VirtualMachineListener {
 
     VirtualMachineRepository virtualMachineRepository;
-
-    VolumeRepository volumeRepository;
-
-    PortRepository portRepository;
 
     ServerRepository serverRepository;
 
@@ -47,7 +41,8 @@ public class VirtualMachineListener {
     String VM_LIST_CHANNEL = "/vm-list/%s";
 
     @Async("taskExecutor")
-    @EventListener
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void listenVmCreation(VmCreationEvent event) {
         VirtualMachine virtualMachine = virtualMachineRepository.findById(event.getId()).get();
         Server server = serverRepository.findById(event.getServerId()).get();
@@ -78,8 +73,8 @@ public class VirtualMachineListener {
     }
 
     @Async("taskExecutor")
-    @EventListener
-    @Transactional
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void listenVmMigration(VmMigrationEvent event) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(event.getVmId())

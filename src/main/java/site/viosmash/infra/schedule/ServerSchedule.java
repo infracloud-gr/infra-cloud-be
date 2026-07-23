@@ -14,6 +14,7 @@ import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.config.RebalanceConfig;
+import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
@@ -22,6 +23,7 @@ import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.ServerType;
@@ -45,7 +47,7 @@ public class ServerSchedule {
 
     PortRepository portApi;
 
-    VirtualMachineAgent virtualMachineAgent;
+    VirtualMachineService virtualMachineService;
 
     @NonFinal
     @Resource
@@ -253,5 +255,20 @@ public class ServerSchedule {
         double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
 
         return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
+    }
+
+    public void checkServerThenMigrateVm() {
+        List<Server> servers = this.serverRepository.findAllByKeyword(
+                ServerType.COMPUTE.getValue(),
+                null,
+                Status.INACTIVE.getValue()
+        );
+
+        for (Server server : servers) {
+            List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
+            for (VirtualMachineResponse vm : vms) {
+                virtualMachineService.recreate(vm.getId());
+            }
+        }
     }
 }

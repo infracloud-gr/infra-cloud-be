@@ -12,12 +12,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
-import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.config.RebalanceConfig;
-import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.mq.event.ServerRunningEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.ServerRepository;
@@ -111,7 +110,7 @@ public class ServerSchedule {
         }
     }
 
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
+    @Scheduled(fixedRate = 60000)
     public void checkServerHealth() {
         List<Server> servers = serverRepository.findAllByKeyword(
                 null, null, null
@@ -120,9 +119,14 @@ public class ServerSchedule {
 
         for (Server server : servers) {
             if (server.getStatus() != Status.DELETED.getValue()) {
-                server.setStatus(sshService.isServerAlive(
-                        util.copy(server, Node.class), 5000
-                ));
+                int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
+
+                if (status == Status.ACTIVE.getValue() && server.getStatus() == Status.INACTIVE.getValue()) {
+                    ServerRunningEvent event = ServerRunningEvent.builder().serverId(server.getId()).build();
+                    context.publishEvent(event);
+                    server.setIsRestored(true);
+                }
+                server.setStatus(status);
             }
         }
         this.serverRepository.saveAll(servers);
@@ -257,6 +261,7 @@ public class ServerSchedule {
         return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
     }
 
+    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
     public void checkServerThenMigrateVm() {
         List<Server> servers = this.serverRepository.findAllByKeyword(
                 ServerType.COMPUTE.getValue(),

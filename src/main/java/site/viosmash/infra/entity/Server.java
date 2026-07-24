@@ -71,6 +71,9 @@ public class Server extends BaseEntity {
     @Column(name = "disk_usage_percent")
     private Double diskUsagePercent;
 
+    @Column(name = "is_restored")
+    private Boolean isRestored;
+
     @Transient
     public float getCpuRemaining() {
         return cpu - usedCpu;

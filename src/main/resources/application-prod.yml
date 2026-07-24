@@ -11,6 +11,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update  # or use validate, create, create-drop
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
@@ -42,6 +43,12 @@ schedule:
       enabled: true
       interval-milliseconds: 30000
       max-migrations-per-cycle: 3
+      ram-max-threshold: 75
+      cpu-max-threshold: 75
+      ram-min-threshold: 30
+      cpu-min-threshold: 30
+    hard-migrate:
+      fixed-rate: 1000
 
 app:
   fe-base-url: ${APP_FE_BASE_URL}
@@ -50,3 +57,10 @@ app:
 # Set CEPH_MONITORS env var in production, e.g.: "host1:6789,host2:6789"
 ceph:
   monitors: ${CEPH_MONITORS}
+
+logging:
+  level:
+    root: ERROR
+    site.viosmash.infra: DEBUG
+    org.springframework: ERROR
+    org.hibernate: ERROR

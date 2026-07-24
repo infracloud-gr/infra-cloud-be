@@ -28,7 +28,6 @@ public class VolumeAgent {
         String command = String.format("""
              rbd create %s --size %dG
         """, image, size);
-
         sshService.executeCommand(node, command);
     }
 
@@ -46,10 +45,10 @@ public class VolumeAgent {
 
         try {
             String message = sshService.executeScript(node, localScriptStream, image, "delete-volume.sh");
-            log.info("VolumeAgent[delete](agent run message: {})({})", message, image);
+            log.debug("VolumeAgent[delete](agent run message: {})({})", message, image);
         } catch (Exception e) {
             e.printStackTrace();
-            log.warn("VolumeAgent[delete](agent run message: {})", image);
+            log.error("VolumeAgent[delete](agent run message: {})", image);
         }
     }
 

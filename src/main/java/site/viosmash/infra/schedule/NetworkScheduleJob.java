@@ -37,42 +37,13 @@ public class NetworkScheduleJob {
 
     private final SshService sshService;
 
-    private final PortRepository portRepository;
-
     private final NetworkAgentService networkAgentService;
 
     private final NetworkRepository networkRepository;
 
-    private final PortForwardingRepository portForwardingRepository;
-
-    private final VirtualMachineRepository virtualMachineRepository;
-
     private final FirewallApplyRuleService firewallApplyRuleService;
 
     private final Util util;
-
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void checkRouter() {
-        List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
-        if (CollectionUtils.isEmpty(computeServers)) return;
-
-        List<Router> routers = routerRepository.findAll();
-        if (CollectionUtils.isEmpty(routers)) return;
-
-        for (Server server : computeServers) {
-            Node node = util.copy(server, Node.class);
-            for (Router router : routers) {
-                String resultMessage = sshService.executeCommand(node, String.format("""
-                            OUTPUT=$(ip netns add %s 2>&1)
-                            printf "$OUTPUT"
-                        """, router.getInstanceName()));
-                if (resultMessage.isEmpty()) {
-                    createRouterPort(router, node);
-                    createPortForwarding(router);
-                }
-            }
-        }
-    }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkOvsNetwork() {
@@ -83,72 +54,6 @@ public class NetworkScheduleJob {
             for (Server compute : computeServers) {
                 Node node = util.copy(compute, Node.class);
                 networkAgentService.createNetwork(node, network);
-            }
-        }
-    }
-
-    private void createPortForwarding(Router router) {
-        List<PortForwarding> portForwardings = portForwardingRepository.findAll();
-        for (PortForwarding forwarding : portForwardings) {
-            String scriptPath = Constant.PORT_FORWARDING_SCRIPT;
-            InputStream localScriptStream = NetworkScheduleJob.class
-                    .getClassLoader()
-                    .getResourceAsStream(scriptPath);
-
-            VirtualMachineResponse vm = virtualMachineRepository.findOneById(forwarding.getVmId()).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + forwarding.getVmId()));
-            Port port = portRepository.findById(forwarding.getRouterPortId()).orElseThrow(() -> new IllegalArgumentException("not found port with id: " + forwarding.getRouterPortId()));
-
-            String parameters = String.format(
-                    "%d %d %s %s %s",
-                    forwarding.getServerPort(),
-                    forwarding.getVmPort(),
-                    router.getInstanceName(),
-                    port.getIp(),
-                    vm.getIp()
-            );
-
-
-            try {
-                sshService.executeScript(
-                        util.copy(vm.getComputeServer(), Node.class),
-                        localScriptStream,
-                        parameters,
-                        UUID.randomUUID() + "-auto-port-forwarding.sh");
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        }
-    }
-
-    private void createRouterPort(Router router, Node node) {
-        List<PortResponse> ports = this.portRepository.findAllByKeyword(router.getId(), DeviceType.ROUTER.getValue(), null);
-        for (PortResponse port : ports) {
-            if (port.getPortType().equals(PortType.NORMAL.getValue())) {
-                String prefixSubnet = port.getCidr().split("/")[1];
-                networkAgentService.attachPortRouter(
-                        node,
-                        port.getIface(), port.getMacAddress(), "ovs-" + port.getIface(),
-                        router.getInstanceName(),
-                        String.format("%s/%s", port.getGateway(), prefixSubnet),
-                        port.getVlanId(),
-                        port.getNetworkOvsName()
-                );
-            } else {
-                String scriptPath = Constant.NAT_SCRIPT;
-                InputStream localScriptStream = NetworkScheduleJob.class
-                        .getClassLoader()
-                        .getResourceAsStream(scriptPath);
-                String parameters = String.format(
-                        "%s %s %s",
-                        router.getInstanceName(),
-                        node.getIp(),
-                        port.getIp()
-                );
-                try {
-                    sshService.executeScript(node, localScriptStream, parameters, "auto-port.sh");
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
             }
         }
     }
@@ -175,12 +80,14 @@ public class NetworkScheduleJob {
                     String vxLanInf = "vxlan-" + network.getVxlanId() + "-" + k;
 
                     commands.append(String.format("""
+                                    ovs-vsctl --if-exists del-port %s %s
                                     ovs-vsctl add-port %s %s \
                                     -- set interface %s type=vxlan \
                                     options:remote_ip=%s \
                                     options:key=%d \
                                     options:dst_port=4789;
                                     """,
+                            network.getOvsName(), vxLanInf,
                             network.getOvsName(),
                             vxLanInf,
                             vxLanInf,
@@ -190,10 +97,7 @@ public class NetworkScheduleJob {
                 }
 
                 if (commands.length() > 0) {
-                    sshService.executeCommand(
-                            util.copy(source, Node.class),
-                            commands.toString()
-                    );
+                    sshService.executeCommand(util.copy(source, Node.class), commands.toString());
                 }
             }
         }

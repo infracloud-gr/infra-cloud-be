@@ -11,7 +11,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update  # or use validate, create, create-drop
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
@@ -47,6 +47,8 @@ schedule:
       cpu-max-threshold: 75
       ram-min-threshold: 30
       cpu-min-threshold: 30
+    hard-migrate:
+      fixed-rate: 1000
 
 app:
   fe-base-url: http://localhost:3000/infra
@@ -57,3 +59,10 @@ app:
 # Passed to VM creation scripts so QEMU opens RBD images directly (no rbd map).
 ceph:
   monitors: "103.82.20.210:6789"
+
+logging:
+  level:
+    root: ERROR
+    site.viosmash.infra: DEBUG
+    org.springframework: ERROR
+    org.hibernate: ERROR

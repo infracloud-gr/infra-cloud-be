@@ -2,6 +2,10 @@
 - name: Download and Install Cloud Images
   hosts: ceph_primary
   become: yes
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    NEEDRESTART_MODE: a
+    NEEDRESTART_SUSPEND: 1
 
   vars:
     libvirt_images_dir: /var/lib/libvirt/images
@@ -50,14 +54,54 @@
         owner: root
         group: root
         mode: '0755'
+    - name: Ensure needrestart configuration directory exists
+      file:
+        path: /etc/needrestart/conf.d
+        state: directory
+        mode: '0755'
+      ignore_errors: yes
 
-    - name: Install required packages (wget, curl, qemu-utils)
-      package:
+    - name: Disable interactive needrestart prompts permanently
+      copy:
+        dest: /etc/needrestart/conf.d/99-disable-prompt.conf
+        content: |
+          # Disable interactive needrestart prompts (managed by Ansible)
+          $nrconf{restart} = 'a';
+        mode: '0644'
+      ignore_errors: yes
+
+    - name: Clear stuck apt locks and recover interrupted dpkg transactions
+      shell: |
+        for i in $(seq 1 10); do
+          if pgrep -x "apt|apt-get|dpkg|needrestart|debconf" >/dev/null 2>&1 || \
+             fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then
+            sleep 1
+          else
+            break
+          fi
+        done
+        if pgrep -x "apt|apt-get|dpkg|needrestart|debconf" >/dev/null 2>&1 || \
+           fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then
+          pkill -9 -x "apt|apt-get|dpkg|needrestart|debconf" 2>/dev/null || true
+          killall -9 apt apt-get dpkg needrestart debconf 2>/dev/null || true
+          rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock
+        fi
+        if ! pgrep -x "apt|apt-get|dpkg" >/dev/null 2>&1; then
+          rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock
+        fi
+        dpkg --configure -a --force-confdef --force-confold
+      changed_when: false
+      failed_when: false
+
+    - name: Update apt cache and install required packages (wget, curl, qemu-utils)
+      apt:
         name:
           - wget
           - curl
           - qemu-utils
         state: present
+        update_cache: yes
+        dpkg_options: 'force-confdef,force-confold'
 
     # ─── Check which images are already installed ────────────────────────────────
 

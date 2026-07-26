@@ -106,6 +106,14 @@ public class SshService {
     }
 
     public String executeCommand(Node node, String command) {
+        return executeCommand(node, command, 3000, 60000);
+    }
+
+    public String executeCommand(Node node, String command, int executionTimeoutMs) {
+        return executeCommand(node, command, 3000, executionTimeoutMs);
+    }
+
+    public String executeCommand(Node node, String command, int connectTimeoutMs, int executionTimeoutMs) {
         JSch jsch = new JSch();
         Session session = null;
         ChannelExec channel = null;
@@ -126,7 +134,9 @@ public class SshService {
             config.put("StrictHostKeyChecking", "no");
             session.setConfig(config);
 
-            session.connect();
+            // Set socket read timeout so dead connections throw an exception
+            session.setTimeout(executionTimeoutMs);
+            session.connect(connectTimeoutMs);
 
             // Open exec channel
             channel = (ChannelExec) session.openChannel("exec");
@@ -134,46 +144,51 @@ public class SshService {
             channel.setErrStream(System.err);
 
             InputStream inputStream = channel.getInputStream();
-            channel.connect();
+            channel.connect(connectTimeoutMs);
 
-            // Read the output
-            BufferedReader reader =
-                    new BufferedReader(
-                            new InputStreamReader(inputStream)
-                    );
-
+            // Read the output via non-blocking stream checks to allow execution timeout enforcement
             StringBuilder output = new StringBuilder();
-
-            String line;
+            StringBuilder lineBuffer = new StringBuilder();
+            byte[] tmp = new byte[1024];
+            long startTime = System.currentTimeMillis();
 
             while (true) {
 
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append("\n");
-                    if (line.startsWith("PROGRESS:")) {
+                while (inputStream.available() > 0) {
+                    int i = inputStream.read(tmp, 0, 1024);
+                    if (i < 0) break;
+                    lineBuffer.append(new String(tmp, 0, i));
 
-                        String[] parts = line.split(":", 3);
+                    int newlineIdx;
+                    while ((newlineIdx = lineBuffer.indexOf("\n")) != -1) {
+                        String line = lineBuffer.substring(0, newlineIdx).replace("\r", "");
+                        lineBuffer.delete(0, newlineIdx + 1);
 
-                        int percent = Integer.parseInt(parts[1]);
-                        String message = parts[2];
-
-                        log.info("[VM_PROGRESS] {}% - {}", percent, message);
-
-                        // ===== SEND TO FRONTEND =====
-                        // websocketService.send(...)
-                    } else if (line.startsWith("STATUS:FAILED:")) {
-
-                        String errorMessage =
-                                line.replace("STATUS:FAILED:", "");
-
-                        log.error("[VM_FAILED] {}", errorMessage);
-
-                        // websocketService.sendError(...)
+                        output.append(line).append("\n");
+                        processCommandProgressOrStatus(line);
                     }
                 }
 
                 if (channel.isClosed()) {
+                    // Drain any remaining stream output after channel closes
+                    while (inputStream.available() > 0) {
+                        int i = inputStream.read(tmp, 0, 1024);
+                        if (i < 0) break;
+                        lineBuffer.append(new String(tmp, 0, i));
+                    }
+                    if (lineBuffer.length() > 0) {
+                        String remaining = lineBuffer.toString().replace("\r", "");
+                        for (String line : remaining.split("\n")) {
+                            output.append(line).append("\n");
+                            processCommandProgressOrStatus(line);
+                        }
+                    }
                     break;
+                }
+
+                if (System.currentTimeMillis() - startTime > executionTimeoutMs) {
+                    log.error("[Timeout][SshService][executeCommand] Command exceeded execution timeout of {} ms (nodeHost: {}, command: {})", executionTimeoutMs, node.getIp(), command);
+                    throw new RuntimeException("Command execution exceeded timeout of " + executionTimeoutMs + " ms");
                 }
 
                 Thread.sleep(100);
@@ -188,6 +203,27 @@ public class SshService {
         } finally {
             if (channel != null) channel.disconnect();
             if (session != null) session.disconnect();
+        }
+    }
+
+    private void processCommandProgressOrStatus(String line) {
+        if (line.startsWith("PROGRESS:")) {
+            String[] parts = line.split(":", 3);
+            if (parts.length >= 3) {
+                try {
+                    int percent = Integer.parseInt(parts[1]);
+                    String message = parts[2];
+                    log.info("[VM_PROGRESS] {}% - {}", percent, message);
+                    // ===== SEND TO FRONTEND =====
+                    // websocketService.send(...)
+                } catch (NumberFormatException e) {
+                    log.warn("[VM_PROGRESS] Failed to parse percent from line: {}", line);
+                }
+            }
+        } else if (line.startsWith("STATUS:FAILED:")) {
+            String errorMessage = line.replace("STATUS:FAILED:", "");
+            log.error("[VM_FAILED] {}", errorMessage);
+            // websocketService.sendError(...)
         }
     }
 

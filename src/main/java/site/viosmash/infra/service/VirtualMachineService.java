@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.config.RebalanceConfig;
+import site.viosmash.infra.dto.request.PortCreateRequest;
 import site.viosmash.infra.dto.request.RouterCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
 import site.viosmash.infra.dto.response.ServerResponse;
@@ -106,7 +107,12 @@ public class VirtualMachineService {
         Network network = networkRepository.findById(subnet.getNetworkId())
                 .orElseThrow(() -> new IllegalArgumentException("not found network with id: " + subnet.getNetworkId()));
 
-        Port port = portService.createVMPort(subnet.getId(), virtualMachine.getId());
+        Port port = portService.createNewPort(PortCreateRequest.builder()
+                .status(Status.ACTIVE.getValue())
+                .subnetId(subnet.getId())
+                .deviceId(virtualMachine.getId())
+                .deviceType(DeviceType.VM_INSTANCE.getValue())
+                .build());
         virtualMachine.setIp(port.getIp());
 
         /**
@@ -121,7 +127,14 @@ public class VirtualMachineService {
                 .setType(RouterType.INTERNAL.getValue())
                 .setNetworkId(subnet.getNetworkId())
                 .setName("internal-router"));
-        portService.createRouterPort(subnet.getId(), router.getId());
+
+        PortCreateRequest portRequest = PortCreateRequest.builder()
+                .status(Status.ACTIVE.getValue())
+                .subnetId(subnet.getId())
+                .deviceId(router.getId())
+                .deviceType(DeviceType.ROUTER.getValue())
+                .build();
+        portService.createNewPort(portRequest);
 
         String code = "VM_" + UUID.randomUUID().toString().substring(0, 8);
         while (virtualMachineRepository.findByCode(code).isPresent()) {
@@ -192,7 +205,14 @@ public class VirtualMachineService {
                 .setType(RouterType.INTERNAL.getValue())
                 .setNetworkId(subnet.getNetworkId())
                 .setName("internal-router"));
-        portService.createRouterPort(subnet.getId(), router.getId());
+
+        PortCreateRequest portRequest = PortCreateRequest.builder()
+                .status(Status.ACTIVE.getValue())
+                .subnetId(subnet.getId())
+                .deviceId(router.getId())
+                .deviceType(DeviceType.ROUTER.getValue())
+                .build();
+        portService.createNewPort(portRequest);
 
         vm.setStatus(Status.CREATING.getValue());
         this.virtualMachineRepository.save(vm);

@@ -188,6 +188,19 @@ progress 70 "Generating libvirt domain XML"
 RBD_HOSTS_XML=$(generate_rbd_hosts_xml "$CEPH_MONITORS")
 QEMU_EMULATOR=$(command -v qemu-system-x86_64 2>/dev/null || echo /usr/bin/qemu-system-x86_64)
 DOMAIN_UUID=$(uuidgen)
+PCIE_ROOT_PORTS=""
+
+for i in $(seq 1 32); do
+    PORT=$((0x10 + i - 1))
+
+    PCIE_ROOT_PORTS="${PCIE_ROOT_PORTS}
+  <controller type='pci'
+              model='pcie-root-port'
+              index='${i}'>
+    <model name='pcie-root-port'/>
+    <target chassis='${i}' port='${PORT}'/>
+  </controller>"
+done
 
 cat > "$DOMAIN_XML" <<EOF
 <domain type='kvm'>
@@ -201,6 +214,7 @@ cat > "$DOMAIN_XML" <<EOF
     <!-- Boot order is controlled per-device via <boot order='N'/> inside each disk -->
   </os>
   <features><acpi/><apic/></features>
+  <controller type='pci' model='pcie-root'/>
   <cpu mode='host-passthrough' check='none' migratable='on'/>
   <clock offset='utc'>
     <timer name='rtc' tickpolicy='catchup'/>
@@ -212,6 +226,9 @@ cat > "$DOMAIN_XML" <<EOF
   <on_crash>destroy</on_crash>
   <devices>
     <emulator>${QEMU_EMULATOR}</emulator>
+
+    ${PCIE_ROOT_PORTS}
+
     <!-- Primary disk: native Ceph RBD — survives host reboots, no rbd map needed -->
     <disk type='network' device='disk'>
       <driver name='qemu' type='raw' cache='writeback' discard='unmap'/>

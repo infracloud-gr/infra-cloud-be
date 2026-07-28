@@ -30,19 +30,9 @@ public interface Constant {
     //NETWORK
     String ROUTER_PREFIX = "qrouter-%s";
 
-    String FW_NAT = "NAT";
+    String NAT_SUBNET_ID = "nat-id-0123456";
 
-    String FW_PORT_FORWARDING = "PORT_FORWARDING";
-
-    String NAT_BR = "nat-br";
-
-    String FIX_SUBNET = "11.0.0.0/8";
-
-    String FIX_SUBNET_GATEWAY = "11.0.0.1/8";
-
-    String FIX_IP_START = "11.0.0.2";
-
-    String FIX_IP_END = "11.255.255.254";
+    String NAT_OVS_NETWORK = "nat_ovs_net";
 
     //Script
     String PORT_FORWARDING_SCRIPT = "scripts/port-forwarding.sh";

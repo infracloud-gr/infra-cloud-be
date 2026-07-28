@@ -8,4 +8,6 @@ public class NetworkCreateRequest {
 
     @NotEmpty(message = "name of network can't be empty")
     private String name;
+
+    private Integer isEnableNat;
 }

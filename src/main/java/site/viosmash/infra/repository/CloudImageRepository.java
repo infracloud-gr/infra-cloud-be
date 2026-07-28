@@ -16,6 +16,7 @@ public interface CloudImageRepository extends JpaRepository<CloudImage, String> 
         FROM CloudImage ci
         WHERE LOWER(ci.name) LIKE :keyword
             AND (:os IS NULL OR ci.os = :os)
+            AND ci.status = 1
     """)
     Page<CloudImageResponse> findAllByKeyword(Pageable pageable, String keyword, Integer os);
 }

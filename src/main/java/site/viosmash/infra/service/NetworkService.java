@@ -1,6 +1,7 @@
 package site.viosmash.infra.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import site.viosmash.infra.dto.request.NetworkUpdateRequest;
 import site.viosmash.infra.dto.response.NetworkResponse;
 import site.viosmash.infra.entity.Network;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.mq.event.NatEvent;
 import site.viosmash.infra.repository.NetworkRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.schedule.NetworkScheduleJob;
@@ -37,6 +39,8 @@ public class NetworkService {
 
     private final Util util;
 
+    private final ApplicationContext context;
+
     public Network create(NetworkCreateRequest req) {
         Network network = util.copy(req, Network.class);
         String code = UUID.randomUUID().toString().substring(0, 6);
@@ -53,12 +57,19 @@ public class NetworkService {
             vxlanId = random.nextInt(maxVni - minVni + 1) + minVni;
         }
         network.setVxlanId(vxlanId);
+        network.setIsEnableNat(req.getIsEnableNat() == null ? 0 : req.getIsEnableNat());
 
         this.networkRepository.save(network);
 
         List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         for (Server compute : computeServers) {
             networkAgentService.createNetwork(util.copy(compute, Node.class), network);
+        }
+
+        if (network.getIsEnableNat() == 1) {
+            NatEvent event = new NatEvent();
+            event.setNetworkId(network.getId());
+            context.publishEvent(event);
         }
 
         return network;

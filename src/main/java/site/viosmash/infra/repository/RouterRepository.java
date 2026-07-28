@@ -12,7 +12,7 @@ import java.util.Optional;
 
 public interface RouterRepository extends JpaRepository<Router, String> {
 
-    Optional<Router> findByNetworkId(String code);
+    Optional<Router> findByNetworkId(String networkId);
 
     @Query("""
         SELECT r

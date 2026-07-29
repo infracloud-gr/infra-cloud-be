@@ -81,7 +81,7 @@ public class VirtualMachineService {
                 flavor.getRootDisk()
         );
 
-        if (computeServer == null) {
+        if (computeServer == null || computeServer.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || computeServer.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold()) {
             throw new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo");
         }
 

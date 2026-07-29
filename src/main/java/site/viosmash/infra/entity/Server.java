@@ -14,8 +14,8 @@ public class Server extends BaseEntity {
     @Column(unique = true)
     private String ip;
 
-    @Column(name = "public_ip")
-    private String publicIp;
+    @Column(name = "private_ip")
+    private String privateIp;
 
     private String name;
 

@@ -9,7 +9,7 @@ public class ServerUpdateRequest {
 
     private String ip;
 
-    private String publicIp;
+    private String privateIp;
 
     private String username;
 

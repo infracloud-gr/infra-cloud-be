@@ -266,13 +266,19 @@ public class ServerSchedule {
         List<Server> servers = this.serverRepository.findAllByKeyword(
                 ServerType.COMPUTE.getValue(),
                 null,
-                Status.INACTIVE.getValue()
+                null
         );
 
+        boolean containsValidServer = servers.stream().filter(server -> {
+            return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
+        }).findAny().isPresent();
+
         for (Server server : servers) {
-            List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
-            for (VirtualMachineResponse vm : vms) {
-                virtualMachineService.recreate(vm.getId());
+            if (containsValidServer) {
+                List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
+                for (VirtualMachineResponse vm : vms) {
+                    virtualMachineService.recreate(vm.getId());
+                }
             }
         }
     }

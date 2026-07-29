@@ -57,7 +57,7 @@ public class ServerService {
         server.setMacAddress(req.getMacAddress());
         server.setRootDisk(req.getRootDisk());
         server.setSshPort(req.getSshPort());
-        server.setPublicIp(req.getPublicIp());
+        server.setPrivateIp(req.getPrivateIp());
         server.setPublicDomain(req.getPublicDomain());
         server.setPrivateDomain(req.getPrivateDomain());
         server.setUsedRam(0f);
@@ -113,7 +113,7 @@ public class ServerService {
             server.setSshKeyId(sshKey.getId());
         }
 
-        if (req.getPublicIp() != null && !req.getPublicIp().isEmpty()) server.setPublicIp(req.getPublicIp());
+        if (req.getPrivateIp() != null && !req.getPrivateIp().isEmpty()) server.setPrivateIp(req.getPrivateIp());
 
         if (req.getPrivateDomain() != null && !req.getPrivateDomain().isEmpty())
             server.setPrivateDomain(req.getPrivateDomain());

@@ -1,58 +1,30 @@
 {
   "vmCpuCache" : {
-    "dc187058-3e62-490e-80cd-0ed21eeb2a29" : {
-      "cpuTime" : 0,
-      "timestamp" : 1783741570826
-    },
-    "91625a90-6c53-49e0-9dfc-31f156db1332" : {
-      "cpuTime" : 0,
-      "timestamp" : 1783741569759
-    },
-    "be2d4b89-b28f-4a34-be0a-0317d2856363" : {
-      "cpuTime" : 126386454000,
-      "timestamp" : 1783738559778
-    },
-    "c37c6c1a-7977-4c89-a4ca-a827dc73a1e9" : {
-      "cpuTime" : 0,
-      "timestamp" : 1783741570222
-    },
-    "faf94e6f-3852-42f2-acfa-d7c9a9fc1613" : {
-      "cpuTime" : 0,
-      "timestamp" : 1783741571223
-    },
-    "aec5dc40-b917-47c4-9168-523c929d9ad9" : {
-      "cpuTime" : 232772478000,
-      "timestamp" : 1785048900591
-    },
-    "37171877-0231-4512-a647-d20f88c45a86" : {
-      "cpuTime" : 120371404000,
-      "timestamp" : 1785050103978
-    },
-    "20c74909-39c6-4276-a538-c32e96b62bff" : {
-      "cpuTime" : 133725868000,
-      "timestamp" : 1785052436461
-    },
-    "04c0e262-667f-42fd-92a3-aae5d8db98c1" : {
-      "cpuTime" : 272926753000,
-      "timestamp" : 1785059324379
-    },
     "026c20b8-2579-4347-8573-934c1818b199" : {
-      "cpuTime" : 82666291000,
-      "timestamp" : 1785059508132
+      "cpuTime" : 0,
+      "timestamp" : 1785302019922
+    },
+    "8e10b4eb-3bbe-4b9a-b16c-928ce8b390ac" : {
+      "cpuTime" : 297648960000,
+      "timestamp" : 1785302021815
+    },
+    "4d05a315-9635-4500-b16a-4584da6d4948" : {
+      "cpuTime" : 153845330000,
+      "timestamp" : 1785302021323
     }
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 531679,
-      "idle" : 474046
+      "total" : 3564663,
+      "idle" : 3312706
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
-      "total" : 4556555,
-      "idle" : 4327124
+      "total" : 3567417,
+      "idle" : 3160605
     },
-    "23f8fb7c-37a4-4dd8-88af-30fa92e5de82_0" : {
-      "total" : 518928,
-      "idle" : 464451
+    "23f8fb7c-37a4-4dd8-88af-30fa92e5de82_2" : {
+      "total" : 1785475,
+      "idle" : 1751046
     }
   }
 }

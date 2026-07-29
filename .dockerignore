@@ -1,0 +1,17 @@
+target
+*.class
+*.jar
+*.war
+*.ear
+*.log
+.git
+.idea
+.vscode
+*.iml
+.env
+Dockerfile
+.dockerignore
+
+# Exclude everything except what we need for maven build
+# Actually, since we explicitly COPY pom.xml, src, .mvn, mvnw in Dockerfile,
+# we just need to ignore the build output folder 'target' and local IDE configs.

@@ -61,8 +61,9 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
           JOIN Server cs ON vm.serverId = cs.id
         WHERE (:vmStatus IS NULL OR vm.status = :vmStatus)
             AND (:serverStatus IS NULL OR cs.status = :serverStatus)
+            AND (:serverId IS NULL OR cs.id = :serverId)
     """)
-    List<VirtualMachineResponse> findAllByKeyword(Integer vmStatus, Integer serverStatus);
+    List<VirtualMachineResponse> findAllByKeyword(Integer vmStatus, Integer serverStatus, String serverId);
 
     @Query(value = """
         SELECT

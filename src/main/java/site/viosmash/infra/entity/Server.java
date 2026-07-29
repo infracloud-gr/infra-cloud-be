@@ -32,9 +32,6 @@ public class Server extends BaseEntity {
     @Column(name = "ssh_public_key")
     private String sshPublicKey;
 
-    @Column(name = "is_key_copied", columnDefinition = "integer default 0")
-    private Integer isKeyCopied;
-
     private Float ram;
 
     private Integer cpu;
@@ -51,9 +48,6 @@ public class Server extends BaseEntity {
     @Column(name = "used_disk", columnDefinition = "double default 0")
     private Float usedDisk;
 
-    @Column(name = "real_used_disk", columnDefinition = "double default 0")
-    private Float realUsedDisk;
-
     @Column(name = "ssh_port")
     private Integer sshPort;
 
@@ -68,6 +62,18 @@ public class Server extends BaseEntity {
 
     private Integer type;
 
+    @Column(name = "cpu_usage_percent")
+    private Double cpuUsagePercent;
+
+    @Column(name = "ram_usage_percent")
+    private Double ramUsagePercent;
+
+    @Column(name = "disk_usage_percent")
+    private Double diskUsagePercent;
+
+    @Column(name = "is_restored")
+    private Boolean isRestored;
+
     @Transient
     public float getCpuRemaining() {
         return cpu - usedCpu;
@@ -81,5 +87,17 @@ public class Server extends BaseEntity {
     @Transient
     public float getDiskRemaining() {
         return rootDisk - usedDisk;
+    }
+
+    public Double getDiskUsagePercent() {
+        return diskUsagePercent == null ? 0 : diskUsagePercent;
+    }
+
+    public Double getRamUsagePercent() {
+        return ramUsagePercent == null ? 0 : ramUsagePercent;
+    }
+
+    public Double getCpuUsagePercent() {
+        return cpuUsagePercent == null ? 0 : cpuUsagePercent;
     }
 }

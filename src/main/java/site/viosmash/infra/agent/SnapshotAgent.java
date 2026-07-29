@@ -20,7 +20,7 @@ public class SnapshotAgent {
             rbd snap create %s
         """, snapshot);
         String message = sshService.executeCommand(node, command);
-        log.info("SnapshotAgent[create](agent run message: {})", message);
+        log.debug("SnapshotAgent[create](agent run message: {})", message);
     }
 
     @Async
@@ -30,7 +30,7 @@ public class SnapshotAgent {
             rbd snap rm %s
         """, snapshot);
         String message = sshService.executeCommand(node, command);
-        log.info("SnapshotAgent[delete](agent run message: {})", message);
+        log.debug("SnapshotAgent[delete](agent run message: {})", message);
     }
 
     @Async
@@ -39,6 +39,6 @@ public class SnapshotAgent {
              rbd ->   
         """);
         String result = sshService.executeCommand(node, command);
-        log.info("[success][SnapshotAgent][revert][message][{}]", result);
+        log.debug("[success][SnapshotAgent][revert][message][{}]", result);
     }
 }

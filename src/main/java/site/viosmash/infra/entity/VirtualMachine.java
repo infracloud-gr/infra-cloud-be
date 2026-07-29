@@ -42,6 +42,9 @@ public class VirtualMachine extends BaseEntity {
 
     private String code;
 
+    @Column(name = "ssh_id")
+    private String sshId;
+
     public String getImage() {
         return Constant.CEPH_VM_POOL + "/" + getId();
     }

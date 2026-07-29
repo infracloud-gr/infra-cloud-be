@@ -25,6 +25,12 @@ public class VirtualMachineController {
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
+    @PostMapping("/v1/{id}/re")
+    public ResponseEntity<CommonResult<?>> recreate(@PathVariable("id") String id) {
+        virtualMachineService.recreate(id);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
     @GetMapping("/v1")
     public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
                                                    @RequestParam(required = false) String keyword,

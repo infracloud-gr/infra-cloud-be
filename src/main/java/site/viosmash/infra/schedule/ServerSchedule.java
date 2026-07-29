@@ -1,44 +1,67 @@
 package site.viosmash.infra.schedule;
 
+import jakarta.annotation.Resource;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.experimental.NonFinal;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
-import site.viosmash.infra.agent.VolumeAgent;
+import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
-import site.viosmash.infra.repository.*;
+import site.viosmash.infra.mq.event.ServerRunningEvent;
+import site.viosmash.infra.mq.event.VmMigrationEvent;
+import site.viosmash.infra.repository.PortRepository;
+import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class ServerSchedule {
 
-    private final ServerRepository serverRepository;
+    ServerRepository serverRepository;
 
-    private final SshService sshService;
+    SshService sshService;
 
-    private final VirtualMachineRepository virtualMachineRepository;
+    VirtualMachineRepository virtualMachineRepository;
 
-    private final PortRepository portApi;
+    PortRepository portApi;
 
-    private final Util util;
+    VirtualMachineService virtualMachineService;
+
+    @NonFinal
+    @Resource
+    RebalanceConfig rebalanceConfig;
+
+    Util util;
+
+    ApplicationContext context;
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void checkVlanPort() {
         List<VirtualMachineResponse> vms = virtualMachineRepository.findAllByKeyword(
                 Status.ACTIVE.getValue(),
-                Status.ACTIVE.getValue()
+                Status.ACTIVE.getValue(),
+                null
         );
         for (VirtualMachineResponse vm : vms) {
             if (vm.getComputeServer().getStatus() == Status.INACTIVE.getValue()) return;
@@ -87,7 +110,7 @@ public class ServerSchedule {
         }
     }
 
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
+    @Scheduled(fixedRate = 60000)
     public void checkServerHealth() {
         List<Server> servers = serverRepository.findAllByKeyword(
                 null, null, null
@@ -96,28 +119,167 @@ public class ServerSchedule {
 
         for (Server server : servers) {
             if (server.getStatus() != Status.DELETED.getValue()) {
-                server.setStatus(sshService.isServerAlive(
-                        util.copy(server, Node.class), 5000
-                ));
+                int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
+
+                if (status == Status.ACTIVE.getValue() && server.getStatus() == Status.INACTIVE.getValue()) {
+                    ServerRunningEvent event = ServerRunningEvent.builder().serverId(server.getId()).build();
+                    context.publishEvent(event);
+                    server.setIsRestored(true);
+                }
+                server.setStatus(status);
             }
         }
         this.serverRepository.saveAll(servers);
     }
 
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void copySshKey() {
-        List<Server> servers = serverRepository.findAllByKeyword(
-                null, null, Status.ACTIVE.getValue()
-        );
-        if (CollectionUtils.isEmpty(servers)) return;
+    @Scheduled(fixedDelayString = "${schedule.server.rebalance.interval-milliseconds}", initialDelay = 300000)
+    @Transactional
+    public void loadBalance() {
+        if (!rebalanceConfig.isEnabled()) {
+            return;
+        }
 
-//        for (Server server : servers) {
-//            if (server.getStatus() != Status.DELETED.getValue()) {
-//                server.setStatus(sshService.isServerAlive(
-//                        util.copy(server, Node.class), 5000
-//                ));
-//            }
-//        }
-//        this.serverRepository.saveAll(servers);
+        List<Server> servers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+
+        if (servers.size() < 2) {
+            log.info("Not enough servers for load balancing. Minimum 2 required.");
+            return;
+        }
+
+        List<Server> overloadedServers = new ArrayList<>();
+        List<Server> underloadedServers = new ArrayList<>();
+
+        for (Server server : servers) {
+            if (server.getRamUsagePercent() >= rebalanceConfig.getRamMaxThreshold()
+                    || server.getCpuUsagePercent() >= rebalanceConfig.getCpuMaxThreshold()) {
+                overloadedServers.add(server);
+            } else if (server.getRamUsagePercent() <= rebalanceConfig.getRamMinThreshold()
+                    && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMinThreshold()) {
+                underloadedServers.add(server);
+            }
+        }
+
+        log.info("Found {} overloaded and {} underloaded servers", overloadedServers.size(), underloadedServers.size());
+        overloadedServers.sort((s1, s2) -> {
+            double util1 = (s1.getCpuUsagePercent() + s1.getRamUsagePercent()) / 2.0;
+            double util2 = (s2.getCpuUsagePercent() + s2.getRamUsagePercent()) / 2.0;
+            return Double.compare(util2, util1);
+        });
+
+        underloadedServers.sort((s1, s2) -> {
+            double util1 = (s1.getCpuUsagePercent() + s1.getRamUsagePercent()) / 2.0;
+            double util2 = (s2.getCpuUsagePercent() + s2.getRamUsagePercent()) / 2.0;
+            return Double.compare(util1, util2);
+        });
+
+        int migrationCount = 0;
+        int maxMigrations = rebalanceConfig.getMaxMigrationsPerCycle();
+
+        // Try to migrate VMs from overloaded to underloaded servers
+        for (Server overloadedServer : overloadedServers) {
+            if (migrationCount >= maxMigrations) {
+                log.info("Reached maximum migrations per cycle: {}", maxMigrations);
+                break;
+            }
+
+            List<VirtualMachineResponse> vmsToMigrate = virtualMachineRepository
+                    .findAllByKeyword(Status.ACTIVE.getValue(), null, overloadedServer.getId())
+                    .stream()
+                    .sorted((vm1, vm2) -> {
+                        long usage1 = vm1.getRam().longValue() + vm1.getVCpu();
+                        long usage2 = vm2.getRam().longValue() + vm2.getVCpu();
+                        return Long.compare(usage1, usage2);
+                    })
+                    .collect(Collectors.toList());
+
+            for (VirtualMachineResponse vm : vmsToMigrate) {
+                if (migrationCount >= maxMigrations) break;
+
+                if (overloadedServer.getRamUsagePercent() < 75 && overloadedServer.getCpuUsagePercent() < 75) {
+                    break;
+                }
+
+                Server targetServer = findBestTargetServer(vm, underloadedServers);
+                if (targetServer != null) {
+                    try {
+                        log.info("Migrating VM {} from {} to {} (CPU: {}%->{}%, RAM: {}%->{}%)",
+                                vm.getName(),
+                                overloadedServer.getName(),
+                                targetServer.getName(),
+                                overloadedServer.getCpuUsagePercent(),
+                                targetServer.getCpuUsagePercent(),
+                                overloadedServer.getRamUsagePercent(),
+                                targetServer.getRamUsagePercent()
+                        );
+
+                        migrationCount++;
+
+                        VmMigrationEvent event = new VmMigrationEvent();
+                        event.setDesServerId(targetServer.getId());
+                        event.setCurServerId(overloadedServer.getId());
+                        event.setVmId(vm.getId());
+
+                        context.publishEvent(event);
+                    } catch (Exception e) {
+                        log.error("Failed to migrate VM {}: {}", vm.getName(), e.getMessage());
+                    }
+                }
+            }
+        }
+
+        log.info("Load balancing completed. Migrated {} VMs", migrationCount);
+    }
+
+    private Server findBestTargetServer(VirtualMachineResponse vm, List<Server> candidateServers) {
+        return candidateServers.stream()
+                .filter(server -> canHostFitVM(server, vm))
+                .filter(server -> {
+                    double estimatedCpu = ((double) (server.getUsedCpu() + vm.getVCpu()) / server.getCpu()) * 100;
+                    double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
+                    return estimatedCpu < rebalanceConfig.getCpuMaxThreshold() && estimatedRam < rebalanceConfig.getRamMaxThreshold();
+                })
+                .min((s1, s2) -> {
+                    double score1 = calculatePostMigrationScore(s1, vm);
+                    double score2 = calculatePostMigrationScore(s2, vm);
+                    return Double.compare(score1, score2);
+                })
+                .orElse(null);
+    }
+
+    private boolean canHostFitVM(Server server, VirtualMachineResponse vm) {
+        double freeMemory = server.getRam() - server.getUsedRam();
+        int freeCpu = server.getCpu() - server.getUsedCpu();
+        double freeDisk = server.getRootDisk() - server.getUsedDisk();
+
+        return freeMemory >= vm.getRam() && freeCpu >= vm.getVCpu() && freeDisk >= vm.getRootDisk();
+    }
+
+    private double calculatePostMigrationScore(Server server, VirtualMachineResponse vm) {
+        double estimatedCpu = ((double) (server.getUsedCpu() + vm.getVCpu()) / server.getCpu()) * 100;
+        double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
+
+        return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
+    }
+
+    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
+    public void checkServerThenMigrateVm() {
+        List<Server> servers = this.serverRepository.findAllByKeyword(
+                ServerType.COMPUTE.getValue(),
+                null,
+                null
+        );
+
+        boolean containsValidServer = servers.stream().filter(server -> {
+            return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
+        }).findAny().isPresent();
+
+        for (Server server : servers) {
+            if (containsValidServer) {
+                List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
+                for (VirtualMachineResponse vm : vms) {
+                    virtualMachineService.recreate(vm.getId());
+                }
+            }
+        }
     }
 }

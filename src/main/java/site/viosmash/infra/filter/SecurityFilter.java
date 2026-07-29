@@ -15,7 +15,6 @@ import site.viosmash.infra.entity.User;
 import site.viosmash.infra.service.AuthService;
 
 import java.io.IOException;
-import java.util.Collections;
 
 @Component
 @RequiredArgsConstructor
@@ -28,7 +27,7 @@ public class SecurityFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String token = request.getHeader("Authorization");
-        if(token == null || token.isEmpty() || !token.startsWith("Bearer")) {
+        if (token == null || token.isEmpty() || !token.startsWith("Bearer")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -48,10 +47,10 @@ public class SecurityFilter extends OncePerRequestFilter {
         User user = authService.getUserRepository().findById(userSession.getUserId()).get();
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 user, null, java.util.Collections.singletonList(
-                        new org.springframework.security.core.authority.SimpleGrantedAuthority(
-                                user.getRoleType() == site.viosmash.infra.util.enums.RoleType.ADMIN.getValue() ? "ROLE_ADMIN" : "ROLE_USER"
-                        )
+                new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        user.getRoleType() == site.viosmash.infra.util.enums.RoleType.ADMIN.getValue() ? "ROLE_ADMIN" : "ROLE_USER"
                 )
+        )
         );
         authentication.setDetails(new WebAuthenticationDetails(request));
         SecurityContextHolder.getContext().setAuthentication(authentication);

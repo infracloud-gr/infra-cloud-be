@@ -1,0 +1,39 @@
+---
+- name: Copy private SSH key to all servers
+  hosts: all
+  become: yes
+  tasks:
+    - name: Ensure .ssh directory exists
+      ansible.builtin.file:
+        path: ~/.ssh
+        state: directory
+        mode: '0700'
+        owner: root
+        group: root
+
+    - name: Copy private SSH key
+      ansible.builtin.copy:
+        src: ~/.ssh/id_rsa
+        dest: ~/.ssh/id_rsa
+        mode: '0600'
+        owner: root
+        group: root
+
+    - name: Copy public SSH key (if it exists)
+      ansible.builtin.copy:
+        src: ~/.ssh/id_rsa.pub
+        dest: ~/.ssh/id_rsa.pub
+        mode: '0644'
+        owner: root
+        group: root
+      ignore_errors: yes
+
+    - name: Disable StrictHostKeyChecking to ignore first time connect prompt
+      ansible.builtin.copy:
+        dest: ~/.ssh/config
+        content: |
+            Host *
+                StrictHostKeyChecking no
+        mode: '0600'
+        owner: root
+        group: root

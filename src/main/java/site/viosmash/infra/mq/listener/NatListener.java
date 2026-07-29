@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,9 +44,9 @@ public class NatListener {
 
     Util util;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Async("taskExecutor")
     @TransactionalEventListener
-    @EventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void listen(NatEvent event) throws UnknownHostException {
 
         Server server = serverRepository.findAllByKeyword(ServerType.ROUTER.getValue(), null, Status.ACTIVE.getValue())

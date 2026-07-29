@@ -7,14 +7,25 @@ spring:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
-    driver-class-name: org.mysql.Driver
+    driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
       ddl-auto: update  # or use validate, create, create-drop
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${SPRING_MAIL_USERNAME}
+    password: ${SPRING_MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
 server:
   port: 8080
 
@@ -26,3 +37,30 @@ jwt:
 schedule:
   server:
     fixed-rate: 30000
+    refresh-firewall:
+      fixed-rate: 300000
+    rebalance:
+      enabled: true
+      interval-milliseconds: 30000
+      max-migrations-per-cycle: 3
+      ram-max-threshold: 75
+      cpu-max-threshold: 75
+      ram-min-threshold: 30
+      cpu-min-threshold: 30
+    hard-migrate:
+      fixed-rate: 1000
+
+app:
+  fe-base-url: ${APP_FE_BASE_URL}
+
+# ── Ceph cluster settings ─────────────────────────────────────────────────────
+# Set CEPH_MONITORS env var in production, e.g.: "host1:6789,host2:6789"
+ceph:
+  monitors: ${CEPH_MONITORS}
+
+logging:
+  level:
+    root: ERROR
+    site.viosmash.infra: DEBUG
+    org.springframework: ERROR
+    org.hibernate: ERROR

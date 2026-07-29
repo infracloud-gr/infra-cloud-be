@@ -18,6 +18,9 @@ public class Network extends BaseEntity {
     @Column(name = "vxlan_id")
     private Integer vxlanId;
 
+    @Column(name = "is_enable_nat")
+    private Integer isEnableNat;
+
     @Transient
     public String getOvsName() {
         return "ovs-" + code;

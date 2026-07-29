@@ -105,7 +105,7 @@ public class Util {
         return result;
     }
 
-    public static int ipToInt(String ip) throws UnknownHostException {
+    public int ipToInt(String ip) throws UnknownHostException {
         InetAddress inet = InetAddress.getByName(ip);
         byte[] bytes = inet.getAddress();
         int result = 0;

@@ -12,6 +12,8 @@ public class ServerResponse {
 
     private String ip;
 
+    private String privateIp;
+
     private String name;
 
     private String username;
@@ -44,11 +46,12 @@ public class ServerResponse {
 
     private Integer type;
 
-    public ServerResponse(String id, String ip, String name,
+    public ServerResponse(String id, String ip, String privateIp, String name,
                           Integer status, String macAddress,
                           Integer sshPort, String privateDomain, String publicDomain, Integer type) {
         this.id = id;
         this.ip = ip;
+        this.privateIp = privateIp;
         this.name = name;
         this.status = status;
         this.macAddress = macAddress;
@@ -58,13 +61,14 @@ public class ServerResponse {
         this.type = type;
     }
 
-    public ServerResponse(String id, String ip, String name,
+    public ServerResponse(String id, String ip, String privateIp, String name,
                           String username, String password, Float ram,
                           Integer cpu, Float rootDisk, Float usedRam, Integer usedCpu, Float usedDisk,
                           Integer status, Integer sshPort,
                           String macAddress, String privateDomain, String publicDomain) {
         this.id = id;
         this.ip = ip;
+        this.privateIp = privateIp;
         this.name = name;
         this.username = username;
         this.password = password;

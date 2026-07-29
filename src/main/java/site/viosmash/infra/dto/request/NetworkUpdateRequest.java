@@ -6,4 +6,6 @@ import lombok.Data;
 public class NetworkUpdateRequest {
 
     private String name;
+
+    private Integer isEnableNat;
 }

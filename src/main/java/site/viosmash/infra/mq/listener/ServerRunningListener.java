@@ -3,6 +3,7 @@ package site.viosmash.infra.mq.listener;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -30,11 +31,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * @author Phu
- * @since 24/07/2026
- * @implSpec Init network, router, port forwarding when server is started from shutdown state
- */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -50,34 +47,26 @@ public class ServerRunningListener {
 
     NetworkAgentService networkAgentService;
 
-    PortForwardingRepository portForwardingRepository;
-
-    VirtualMachineRepository virtualMachineRepository;
-
     Util util;
 
     @Async("taskExecutor")
     @EventListener
     public void listen(ServerRunningEvent event) {
-        Server server = this.serverRepository.findById(event.getServerId()).orElseThrow(() -> new IllegalArgumentException("Not found server with id: " + event.getServerId()));
+        Server server = this.serverRepository.findById(event.getServerId())
+                .orElseThrow(() -> new IllegalArgumentException("Not found server with id: " + event.getServerId()));
 
         List<Router> routers = routerRepository.findAll();
         if (CollectionUtils.isEmpty(routers)) return;
 
         Node node = util.copy(server, Node.class);
+
         for (Router router : routers) {
-            String resultMessage = sshService.executeCommand(node, String.format("""
-                        OUTPUT=$(ip netns add %s 2>&1)
-                        printf "$OUTPUT"
-                    """, router.getInstanceName()));
-            if (resultMessage.isEmpty()) {
-                createRouterPort(router, node);
-                createPortForwarding(router);
-            }
+            sshService.executeCommand(node, String.format("ip netns add %s 2>/dev/null || true", router.getInstanceName()));
+            createRouterPort(router, node);
         }
+
         server.setStatus(Status.ACTIVE.getValue());
         server.setIsRestored(false);
-
         serverRepository.save(server);
     }
 
@@ -94,54 +83,6 @@ public class ServerRunningListener {
                         port.getVlanId(),
                         port.getNetworkOvsName()
                 );
-            } else {
-                String scriptPath = Constant.NAT_SCRIPT;
-                InputStream localScriptStream = NetworkScheduleJob.class
-                        .getClassLoader()
-                        .getResourceAsStream(scriptPath);
-                String parameters = String.format(
-                        "%s %s %s",
-                        router.getInstanceName(),
-                        node.getIp(),
-                        port.getIp()
-                );
-                try {
-                    sshService.executeScript(node, localScriptStream, parameters, "auto-port.sh");
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-        }
-    }
-
-    private void createPortForwarding(Router router) {
-        List<PortForwarding> portForwardings = portForwardingRepository.findAll();
-        for (PortForwarding forwarding : portForwardings) {
-            String scriptPath = Constant.PORT_FORWARDING_SCRIPT;
-            InputStream localScriptStream = NetworkScheduleJob.class
-                    .getClassLoader()
-                    .getResourceAsStream(scriptPath);
-
-            VirtualMachineResponse vm = virtualMachineRepository.findOneById(forwarding.getVmId()).orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + forwarding.getVmId()));
-            Port port = portRepository.findById(forwarding.getRouterPortId()).orElseThrow(() -> new IllegalArgumentException("not found port with id: " + forwarding.getRouterPortId()));
-
-            String parameters = String.format(
-                    "%d %d %s %s %s",
-                    forwarding.getServerPort(),
-                    forwarding.getVmPort(),
-                    router.getInstanceName(),
-                    port.getIp(),
-                    vm.getIp()
-            );
-
-            try {
-                sshService.executeScript(
-                        util.copy(vm.getComputeServer(), Node.class),
-                        localScriptStream,
-                        parameters,
-                        UUID.randomUUID() + "-auto-port-forwarding.sh");
-            } catch (IOException e) {
-                throw new RuntimeException(e);
             }
         }
     }

@@ -70,9 +70,21 @@ public class ServerSchedule {
                 sshService.executeCommand(
                         util.copy(vm.getComputeServer(), Node.class),
                         String.format("""
-                                OVS_PORT_NAME=$(sudo virsh domiflist %s | awk -v mac=%s '$5==mac {print $1}')
-                                sudo ovs-vsctl set port "$OVS_PORT_NAME" tag=%d
-                                """, vm.getId(), port.getMacAddress(), port.getVlanId())
+                                        OVS_PORT_NAME=$(sudo virsh domiflist %s | awk -v mac="%s" '$5==mac {print $1}')
+                                        
+                                        if [ -n "$OVS_PORT_NAME" ]; then
+                                            CURRENT_TAG=$(sudo ovs-vsctl get port "$OVS_PORT_NAME" tag 2>/dev/null)
+                                        
+                                            if [ "$CURRENT_TAG" != "%d" ]; then
+                                                sudo ovs-vsctl set port "$OVS_PORT_NAME" tag=%d
+                                            fi
+                                        fi
+                                        """,
+                                vm.getId(),
+                                port.getMacAddress(),
+                                port.getVlanId(),
+                                port.getVlanId()
+                        )
                 );
             }
         }
@@ -269,9 +281,9 @@ public class ServerSchedule {
                 null
         );
 
-        boolean containsValidServer = servers.stream().filter(server -> {
+        boolean containsValidServer = servers.stream().anyMatch(server -> {
             return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
-        }).findAny().isPresent();
+        });
 
         for (Server server : servers) {
             if (containsValidServer) {

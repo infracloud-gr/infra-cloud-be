@@ -6,4 +6,6 @@ import lombok.Data;
 public class NatEvent {
 
     String networkId;
+
+    Integer isEnableNat;
 }

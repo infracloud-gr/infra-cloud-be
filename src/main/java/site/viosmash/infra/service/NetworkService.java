@@ -66,11 +66,10 @@ public class NetworkService {
             networkAgentService.createNetwork(util.copy(compute, Node.class), network);
         }
 
-        if (network.getIsEnableNat() == 1) {
-            NatEvent event = new NatEvent();
-            event.setNetworkId(network.getId());
-            context.publishEvent(event);
-        }
+        NatEvent event = new NatEvent();
+        event.setNetworkId(network.getId());
+        event.setIsEnableNat(network.getIsEnableNat());
+        context.publishEvent(event);
 
         return network;
     }
@@ -100,11 +99,10 @@ public class NetworkService {
 
         network.setIsEnableNat(req.getIsEnableNat() == null ? 0 : req.getIsEnableNat());
 
-        if (network.getIsEnableNat() == 1) {
-            NatEvent event = new NatEvent();
-            event.setNetworkId(network.getId());
-            context.publishEvent(event);
-        }
+        NatEvent event = new NatEvent();
+        event.setNetworkId(network.getId());
+        event.setIsEnableNat(network.getIsEnableNat());
+        context.publishEvent(event);
 
         this.networkRepository.save(network);
         return network;

@@ -10,7 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
-import site.viosmash.infra.entity.*;
+import site.viosmash.infra.entity.Port;
+import site.viosmash.infra.entity.Router;
+import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.entity.Subnet;
 import site.viosmash.infra.mq.event.NatEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.SshService;
@@ -89,11 +92,24 @@ public class NatListener {
             portRepository.save(port);
         }
 
-        for (Server compute : computeServers) {
-            apply(compute, router, port, natSubnet);
-        }
+        if (event.getIsEnableNat() == 1) {
+            for (Server compute : computeServers) {
+                apply(compute, router, port, natSubnet);
+            }
 
-        checkOvs(server, natSubnet);
+            checkOvs(server, natSubnet);
+        } else {
+            String command = String.format("""
+                    ip netns exec %2$s bash -c '
+                        iptables -t nat -C POSTROUTING -o %1$s -j MASQUERADE 2>/dev/null &&
+                        iptables -t nat -D POSTROUTING -o %1$s -j MASQUERADE
+                    '
+                    """, port.getIface(), router.getInstanceName());
+
+            for (Server compute : computeServers) {
+                sshService.executeCommand(util.copy(compute, Node.class), command);
+            }
+        }
     }
 
     private void apply(Server server, Router router, Port natPort, Subnet subnet) {

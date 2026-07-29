@@ -36,7 +36,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             vm.id, vm.code, ci.os, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.volumeId,
             vm.subnetId, vm.ip, vm.status, vm.password, vm.createdAt,
             new site.viosmash.infra.dto.response.ServerResponse(
-                cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu, cs.rootDisk, cs.usedRam,
+                cs.id, cs.ip, cs.privateIp, cs.name, cs.username, cs.password, cs.ram, cs.cpu, cs.rootDisk, cs.usedRam,
                 cs.usedCpu, cs.usedDisk, cs.status,  cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
             )
         )
@@ -52,7 +52,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
             vm.id, vm.code, vm.subnetId, vm.ip, vm.password,
             new site.viosmash.infra.dto.response.ServerResponse(
-                cs.id, cs.ip, cs.name, cs.username, cs.password, cs.ram, cs.cpu,
+                cs.id, cs.ip, cs.privateIp, cs.name, cs.username, cs.password, cs.ram, cs.cpu,
                 cs.rootDisk, cs.usedRam, cs.usedCpu, cs.usedDisk, cs.status,
                 cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
             ), 1

@@ -12,4 +12,4 @@ INSERT INTO `flavor`(id, created_at, created_user, modified_at, modified_by, sta
 
 INSERT INTO `network`(id, created_at, created_user, modified_at, modified_by, status, name, code, vxlan_id) VALUES ('2d72k445-cc0b-4c24-823c-81d4143022c6', '2026-05-15 21:24:15.027567', '8f2da1ab-232b-479e-9961-d532c8df8b97', '2026-05-21 08:50:50.756729', '8f2da1ab-232b-479e-9961-d532c8df8b97', 1, 'default network', 'default', 1000)
 
-INSERT INTO `subnet` (id, name, vlan_id, network_id, cidr, gateway_ip, start_ip, end_ip, dns_name_servers) VALUES ('nat-id-0123456', 'nat-subnet', NULL, NULL, '11.0.0.0/8', '11.0.0.1', '11.0.0.10', '11.255.255.254', '8.8.8.8');
+INSERT INTO `subnet` (id, name, vlan_id, network_id, cidr, gateway_ip, start_ip, end_ip, dns_name_servers, status) VALUES ('nat-id-0123456', 'nat-subnet', NULL, NULL, '111.0.0.0/24', '111.0.0.1', '111.0.0.10', '111.255.255.254', '8.8.8.8', 1);

@@ -34,6 +34,8 @@ public interface Constant {
 
     String NAT_OVS_NETWORK = "nat_ovs_net";
 
+    int NAT_OVS_VXLAN = 1;
+
     //Script
     String PORT_FORWARDING_SCRIPT = "scripts/port-forwarding.sh";
 

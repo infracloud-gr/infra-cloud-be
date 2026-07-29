@@ -44,7 +44,7 @@ public class NetworkService {
     public Network create(NetworkCreateRequest req) {
         Network network = util.copy(req, Network.class);
         String code = UUID.randomUUID().toString().substring(0, 6);
-        while(networkRepository.findByCode(code).isPresent()) {
+        while (networkRepository.findByCode(code).isPresent()) {
             code = UUID.randomUUID().toString().substring(0, 6);
         }
         network.setCode(code);
@@ -53,7 +53,7 @@ public class NetworkService {
         int minVni = 1;
         int maxVni = 16_777_214;
         int vxlanId = random.nextInt(maxVni - minVni + 1) + minVni;
-        while(networkRepository.findByVxlanId(vxlanId).isPresent()) {
+        while (networkRepository.findByVxlanId(vxlanId).isPresent()) {
             vxlanId = random.nextInt(maxVni - minVni + 1) + minVni;
         }
         network.setVxlanId(vxlanId);
@@ -77,7 +77,7 @@ public class NetworkService {
 
     public Page<NetworkResponse> getList(String keyword, Pageable pageable) {
         String userId = null;
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
@@ -94,8 +94,16 @@ public class NetworkService {
     public Network update(String networkId, NetworkUpdateRequest req) {
         Network network = this.networkRepository.findById(networkId).orElseThrow(() -> new IllegalArgumentException("not found network with id: " + networkId));
 
-        if(req.getName() != null && !req.getName().isEmpty()) {
+        if (req.getName() != null && !req.getName().isEmpty()) {
             network.setName(req.getName());
+        }
+
+        network.setIsEnableNat(req.getIsEnableNat() == null ? 0 : req.getIsEnableNat());
+
+        if (network.getIsEnableNat() == 1) {
+            NatEvent event = new NatEvent();
+            event.setNetworkId(network.getId());
+            context.publishEvent(event);
         }
 
         this.networkRepository.save(network);

@@ -3,6 +3,7 @@ package site.viosmash.infra.mq.listener;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,9 +42,8 @@ public class NatListener {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @TransactionalEventListener
+    @EventListener
     public void listen(NatEvent event) throws UnknownHostException {
-        Network network = networkRepository.findById(event.getNetworkId())
-                .orElseThrow(() -> new IllegalArgumentException("not found network with id: " + event.getNetworkId()));
 
         Server server = serverRepository.findAllByKeyword(ServerType.ROUTER.getValue(), null, Status.ACTIVE.getValue())
                 .stream().findAny()
@@ -90,13 +90,13 @@ public class NatListener {
         }
 
         for (Server compute : computeServers) {
-            apply(compute, router, port, natSubnet, network);
+            apply(compute, router, port, natSubnet);
         }
 
         checkOvs(server, natSubnet);
     }
 
-    private void apply(Server server, Router router, Port natPort, Subnet subnet, Network network) {
+    private void apply(Server server, Router router, Port natPort, Subnet subnet) {
         String ip = natPort.getIp() + "/" + subnet.getCidr().split("/")[1];
 
         String commands = String.format("""
@@ -141,7 +141,7 @@ public class NatListener {
                 "ovs-" + natPort.getIface(),         // %2$s ovs interface
                 router.getInstanceName(),            // %3$s namespace
                 ip,                                 // %4$s IP/CIDR
-                network.getOvsName(),               // %5$s OVS bridge
+                Constant.NAT_OVS_NETWORK,           // %5$s OVS bridge
                 subnet.getGatewayIp()               // %6$s gateway
         );
 
@@ -163,6 +163,8 @@ public class NatListener {
                         
                         # Find interface containing the server IP
                         INTERFACE_NAME=$(ip -o addr show | awk '$4 ~ /^%3$s\\// {print $2; exit}')
+                        
+                        sysctl -w net.ipv4.ip_forward=1 >/dev/null
                         
                         # Add MASQUERADE rule only if it doesn't already exist
                         iptables -t nat -C POSTROUTING -s %4$s -o "$INTERFACE_NAME" -j MASQUERADE 2>/dev/null || \

@@ -123,7 +123,7 @@ public class VirtualMachineService {
                         .setRootDisk(flavor.getRootDisk())
                         .setCidr(subnet.getCidr())
                         .setTemplate(cloudImage.getTemplate())
-                        .setSshPublicKey(sshKey.getPublicKey())
+                        .setSshPublicKey(sshKey == null ? null : sshKey.getPublicKey())
         );
 
         Router router = routerService.create(new RouterCreateRequest()

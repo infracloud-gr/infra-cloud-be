@@ -273,25 +273,25 @@ public class ServerSchedule {
         return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
     }
 
-    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
-    public void checkServerThenMigrateVm() {
-        List<Server> servers = this.serverRepository.findAllByKeyword(
-                ServerType.COMPUTE.getValue(),
-                null,
-                null
-        );
-
-        boolean containsValidServer = servers.stream().anyMatch(server -> {
-            return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
-        });
-
-        for (Server server : servers) {
-            if (containsValidServer) {
-                List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
-                for (VirtualMachineResponse vm : vms) {
-                    virtualMachineService.recreate(vm.getId());
-                }
-            }
-        }
-    }
+//    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
+//    public void checkServerThenMigrateVm() {
+//        List<Server> servers = this.serverRepository.findAllByKeyword(
+//                ServerType.COMPUTE.getValue(),
+//                null,
+//                null
+//        );
+//
+//        boolean containsValidServer = servers.stream().anyMatch(server -> {
+//            return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
+//        });
+//
+//        for (Server server : servers) {
+//            if (containsValidServer) {
+//                List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
+//                for (VirtualMachineResponse vm : vms) {
+//                    virtualMachineService.recreate(vm.getId());
+//                }
+//            }
+//        }
+//    }
 }

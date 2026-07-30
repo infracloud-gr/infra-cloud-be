@@ -45,7 +45,7 @@ public class NatListener {
     Util util;
 
     @Async("taskExecutor")
-    @TransactionalEventListener
+    @EventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void listen(NatEvent event) throws UnknownHostException {
 

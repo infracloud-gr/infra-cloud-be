@@ -58,7 +58,7 @@ app:
 # Update this to match your actual monitor nodes.
 # Passed to VM creation scripts so QEMU opens RBD images directly (no rbd map).
 ceph:
-  monitors: "103.82.25.237:6789"
+  monitors: "103.179.188.71:6789"
 
 logging:
   level:

@@ -57,7 +57,7 @@
         ceph_templates:
 #          - { src: "{{ debian_cloud_image_name_11 }}", dest: "{{ ceph_template_image_debian_11 }}" }
 #          - { src: "{{ debian_cloud_image_name_12 }}", dest: "{{ ceph_template_image_debian_12 }}" }
-#          - { src: "{{ ubuntu_cloud_image_name_22_04 }}", dest: "{{ ceph_template_image_ubuntu_22_04 }}" }
+          - { src: "{{ ubuntu_cloud_image_name_22_04 }}", dest: "{{ ceph_template_image_ubuntu_22_04 }}" }
 #          - { src: "{{ ubuntu_cloud_image_name_24_04 }}", dest: "{{ ceph_template_image_ubuntu_24_04 }}" }
 #          - { src: "{{ centos_cloud_image_name_7_0 }}", dest: "{{ ceph_template_image_centos_7 }}" }
           - { src: "{{ centos_cloud_image_name_8 }}", dest: "{{ ceph_template_image_centos_8 }}" }

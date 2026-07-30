@@ -2,29 +2,45 @@
   "vmCpuCache" : {
     "026c20b8-2579-4347-8573-934c1818b199" : {
       "cpuTime" : 0,
-      "timestamp" : 1785302019922
+      "timestamp" : 1785415369134
     },
     "8e10b4eb-3bbe-4b9a-b16c-928ce8b390ac" : {
-      "cpuTime" : 297648960000,
-      "timestamp" : 1785302021815
+      "cpuTime" : 0,
+      "timestamp" : 1785415370502
     },
     "4d05a315-9635-4500-b16a-4584da6d4948" : {
-      "cpuTime" : 153845330000,
-      "timestamp" : 1785302021323
+      "cpuTime" : 0,
+      "timestamp" : 1785415369850
+    },
+    "4ebffdbd-9c2d-4551-a013-617e606a3052" : {
+      "cpuTime" : 320464805000,
+      "timestamp" : 1785403884265
+    },
+    "630fc4b9-f092-4111-beff-0717468fd8fc" : {
+      "cpuTime" : 116141489000,
+      "timestamp" : 1785403887139
+    },
+    "c5d787bc-06d6-4ebe-8900-2661c1dada72" : {
+      "cpuTime" : 278480930000,
+      "timestamp" : 1785415371107
+    },
+    "ae488804-764a-4316-b9e1-06b2a1276b6c" : {
+      "cpuTime" : 281309195000,
+      "timestamp" : 1785424136828
     }
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 3564663,
-      "idle" : 3312706
+      "total" : 6475924,
+      "idle" : 5821068
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
-      "total" : 3567417,
-      "idle" : 3160605
+      "total" : 6471785,
+      "idle" : 5817982
     },
     "23f8fb7c-37a4-4dd8-88af-30fa92e5de82_2" : {
-      "total" : 1785475,
-      "idle" : 1751046
+      "total" : 3240432,
+      "idle" : 3128519
     }
   }
 }

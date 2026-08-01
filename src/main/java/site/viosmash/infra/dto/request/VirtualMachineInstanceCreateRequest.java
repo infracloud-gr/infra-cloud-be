@@ -44,4 +44,6 @@ public class VirtualMachineInstanceCreateRequest {
     private Integer os;
 
     private String template;
+
+    private String cephMonitors;
 }

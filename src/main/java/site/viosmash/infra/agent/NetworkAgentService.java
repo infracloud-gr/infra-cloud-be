@@ -56,26 +56,42 @@ public class NetworkAgentService {
 
     public String attachPortRouter(Node node, String iface1, String mac1, String iface2, String routerName, String ipCidr, int vlanId, String ovsName) {
         String commands = String.format("""
+                        # Already configured
+                        ip netns add %4$s 2>/dev/null || true
+                        ovs-vsctl --may-exist add-br %7$s
+                        
                         if ip netns exec %4$s ip link show %1$s >/dev/null 2>&1 \
-                            && ovs-vsctl list-ports %7$s | grep -qx "%3$s"; then
+                            && ovs-vsctl port-to-br %3$s >/dev/null 2>&1; then
                             exit 0
                         fi
                         
+                        # Cleanup old resources
                         ovs-vsctl --if-exists del-port %7$s %3$s >/dev/null 2>&1
+                        
+                        # Delete namespace end (this also removes the peer if it exists)
                         ip netns exec %4$s ip link delete %1$s >/dev/null 2>&1 || true
-                        ip link delete %1$s >/dev/null 2>&1 || true
                         
-                        ip link add %1$s type veth peer name %3$s >/dev/null 2>&1
+                        # Delete any remaining host end
+                        ip link delete %3$s >/dev/null 2>&1 || true
                         
-                        ip link set dev %1$s address %2$s >/dev/null 2>&1
+                        # Create veth pair
+                        ip link add %1$s type veth peer name %3$s
                         
-                        ip link set %1$s netns %4$s >/dev/null 2>&1
-                        ip netns exec %4$s ip link set %1$s up >/dev/null 2>&1
+                        # Configure MAC before moving to namespace
+                        ip link set dev %1$s address %2$s
                         
-                        ip link set %3$s up >/dev/null 2>&1
-                        ovs-vsctl --may-exist add-port %7$s %3$s tag=%6$d >/dev/null 2>&1
+                        # Move namespace end
+                        ip link set %1$s netns %4$s
                         
-                        ip netns exec %4$s ip addr add %5$s dev %1$s >/dev/null 2>&1
+                        # Bring up namespace interface
+                        ip netns exec %4$s ip link set %1$s up
+                        ip netns exec %4$s ip addr add %5$s dev %1$s
+                        
+                        # Bring up host interface
+                        ip link set %3$s up
+                        
+                        # Attach to OVS bridge with VLAN tag
+                        ovs-vsctl --may-exist add-port %7$s %3$s tag=%6$d
                         """,
                 iface1,     // %1$s
                 mac1,       // %2$s

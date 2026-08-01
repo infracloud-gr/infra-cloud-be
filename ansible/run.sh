@@ -31,6 +31,6 @@ run_playbook() {
 #run_playbook ceph setup_ceph.yml
 
 # ── 4. Ceph pool, config distribution, libvirt secret ────────────────────────
-#run_playbook ceph-pool distribute_ceph_config.yml
+run_playbook ceph-pool distribute_ceph_config.yml
 run_playbook ceph-pool setup-ceph-pool.yml
 run_playbook ceph-pool setup_ceph_secret.yml

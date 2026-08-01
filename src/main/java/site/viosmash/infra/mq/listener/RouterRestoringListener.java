@@ -11,37 +11,29 @@ import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.NetworkAgentService;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.response.PortResponse;
-import site.viosmash.infra.dto.response.VirtualMachineResponse;
-import site.viosmash.infra.entity.Port;
-import site.viosmash.infra.entity.PortForwarding;
 import site.viosmash.infra.entity.Router;
 import site.viosmash.infra.entity.Server;
-import site.viosmash.infra.mq.event.ServerRunningEvent;
-import site.viosmash.infra.repository.*;
-import site.viosmash.infra.schedule.NetworkScheduleJob;
-import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.mq.event.RouterRestoringEvent;
+import site.viosmash.infra.repository.PortRepository;
+import site.viosmash.infra.repository.RouterRepository;
+import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.PortType;
+import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
-public class ServerRunningListener {
+public class RouterRestoringListener {
 
     ServerRepository serverRepository;
 
     RouterRepository routerRepository;
-
-    SshService sshService;
 
     PortRepository portRepository;
 
@@ -51,23 +43,18 @@ public class ServerRunningListener {
 
     @Async("taskExecutor")
     @EventListener
-    public void listen(ServerRunningEvent event) {
-        Server server = this.serverRepository.findById(event.getServerId())
-                .orElseThrow(() -> new IllegalArgumentException("Not found server with id: " + event.getServerId()));
+    public void listen(RouterRestoringEvent event) {
+        List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+        for (Server server : servers) {
+            List<Router> routers = routerRepository.findAll();
+            if (CollectionUtils.isEmpty(routers)) return;
 
-        List<Router> routers = routerRepository.findAll();
-        if (CollectionUtils.isEmpty(routers)) return;
+            Node node = util.copy(server, Node.class);
 
-        Node node = util.copy(server, Node.class);
-
-        for (Router router : routers) {
-            sshService.executeCommand(node, String.format("ip netns add %s 2>/dev/null || true", router.getInstanceName()));
-            createRouterPort(router, node);
+            for (Router router : routers) {
+                createRouterPort(router, node);
+            }
         }
-
-        server.setStatus(Status.ACTIVE.getValue());
-        server.setIsRestored(false);
-        serverRepository.save(server);
     }
 
     private void createRouterPort(Router router, Node node) {

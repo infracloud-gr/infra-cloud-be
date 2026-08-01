@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
+import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.enums.Constant;
 import site.viosmash.infra.util.enums.OperatingSystemType;
@@ -55,7 +57,7 @@ public class VirtualMachineAgent {
                     request.getCidr(),
                     request.getTemplate(),
                     request.getSshPublicKey(),
-                    cephMonitors
+                    request.getCephMonitors()
             );
 
             String result = sshService.executeScript(node, localScriptStream, parameters, String.format("setup-vm-%s.sh", OperatingSystemType.of(request.getOs()).name().toLowerCase()));

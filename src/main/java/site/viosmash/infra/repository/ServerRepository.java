@@ -39,6 +39,17 @@ public interface ServerRepository extends JpaRepository<Server, String> {
     @Query("""
         SELECT cs
         FROM Server cs
+        WHERE (:keyword IS NULL OR (LOWER(cs.name) LIKE :keyword OR cs.ip LIKE :keyword))
+            AND (:status IS NULL OR cs.status = :status)
+            AND (:type IS NULL OR cs.type = :type)
+            AND (:isCluster IS NULL OR cs.isCluster = :isCluster)
+        ORDER BY cs.cpuUsagePercent DESC, cs.ramUsagePercent DESC, cs.diskUsagePercent DESC
+    """)
+    List<Server> findAllByKeyword(Integer type, String keyword, Integer status, Boolean isCluster);
+
+    @Query("""
+        SELECT cs
+        FROM Server cs
         WHERE cs.id = :id
             AND (:status IS NULL OR cs.status = :status)
     """)

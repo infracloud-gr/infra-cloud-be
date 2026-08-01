@@ -16,13 +16,11 @@ import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
-import site.viosmash.infra.mq.event.ServerRunningEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SshService;
-import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.ServerType;
@@ -45,8 +43,6 @@ public class ServerSchedule {
     VirtualMachineRepository virtualMachineRepository;
 
     PortRepository portApi;
-
-    VirtualMachineService virtualMachineService;
 
     @NonFinal
     @Resource
@@ -132,12 +128,6 @@ public class ServerSchedule {
         for (Server server : servers) {
             if (server.getStatus() != Status.DELETED.getValue()) {
                 int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
-
-                if (status == Status.ACTIVE.getValue() && server.getStatus() == Status.INACTIVE.getValue()) {
-                    ServerRunningEvent event = ServerRunningEvent.builder().serverId(server.getId()).build();
-                    context.publishEvent(event);
-                    server.setIsRestored(true);
-                }
                 server.setStatus(status);
             }
         }

@@ -74,6 +74,9 @@ public class Server extends BaseEntity {
     @Column(name = "is_restored")
     private Boolean isRestored;
 
+    @Column(name = "is_cluster")
+    private Boolean isCluster;
+
     @Transient
     public float getCpuRemaining() {
         return cpu - usedCpu;

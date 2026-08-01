@@ -54,8 +54,6 @@ public class TicketController {
         return CommonResult.success(ticketId);
     }
 
-    // ==============================|| COMMENT ENDPOINTS ||============================== //
-
     @PostMapping("/v1/{ticketId}/comment")
     public ResponseEntity<CommonResult<?>> addComment(@PathVariable("ticketId") String ticketId,
                                                       @Valid @RequestBody TicketCommentCreateRequest req) {

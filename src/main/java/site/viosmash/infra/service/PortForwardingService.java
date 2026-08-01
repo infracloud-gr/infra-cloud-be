@@ -85,12 +85,13 @@ public class PortForwardingService {
                 .orElseThrow(() -> new IllegalArgumentException("not found external router"));
 
         String command = String.format("""
-                        sudo iptables -t nat -D PREROUTING -p tcp --dport %1$d -j DNAT --to-destination %2$s:%1$d 2>/dev/null
-                        sudo iptables -D FORWARD -p tcp -d %2$s --dport %1$d -j ACCEPT 2>/dev/null
+                        iptables -t nat -D PREROUTING -p tcp --dport %1$d -j DNAT --to-destination %2$s:%1$d 2>/dev/null
+                        iptables -D FORWARD -p tcp -d %2$s --dport %1$d -j ACCEPT 2>/dev/null
                         
                         # Thêm rule mới
-                        sudo iptables -t nat -A PREROUTING -p tcp --dport "$HOST_PORT" -j DNAT --to-destination "$ROUTER_IP:$HOST_PORT"
-                        sudo iptables -A FORWARD -p tcp -d "$ROUTER_IP" --dport "$HOST_PORT" -j ACCEPT
+                        iptables -t nat -A PREROUTING -p tcp --dport %1$d -j DNAT --to-destination %2$s:%1$d
+                        iptables -A FORWARD -p tcp -d %2$s --dport %1$d -j ACCEPT
+                        iptables -t nat -C POSTROUTING -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -j MASQUERADE
                         """,
                 portForwarding.getServerPort(), vm.getComputeServer().getIp()
         );
@@ -112,6 +113,7 @@ public class PortForwardingService {
                     parameters,
                     UUID.randomUUID() + "-create-port-forwarding.sh");
 
+            System.out.println("command: "+ command);
             sshService.executeCommand(util.copy(externalRouter, Node.class), command);
         } catch (IOException e) {
             throw new RuntimeException(e);

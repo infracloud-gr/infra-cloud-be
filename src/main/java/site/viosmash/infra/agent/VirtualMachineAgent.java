@@ -27,9 +27,6 @@ public class VirtualMachineAgent {
     @Getter
     private final SshService sshService;
 
-    @Value("${ceph.monitors}")
-    private String cephMonitors;
-
     public String create(Node node, VirtualMachineInstanceCreateRequest request) {
         try {
             InputStream localScriptStream = VirtualMachineAgent.class

@@ -93,7 +93,11 @@ public class UserService {
 
     public String forgotPassword(String email) {
         User user = userRepository.findByEmailAndStatus(email, Status.ACTIVE.getValue()).orElse(null);
-        assert user != null;
+
+        if (user == null) {
+            throw new IllegalArgumentException("Không tồn tại tài khoản.");
+        }
+
         if (user.getStatus() != Status.ACTIVE.getValue()) {
             throw new IllegalArgumentException("Tài khoản đã bị khóa hoặc chưa kích hoạt, bạn không thể lấy lại mật khẩu.");
         }

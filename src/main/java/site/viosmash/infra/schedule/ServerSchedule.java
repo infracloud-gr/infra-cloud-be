@@ -16,13 +16,11 @@ import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
-import site.viosmash.infra.mq.event.ServerRunningEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SshService;
-import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.ServerType;
@@ -46,8 +44,6 @@ public class ServerSchedule {
 
     PortRepository portApi;
 
-    VirtualMachineService virtualMachineService;
-
     @NonFinal
     @Resource
     RebalanceConfig rebalanceConfig;
@@ -70,9 +66,21 @@ public class ServerSchedule {
                 sshService.executeCommand(
                         util.copy(vm.getComputeServer(), Node.class),
                         String.format("""
-                                OVS_PORT_NAME=$(sudo virsh domiflist %s | awk -v mac=%s '$5==mac {print $1}')
-                                sudo ovs-vsctl set port "$OVS_PORT_NAME" tag=%d
-                                """, vm.getId(), port.getMacAddress(), port.getVlanId())
+                                        OVS_PORT_NAME=$(sudo virsh domiflist %s | awk -v mac="%s" '$5==mac {print $1}')
+                                        
+                                        if [ -n "$OVS_PORT_NAME" ]; then
+                                            CURRENT_TAG=$(sudo ovs-vsctl get port "$OVS_PORT_NAME" tag 2>/dev/null)
+                                        
+                                            if [ "$CURRENT_TAG" != "%d" ]; then
+                                                sudo ovs-vsctl set port "$OVS_PORT_NAME" tag=%d
+                                            fi
+                                        fi
+                                        """,
+                                vm.getId(),
+                                port.getMacAddress(),
+                                port.getVlanId(),
+                                port.getVlanId()
+                        )
                 );
             }
         }
@@ -120,12 +128,6 @@ public class ServerSchedule {
         for (Server server : servers) {
             if (server.getStatus() != Status.DELETED.getValue()) {
                 int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
-
-                if (status == Status.ACTIVE.getValue() && server.getStatus() == Status.INACTIVE.getValue()) {
-                    ServerRunningEvent event = ServerRunningEvent.builder().serverId(server.getId()).build();
-                    context.publishEvent(event);
-                    server.setIsRestored(true);
-                }
                 server.setStatus(status);
             }
         }
@@ -261,25 +263,25 @@ public class ServerSchedule {
         return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
     }
 
-    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
-    public void checkServerThenMigrateVm() {
-        List<Server> servers = this.serverRepository.findAllByKeyword(
-                ServerType.COMPUTE.getValue(),
-                null,
-                null
-        );
-
-        boolean containsValidServer = servers.stream().filter(server -> {
-            return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
-        }).findAny().isPresent();
-
-        for (Server server : servers) {
-            if (containsValidServer) {
-                List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
-                for (VirtualMachineResponse vm : vms) {
-                    virtualMachineService.recreate(vm.getId());
-                }
-            }
-        }
-    }
+//    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
+//    public void checkServerThenMigrateVm() {
+//        List<Server> servers = this.serverRepository.findAllByKeyword(
+//                ServerType.COMPUTE.getValue(),
+//                null,
+//                null
+//        );
+//
+//        boolean containsValidServer = servers.stream().anyMatch(server -> {
+//            return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
+//        });
+//
+//        for (Server server : servers) {
+//            if (containsValidServer) {
+//                List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
+//                for (VirtualMachineResponse vm : vms) {
+//                    virtualMachineService.recreate(vm.getId());
+//                }
+//            }
+//        }
+//    }
 }

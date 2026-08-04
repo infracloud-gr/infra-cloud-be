@@ -8,7 +8,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.entity.Port;
@@ -16,7 +15,10 @@ import site.viosmash.infra.entity.Router;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.Subnet;
 import site.viosmash.infra.mq.event.NatEvent;
-import site.viosmash.infra.repository.*;
+import site.viosmash.infra.repository.PortRepository;
+import site.viosmash.infra.repository.RouterRepository;
+import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.repository.SubnetRepository;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.*;
@@ -29,8 +31,6 @@ import java.util.UUID;
 @Component
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class NatListener {
-
-    NetworkRepository networkRepository;
 
     ServerRepository serverRepository;
 
@@ -45,8 +45,8 @@ public class NatListener {
     Util util;
 
     @Async("taskExecutor")
-    @TransactionalEventListener
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @EventListener
+    @Transactional
     public void listen(NatEvent event) throws UnknownHostException {
 
         Server server = serverRepository.findAllByKeyword(ServerType.ROUTER.getValue(), null, Status.ACTIVE.getValue())
@@ -115,9 +115,15 @@ public class NatListener {
 
     private void apply(Server server, Router router, Port natPort, Subnet subnet) {
         String ip = natPort.getIp() + "/" + subnet.getCidr().split("/")[1];
+        String gateway = subnet.getGatewayIp() + "/" + subnet.getCidr().split("/")[1];
 
         String commands = String.format("""
                         ovs-vsctl br-exists %5$s >/dev/null 2>&1 || ovs-vsctl add-br %5$s
+                        
+                        ip link set %5$s up
+                        
+                        # Add gateway IP only if it doesn't already exist
+                        ip addr show dev %5$s | grep -qw "%7$s" || ip addr add %7$s dev %5$s
                         
                         # Create veth pair if it doesn't exist
                         ip link show %1$s >/dev/null 2>&1 || \
@@ -159,7 +165,8 @@ public class NatListener {
                 router.getInstanceName(),            // %3$s namespace
                 ip,                                 // %4$s IP/CIDR
                 Constant.NAT_OVS_NETWORK,           // %5$s OVS bridge
-                subnet.getGatewayIp()               // %6$s gateway
+                subnet.getGatewayIp(),              // %6$s gateway
+                gateway
         );
 
         sshService.executeCommand(util.copy(server, Node.class), commands);

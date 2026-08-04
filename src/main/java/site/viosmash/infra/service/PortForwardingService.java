@@ -9,13 +9,13 @@ import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.PortForwardingRequest;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
-import site.viosmash.infra.entity.*;
+import site.viosmash.infra.entity.Port;
+import site.viosmash.infra.entity.PortForwarding;
+import site.viosmash.infra.entity.Router;
+import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.Constant;
-import site.viosmash.infra.util.enums.DeviceType;
-import site.viosmash.infra.util.enums.PortType;
-import site.viosmash.infra.util.enums.Status;
+import site.viosmash.infra.util.enums.*;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,6 +38,8 @@ public class PortForwardingService {
 
     @Getter
     private final RouterRepository routerRepository;
+
+    private final ServerRepository serverRepository;
 
     private final Util util;
 
@@ -77,15 +79,32 @@ public class PortForwardingService {
                         DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue(), null, null)
                 .orElseThrow(() -> new IllegalArgumentException("Nat chưa được cài đặt, vui lòng cài đặt trước"));
 
+        Server externalRouter = this.serverRepository.findAllByKeyword(ServerType.ROUTER.getValue(), null, Status.ACTIVE.getValue())
+                .stream()
+                .findAny()
+                .orElseThrow(() -> new IllegalArgumentException("not found external router"));
+
+        String command = String.format("""
+                        iptables -t nat -D PREROUTING -p tcp --dport %1$d -j DNAT --to-destination %2$s:%1$d 2>/dev/null
+                        iptables -D FORWARD -p tcp -d %2$s --dport %1$d -j ACCEPT 2>/dev/null
+                        
+                        # Thêm rule mới
+                        iptables -t nat -A PREROUTING -p tcp --dport %1$d -j DNAT --to-destination %2$s:%1$d
+                        iptables -A FORWARD -p tcp -d %2$s --dport %1$d -j ACCEPT
+                        iptables -t nat -C POSTROUTING -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -j MASQUERADE
+                        """,
+                portForwarding.getServerPort(), vm.getComputeServer().getIp()
+        );
+
         String parameters = String.format(
-                "%d %d %s %s %s",
+                "%d %d %s %s %s %s",
                 req.getServerPort(),
                 req.getVmPort(),
                 router.getInstanceName(),
                 port.getIp(),
-                vm.getIp()
+                vm.getIp(),
+                vm.getComputeServer().getIp()
         );
-
 
         try {
             sshService.executeScript(
@@ -93,6 +112,9 @@ public class PortForwardingService {
                     localScriptStream,
                     parameters,
                     UUID.randomUUID() + "-create-port-forwarding.sh");
+
+            System.out.println("command: "+ command);
+            sshService.executeCommand(util.copy(externalRouter, Node.class), command);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

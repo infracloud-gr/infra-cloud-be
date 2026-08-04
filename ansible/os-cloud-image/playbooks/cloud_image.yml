@@ -20,9 +20,9 @@
 #        name: "{{ centos_cloud_image_name_7_0 }}"
 #        description: "CentOS 7 Cloud Image"
 
-#      - url: "{{ ubuntu_cloud_image_url_22_04 }}"
-#        name: "{{ ubuntu_cloud_image_name_22_04 }}"
-#        description: "Ubuntu 22.04 Cloud Image"
+      - url: "{{ ubuntu_cloud_image_url_22_04 }}"
+        name: "{{ ubuntu_cloud_image_name_22_04 }}"
+        description: "Ubuntu 22.04 Cloud Image"
 
 #      - url: "{{ ubuntu_cloud_image_url_24_04 }}"
 #        name: "{{ ubuntu_cloud_image_name_24_04 }}"

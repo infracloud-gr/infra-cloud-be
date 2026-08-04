@@ -2,15 +2,11 @@ package site.viosmash.infra.agent;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.entity.Network;
-import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.schedule.NetworkScheduleJob;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.enums.Constant;
-import site.viosmash.infra.util.enums.ServerType;
-import site.viosmash.infra.util.enums.Status;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,11 +19,9 @@ public class NetworkAgentService {
 
     private final SshService sshService;
 
-    public void createNetwork(Node node, Network network) {
+    public boolean createNetwork(Node node, Network network) {
         String scriptPath = Constant.OVS_LIBVIRT_SCRIPT;
-        InputStream scriptStream = NetworkScheduleJob.class
-                .getClassLoader()
-                .getResourceAsStream(scriptPath);
+        InputStream scriptStream = NetworkScheduleJob.class.getClassLoader().getResourceAsStream(scriptPath);
 
         if (scriptStream == null) {
             throw new IllegalStateException("Cannot find script: " + scriptPath);
@@ -36,10 +30,17 @@ public class NetworkAgentService {
         String params = String.format("%s %s", network.getOvsName(), network.getLibvirtNetworkName());
 
         try {
-            sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");
+            String result = sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");
+
+            log.info("[NetworkAgentServer][createNetwork] network={} node={} result={}", network.getName(), node.getIp(), result);
+            return true;
         } catch (IOException e) {
-            log.error("[error][NetworkAgentServer][createNetwork]: failed to setup network: {} {}", e.getMessage(), network);
+            log.error("[NetworkAgentServer][createNetwork] Failed to setup network {} on node {}", network.getName(), node.getIp(), e);
+        } catch (Exception e) {
+            log.error("[NetworkAgentServer][createNetwork] Unexpected error while setting up network {} on node {}", network.getName(), node.getIp(), e);
         }
+
+        return false;
     }
 
     public String removeRouter(Node node, List<String> ovsPeerInterfaces, String name) {
@@ -55,24 +56,51 @@ public class NetworkAgentService {
 
     public String attachPortRouter(Node node, String iface1, String mac1, String iface2, String routerName, String ipCidr, int vlanId, String ovsName) {
         String commands = String.format("""
-                            ovs-vsctl del-port %s > /dev/null 2>&1
-                            ip link delete %s > /dev/null 2>&1
-                            ip link add %s type veth peer name %s > /dev/null 2>&1
+                        # Already configured
+                        ip netns add %4$s 2>/dev/null || true
+                        ovs-vsctl --may-exist add-br %7$s
                         
-                            ip link set dev %s address %s > /dev/null 2>&1
+                        if ip netns exec %4$s ip link show %1$s >/dev/null 2>&1 \
+                            && ovs-vsctl port-to-br %3$s >/dev/null 2>&1; then
+                            exit 0
+                        fi
                         
-                            ip link set %s netns %s > /dev/null 2>&1
-                            ip netns exec %s ip link set %s up > /dev/null 2>&1
+                        # Cleanup old resources
+                        ovs-vsctl --if-exists del-port %7$s %3$s >/dev/null 2>&1
                         
-                            ip link set %s up > /dev/null 2>&1
-                            ovs-vsctl add-port %s %s tag=%d > /dev/null 2>&1
-                            ip netns exec %s ip addr add %s dev %s > /dev/null 2>&1
+                        # Delete namespace end (this also removes the peer if it exists)
+                        ip netns exec %4$s ip link delete %1$s >/dev/null 2>&1 || true
+                        
+                        # Delete any remaining host end
+                        ip link delete %3$s >/dev/null 2>&1 || true
+                        
+                        # Create veth pair
+                        ip link add %1$s type veth peer name %3$s
+                        
+                        # Configure MAC before moving to namespace
+                        ip link set dev %1$s address %2$s
+                        
+                        # Move namespace end
+                        ip link set %1$s netns %4$s
+                        
+                        # Bring up namespace interface
+                        ip netns exec %4$s ip link set %1$s up
+                        ip netns exec %4$s ip addr add %5$s dev %1$s
+                        
+                        # Bring up host interface
+                        ip link set %3$s up
+                        
+                        # Attach to OVS bridge with VLAN tag
+                        ovs-vsctl --may-exist add-port %7$s %3$s tag=%6$d
                         """,
-                iface2, iface1, iface1, iface2,
-                iface1, mac1, iface1, routerName,
-                routerName, iface1, iface2,
-                ovsName, iface2, vlanId,
-                routerName, ipCidr, iface1);
+                iface1,     // %1$s
+                mac1,       // %2$s
+                iface2,     // %3$s
+                routerName, // %4$s
+                ipCidr,     // %5$s
+                vlanId,     // %6$d
+                ovsName     // %7$s
+        );
 
         return sshService.executeCommand(node, commands);
     }

@@ -34,8 +34,7 @@ public class VncController {
             log.info("Find compute server: {}", ip);
             resp.setHeader("X-Compute-Target", ip + ":6080");
             return ResponseEntity.ok().build();
-        }
-        catch (Exception e) {
+        } catch (Exception e) {
             return ResponseEntity.status(403).build();
         }
     }

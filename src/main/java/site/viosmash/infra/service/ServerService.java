@@ -4,29 +4,18 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import site.viosmash.infra.agent.Node;
-import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.dto.request.ServerCreateRequest;
 import site.viosmash.infra.dto.request.ServerUpdateRequest;
 import site.viosmash.infra.dto.response.ServerResponse;
-import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.SSHKey;
 import site.viosmash.infra.entity.Server;
-import site.viosmash.infra.entity.VirtualMachine;
+import site.viosmash.infra.mq.event.RouterRestoringEvent;
 import site.viosmash.infra.repository.SSHKeyRepository;
 import site.viosmash.infra.repository.ServerRepository;
-import site.viosmash.infra.repository.VirtualMachineRepository;
-import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.ServerType;
-import site.viosmash.infra.util.enums.Status;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -38,11 +27,7 @@ public class ServerService {
 
     SSHKeyRepository sshKeyRepository;
 
-    VirtualMachineAgent virtualMachineAgent;
-
-    VirtualMachineRepository virtualMachineRepository;
-
-    Util util;
+    ApplicationContext context;
 
     public void create(ServerCreateRequest req) {
         Server server = new Server();
@@ -136,5 +121,9 @@ public class ServerService {
 
     public Server getById(String id) {
         return this.serverRepository.findById(id, null).orElse(null);
+    }
+
+    public void refresh() {
+        context.publishEvent(new RouterRestoringEvent());
     }
 }

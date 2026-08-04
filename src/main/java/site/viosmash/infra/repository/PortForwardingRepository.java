@@ -7,9 +7,18 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import site.viosmash.infra.entity.PortForwarding;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface PortForwardingRepository extends JpaRepository<PortForwarding, String> {
+
+    @Query("""
+        SELECT p
+        FROM PortForwarding p
+        WHERE p.routerId = :routerId
+            AND p.status = 1
+    """)
+    List<PortForwarding> findAllByRouterId(String routerId);
 
     @Query("""
         SELECT p

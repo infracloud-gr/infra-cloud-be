@@ -39,6 +39,8 @@ public interface Constant {
     //Script
     String PORT_FORWARDING_SCRIPT = "scripts/port-forwarding.sh";
 
+    String PORT_FORWARDING_ROUTER_SCRIPT = "scripts/port-forwarding-router.sh";
+
     String PORT_FORWARDING_DELETE_SCRIPT = "scripts/port-forwarding-delete.sh";
 
     String VM_CREATE_UBUNTU_SCRIPT = "scripts/create-ubuntu-instance-vm.sh";

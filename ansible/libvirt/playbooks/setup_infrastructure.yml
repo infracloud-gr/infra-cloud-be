@@ -1,6 +1,6 @@
 ---
 - name: Setup Compute Server Infrastructure (Libvirt, OVS, noVNC)
-  hosts: compute_nodes
+  hosts: compute_nodes, router_nodes
   become: yes
   environment:
     DEBIAN_FRONTEND: noninteractive

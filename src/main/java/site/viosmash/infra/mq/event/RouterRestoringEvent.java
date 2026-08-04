@@ -1,0 +1,7 @@
+package site.viosmash.infra.mq.event;
+
+import lombok.Data;
+
+@Data
+public class RouterRestoringEvent {
+}

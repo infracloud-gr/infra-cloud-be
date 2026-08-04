@@ -51,4 +51,10 @@ public class ServerController {
         serverService.delete(id);
         return ResponseEntity.ok(CommonResult.success(null));
     }
+
+    @PostMapping("/v1/refresh")
+    public ResponseEntity<CommonResult<?>> refresh() {
+        this.serverService.refresh();
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
 }

@@ -27,4 +27,10 @@ public class PortForwarding extends BaseEntity {
 
     @Column(name = "router_port_id")
     private String routerPortId;
+
+    @Column(name = "is_http")
+    private Boolean isHttp;
+
+    @Column(name = "prefix_domain")
+    private String prefixDomain;
 }

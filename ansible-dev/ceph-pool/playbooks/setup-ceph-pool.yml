@@ -1,0 +1,153 @@
+---
+# =============================================================================
+# Playbook: setup-ceph-pool.yml
+# Creates the VM pool (ceph_pool_name) and the Volume pool (ceph_volume_pool_name),
+# enables the rbd application, initialises each pool, and provisions Libvirt auth.
+# Variables are resolved from the central inventory [all:vars].
+# =============================================================================
+- name: Setup Ceph Pools and Auth
+  hosts: ceph_primary
+  become: yes
+  tasks:
+
+    # ── Discover existing pools once ─────────────────────────────────────────
+    - name: List existing Ceph pools
+      command: cephadm shell -- ceph osd pool ls
+      register: pool_ls
+      changed_when: false
+
+    # ── Phase 1: VM Pool ({{ ceph_pool_name }}) ───────────────────────────────
+    - name: Create VM pool
+      command: cephadm shell -- ceph osd pool create {{ ceph_pool_name }} {{ ceph_pool_pgs }}
+      when: ceph_pool_name not in pool_ls.stdout
+
+    - name: Enable rbd application for VM pool
+      command: cephadm shell -- ceph osd pool application enable {{ ceph_pool_name }} rbd
+      when: ceph_pool_name not in pool_ls.stdout
+
+    - name: Initialize rbd on VM pool
+      command: cephadm shell -- rbd pool init {{ ceph_pool_name }}
+      when: ceph_pool_name not in pool_ls.stdout
+
+    # ── Phase 2: Volume Pool ({{ ceph_volume_pool_name }}) ───────────────────
+    - name: Create Volume pool
+      command: cephadm shell -- ceph osd pool create {{ ceph_volume_pool_name }} {{ ceph_volume_pool_pgs }}
+      when: ceph_volume_pool_name not in pool_ls.stdout
+
+    - name: Enable rbd application for Volume pool
+      command: cephadm shell -- ceph osd pool application enable {{ ceph_volume_pool_name }} rbd
+      when: ceph_volume_pool_name not in pool_ls.stdout
+
+    - name: Initialize rbd on Volume pool
+      command: cephadm shell -- rbd pool init {{ ceph_volume_pool_name }}
+      when: ceph_volume_pool_name not in pool_ls.stdout
+
+    # ── Auth: Libvirt client key (covers both pools) ─────────────────────────
+    - name: Create libvirt client auth (both pools)
+      command: >
+        cephadm shell -- ceph auth get-or-create client.libvirt
+        mon 'profile rbd'
+        osd 'profile rbd pool={{ ceph_pool_name }}, profile rbd pool={{ ceph_volume_pool_name }}'
+      register: auth_create
+      changed_when: "'added key' in auth_create.stdout"
+
+    # ── Phase 3: Create Cloud Image Templates in VM Pool ─────────────────────
+    - name: Define all OS templates
+      set_fact:
+        ceph_templates:
+#          - { src: "{{ debian_cloud_image_name_11 }}", dest: "{{ ceph_template_image_debian_11 }}" }
+#          - { src: "{{ debian_cloud_image_name_12 }}", dest: "{{ ceph_template_image_debian_12 }}" }
+          # - { src: "{{ ubuntu_cloud_image_name_22_04 }}", dest: "{{ ceph_template_image_ubuntu_22_04 }}" }
+#          - { src: "{{ ubuntu_cloud_image_name_24_04 }}", dest: "{{ ceph_template_image_ubuntu_24_04 }}" }
+#          - { src: "{{ centos_cloud_image_name_7_0 }}", dest: "{{ ceph_template_image_centos_7 }}" }
+#          - { src: "{{ centos_cloud_image_name_8 }}", dest: "{{ ceph_template_image_centos_8 }}" }
+
+    - name: List existing RBD images in VM pool
+      command: cephadm shell -- rbd ls {{ ceph_pool_name }}
+      register: rbd_ls_vm_pool
+      changed_when: false
+
+    - name: Convert and upload cloud images to VM pool as RBD templates
+      command: >
+        qemu-img convert -f qcow2 -O raw
+        /var/lib/libvirt/images/{{ item.src }}
+        rbd:{{ ceph_pool_name }}/{{ item.dest }}
+      loop: "{{ ceph_templates }}"
+      when: item.dest not in rbd_ls_vm_pool.stdout
+
+    - name: Create golden snapshot for each template
+      shell: |
+        cephadm shell -- rbd snap ls {{ ceph_pool_name }}/{{ item.dest }} | grep -qw golden || { cephadm shell -- rbd snap create {{ ceph_pool_name }}/{{ item.dest }}@golden; echo "changed"; }
+      loop: "{{ ceph_templates }}"
+      register: snap_create
+      changed_when: "'changed' in snap_create.stdout"
+
+    - name: Protect golden snapshot for each template
+      shell: |
+        OUTPUT=$(cephadm shell -- rbd snap protect {{ ceph_pool_name }}/{{ item.dest }}@golden 2>&1)
+        if [ $? -ne 0 ]; then
+          if echo "$OUTPUT" | grep -qE 'already protected|Device or resource busy'; then
+            exit 0
+          else
+            echo "$OUTPUT" >&2
+            exit 1
+          fi
+        fi
+        echo "changed"
+      loop: "{{ ceph_templates }}"
+      register: snap_protect
+      changed_when: "'changed' in snap_protect.stdout"
+
+- name: Install Ceph Client Dependencies on Secondary and Compute Nodes
+  hosts: ceph_secondary
+  become: yes
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    NEEDRESTART_MODE: a
+    NEEDRESTART_SUSPEND: 1
+  tasks:
+    - name: Ensure needrestart configuration directory exists
+      file:
+        path: /etc/needrestart/conf.d
+        state: directory
+        mode: '0755'
+      ignore_errors: yes
+
+    - name: Disable interactive needrestart prompts permanently
+      copy:
+        dest: /etc/needrestart/conf.d/99-disable-prompt.conf
+        content: |
+          # Disable interactive needrestart prompts (managed by Ansible)
+          $nrconf{restart} = 'a';
+        mode: '0644'
+      ignore_errors: yes
+
+    - name: Clear stuck apt locks and recover interrupted dpkg transactions
+      shell: |
+        for i in $(seq 1 10); do
+          if pgrep -x "apt|apt-get|dpkg|needrestart|debconf" >/dev/null 2>&1 || \
+             fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then
+            sleep 1
+          else
+            break
+          fi
+        done
+        if pgrep -x "apt|apt-get|dpkg|needrestart|debconf" >/dev/null 2>&1 || \
+           fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then
+          pkill -9 -x "apt|apt-get|dpkg|needrestart|debconf" 2>/dev/null || true
+          killall -9 apt apt-get dpkg needrestart debconf 2>/dev/null || true
+          rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock
+        fi
+        if ! pgrep -x "apt|apt-get|dpkg" >/dev/null 2>&1; then
+          rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock
+        fi
+        dpkg --configure -a --force-confdef --force-confold
+      changed_when: false
+      failed_when: false
+
+    - name: Update apt cache and install ceph-common
+      apt:
+        name: ceph-common
+        state: present
+        update_cache: yes
+        dpkg_options: 'force-confdef,force-confold'

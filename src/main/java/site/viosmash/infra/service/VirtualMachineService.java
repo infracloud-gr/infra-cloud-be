@@ -75,15 +75,16 @@ public class VirtualMachineService {
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
                 .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
 
-        Server computeServer = serverRepository.findBestComputeServer(
-                flavor.getVcpu(),
-                flavor.getRam(),
-                flavor.getRootDisk()
-        );
-
-        if (computeServer == null || computeServer.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || computeServer.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold()) {
-            throw new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo");
-        }
+        Server computeServer = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue())
+                .stream()
+                .filter(server -> {
+                    return server.getCpuRemaining() >= flavor.getVcpu()
+                            && server.getRamRemaining() >= flavor.getRam()
+                            && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMaxThreshold()
+                            && server.getRamUsagePercent() <= rebalanceConfig.getRamMaxThreshold();
+                })
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo"));
 
         VirtualMachine virtualMachine = new VirtualMachine()
                 .setName(Arrays.stream(Optional.of(req.getName()).orElse(UUID.randomUUID().toString()).split("\\s+")).collect(Collectors.joining("-")))
@@ -166,19 +167,22 @@ public class VirtualMachineService {
         context.publishEvent(event);
     }
 
+    @Transactional
     public void recreate(String id) {
         VirtualMachine vm = this.virtualMachineRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo"));
 
-        Server computeServer = serverRepository.findBestComputeServer(
-                vm.getVcpu(),
-                vm.getRam(),
-                vm.getRootDisk()
-        );
+        Server computeServer = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue())
+                .stream()
+                .filter(server -> {
+                    return server.getCpuRemaining() >= vm.getVcpu()
+                            && server.getRamRemaining() >= vm.getRam()
+                            && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMaxThreshold()
+                            && server.getRamUsagePercent() <= rebalanceConfig.getRamMaxThreshold();
+                })
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo"));
 
-        if (computeServer == null) {
-            throw new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo");
-        }
         vm.setServerId(computeServer.getId());
 
         Port port = portService.getPortRepository().findOneByKeyword(

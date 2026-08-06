@@ -67,19 +67,6 @@ public interface ServerRepository extends JpaRepository<Server, String> {
     """)
     Optional<ServerResponse> findOneByIdAndStatus(String id, Integer status);
 
-    @Query("""
-        SELECT c
-        FROM Server c
-        WHERE c.status = 1
-            AND (c.cpu - c.usedCpu) >= :cpu
-            AND (c.ram - c.usedRam) >= :ram
-            AND (c.rootDisk - c.usedDisk) >= :disk
-            AND c.type = 0
-        ORDER BY (c.cpu - c.usedCpu + c.ram - c.usedRam + c.rootDisk - c.usedDisk) DESC
-        LIMIT 1
-    """)
-    Server findBestComputeServer(@Param("cpu") int cpu, @Param("ram") float ram, float disk);
-
     @Query(value = """
         SELECT
             SUM(CASE WHEN s.status = 1 THEN 1 ELSE 0 END),

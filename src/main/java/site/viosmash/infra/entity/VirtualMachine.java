@@ -45,6 +45,9 @@ public class VirtualMachine extends BaseEntity {
     @Column(name = "ssh_id")
     private String sshId;
 
+    @Column(name = "need_migrate")
+    private Boolean needMigrate = Boolean.FALSE;
+
     public String getImage() {
         return Constant.CEPH_VM_POOL + "/" + getId();
     }

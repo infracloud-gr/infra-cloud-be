@@ -13,16 +13,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.config.RebalanceConfig;
-import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
-import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
@@ -45,6 +43,8 @@ public class ServerSchedule {
     @NonFinal
     @Resource
     RebalanceConfig rebalanceConfig;
+
+    VirtualMachineService virtualMachineService;
 
     Util util;
 
@@ -227,25 +227,20 @@ public class ServerSchedule {
         return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
     }
 
-//    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
-//    public void checkServerThenMigrateVm() {
-//        List<Server> servers = this.serverRepository.findAllByKeyword(
-//                ServerType.COMPUTE.getValue(),
-//                null,
-//                null
-//        );
-//
-//        boolean containsValidServer = servers.stream().anyMatch(server -> {
-//            return server.getStatus() == 1 || server.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold() || server.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold();
-//        });
-//
-//        for (Server server : servers) {
-//            if (containsValidServer) {
-//                List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
-//                for (VirtualMachineResponse vm : vms) {
-//                    virtualMachineService.recreate(vm.getId());
-//                }
-//            }
-//        }
-//    }
+    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
+    public void migrateVmIfHasNeedMigrateStatus() {
+        List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.INACTIVE.getValue());
+
+        for (Server server : servers) {
+            List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
+            if (servers.isEmpty()) return;
+            if (vms.isEmpty()) continue;
+
+            try {
+                virtualMachineService.recreate(vms.get(0).getId());
+            } catch (Exception ex) {
+                log.debug("Có exception khi migrate vm: {}", ex.getMessage());
+            }
+        }
+    }
 }

@@ -4,15 +4,12 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import site.viosmash.infra.agent.Node;
-import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Metric;
 import site.viosmash.infra.entity.Server;
@@ -38,25 +35,24 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class MetricCollectorJob {
 
-    private final SshService sshService;
+    SshService sshService;
 
-    private final VirtualMachineRepository virtualMachineRepository;
+    VirtualMachineRepository virtualMachineRepository;
 
-    private final ServerRepository serverRepository;
+    ServerRepository serverRepository;
 
-    private final Util util;
+    Util util;
 
-    private final MetricService metricService;
+    MetricService metricService;
 
-    private final ObjectMapper objectMapper;
+    ObjectMapper objectMapper;
 
-    private final CacheCpuSnapshot CACHE_CPU_SNAPSHOT = new CacheCpuSnapshot();
+    CacheCpuSnapshot CACHE_CPU_SNAPSHOT = new CacheCpuSnapshot();
 
-    private final RebalanceConfig config;
-
-    @Scheduled(fixedDelay = 60_000)
+    @Scheduled(fixedDelay = 30_000)
     public void collectVirtualMachine() {
         try {
             List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(Status.ACTIVE.getValue(), Status.ACTIVE.getValue(), null);
@@ -70,7 +66,7 @@ public class MetricCollectorJob {
         }
     }
 
-    @Scheduled(fixedDelay = 60_000)
+    @Scheduled(fixedDelay = 30_000)
     public void collectServer() {
         List<Server> servers = this.serverRepository.findAllByKeyword(null, null, Status.ACTIVE.getValue());
         for (Server server : servers) {

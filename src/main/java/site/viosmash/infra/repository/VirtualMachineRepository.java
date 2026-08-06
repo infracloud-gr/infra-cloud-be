@@ -3,6 +3,7 @@ package site.viosmash.infra.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.StatisticCount;
@@ -16,12 +17,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id,
-            vm.code,
-            vm.name,
-            vm.ip,
-            vm.status,
-            vm.createdAt
+            vm.id, vm.code, vm.name, vm.ip, vm.status, vm.createdAt
         )
         FROM VirtualMachine vm
         WHERE LOWER(vm.name) LIKE :keyword
@@ -74,7 +70,6 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
         FROM virtual_machine vm
     """, nativeQuery = true)
     StatisticCount countVm();
-
 
     @Query(value = """
         SELECT

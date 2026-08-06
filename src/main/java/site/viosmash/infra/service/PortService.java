@@ -141,7 +141,6 @@ public class PortService {
                 .portId(port.getId())
                 .routerName(router.getInstanceName())
                 .ovsNetworkName(network.getOvsName())
-                .vlanId(subnet.getVlanId())
                 .ipCidr(String.format("%s/%s", subnet.getGatewayIp(), prefixSubnet))
                 .build();
         context.publishEvent(event);
@@ -206,7 +205,6 @@ public class PortService {
                     iface, mac, "ovs-" + iface,
                     router.getInstanceName(),
                     String.format("%s/%s", subnet.getGatewayIp(), prefixSubnet),
-                    subnet.getVlanId(),
                     subnet.getNetworkOvs()
             );
         }
@@ -287,7 +285,6 @@ public class PortService {
                 .portId(newPort.getId())
                 .libvirtNetworkName(network.getLibvirtNetworkName())
                 .ovsNetworkName(network.getOvsName())
-                .vlanId(attachSubnet.getVlanId())
                 .routerName(router.getInstanceName())
                 .build();
         context.publishEvent(event);

@@ -17,16 +17,17 @@ public class SubnetService {
     private final SubnetRepository subnetRepository;
 
     public Subnet create(SubnetCreateRequest req) {
-        Subnet s = this.subnetRepository
-                .findByNetworkIdAndVlanId(req.getVlanId(), req.getNetworkId())
-                .filter(r -> !r.getCidr().trim().equals(req.getCidr().trim()))
-                .orElse(null);
-        if (s != null) {
-            throw new IllegalArgumentException("VlanId hoặc Cidr đã tồn tại trong network này.");
+        String subnetHost = req.getCidr().split("/")[0];
+        boolean exists = this.subnetRepository
+                .findByNetworkId(req.getNetworkId())
+                .stream()
+                .anyMatch(r -> r.getCidr().startsWith(subnetHost + "/"));
+        if (exists) {
+            throw new IllegalArgumentException("Subnet host đã tồn tại trong network này.");
         }
 
         Subnet subnet = new Subnet().setName(req.getName())
-                .setCidr(req.getCidr()).setVlanId(req.getVlanId())
+                .setCidr(req.getCidr())
                 .setEndIp(req.getEndIp()).setGatewayIp(req.getGatewayIp())
                 .setNetworkId(req.getNetworkId()).setDnsNameServers(req.getDnsNameServers())
                 .setStartIp(req.getStartIp());

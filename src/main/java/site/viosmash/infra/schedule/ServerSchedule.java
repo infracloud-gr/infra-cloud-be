@@ -42,8 +42,6 @@ public class ServerSchedule {
 
     VirtualMachineRepository virtualMachineRepository;
 
-    PortRepository portApi;
-
     @NonFinal
     @Resource
     RebalanceConfig rebalanceConfig;
@@ -51,40 +49,6 @@ public class ServerSchedule {
     Util util;
 
     ApplicationContext context;
-
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
-    public void checkVlanPort() {
-        List<VirtualMachineResponse> vms = virtualMachineRepository.findAllByKeyword(
-                Status.ACTIVE.getValue(),
-                Status.ACTIVE.getValue(),
-                null
-        );
-        for (VirtualMachineResponse vm : vms) {
-            if (vm.getComputeServer().getStatus() == Status.INACTIVE.getValue()) return;
-            List<PortResponse> ports = portApi.findAllByKeyword(vm.getId(), DeviceType.VM_INSTANCE.getValue(), null);
-            for (PortResponse port : ports) {
-                sshService.executeCommand(
-                        util.copy(vm.getComputeServer(), Node.class),
-                        String.format("""
-                                        OVS_PORT_NAME=$(sudo virsh domiflist %s | awk -v mac="%s" '$5==mac {print $1}')
-                                        
-                                        if [ -n "$OVS_PORT_NAME" ]; then
-                                            CURRENT_TAG=$(sudo ovs-vsctl get port "$OVS_PORT_NAME" tag 2>/dev/null)
-                                        
-                                            if [ "$CURRENT_TAG" != "%d" ]; then
-                                                sudo ovs-vsctl set port "$OVS_PORT_NAME" tag=%d
-                                            fi
-                                        fi
-                                        """,
-                                vm.getId(),
-                                port.getMacAddress(),
-                                port.getVlanId(),
-                                port.getVlanId()
-                        )
-                );
-            }
-        }
-    }
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
     public void updateVncToken() {

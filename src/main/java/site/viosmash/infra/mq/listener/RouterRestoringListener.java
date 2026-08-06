@@ -67,7 +67,6 @@ public class RouterRestoringListener {
                         port.getIface(), port.getMacAddress(), "ovs-" + port.getIface(),
                         router.getInstanceName(),
                         String.format("%s/%s", port.getGateway(), prefixSubnet),
-                        port.getVlanId(),
                         port.getNetworkOvsName()
                 );
             }

@@ -63,14 +63,13 @@ VM_MAC=$7
 VM_IP=$8
 VM_GATEWAY=${9}
 VM_DNS=${10}
-VM_VLAN=${11}
-VM_LIBVIRT_NETWORK=${12}
-VM_DISK_SIZE=${13}
-OS_VARIANT=${14}
-CIDR=${15}
-VM_TEMPLATE=${16}
-SSH_PUBLIC_KEY=${17}   # accepted but cloud-init section below uses it optionally
-CEPH_MONITORS=${18}    # e.g. "103.82.20.29:6789" or "host1:6789,host2:6789"
+VM_LIBVIRT_NETWORK=${11}
+VM_DISK_SIZE=${12}
+OS_VARIANT=${13}
+CIDR=${14}
+VM_TEMPLATE=${15}
+SSH_PUBLIC_KEY=${16}   # accepted but cloud-init section below uses it optionally
+CEPH_MONITORS=${17}    # e.g. "103.82.20.29:6789" or "host1:6789,host2:6789"
 
 # Libvirt Ceph secret UUID — must match the secret registered on this host
 # (see setup-libvirt-ceph-secret.yml Ansible playbook)
@@ -298,13 +297,13 @@ sudo virsh start "$VM_ID"
 sleep 3
 
 OVS_PORT_NAME=$(sudo virsh domiflist "$VM_ID" | awk -v mac="$VM_MAC" '$5==mac {print $1}')
-sudo ovs-vsctl set port "$OVS_PORT_NAME" tag="$VM_VLAN"
+
 
 # =====================================================
 # Wait for guest to initialize
 # =====================================================
 
-sleep 60
+
 
 progress 100 "VM fully initialized"
 

@@ -19,7 +19,5 @@ public class VMInterfaceConfigRequest {
 
     private String gateway;
 
-    private int vlanId;
-
     private List<String> dnses;
 }

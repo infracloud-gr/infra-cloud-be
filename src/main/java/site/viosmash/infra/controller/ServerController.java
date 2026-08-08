@@ -52,7 +52,7 @@ public class ServerController {
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
-    @PostMapping("/v1/refresh")
+    @GetMapping("/v1/refresh")
     public ResponseEntity<CommonResult<?>> refresh() {
         this.serverService.refresh();
         return ResponseEntity.ok(CommonResult.success(null));

@@ -74,7 +74,7 @@ public class AttachPortListener {
     private void attachForRouter(Port port, AttachPortEvent event) {
         List<Server> computeServers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
         for (Server server : computeServers) {
-            networkAgentService.attachPortRouter(util.copy(server, Node.class), port.getIface(), port.getMacAddress(), "ovs-" + port.getIface(), event.getRouterName(), event.getIpCidr(), event.getVlanId(), event.getOvsNetworkName());
+            networkAgentService.attachPortRouter(util.copy(server, Node.class), port.getIface(), port.getMacAddress(), "ovs-" + port.getIface(), event.getRouterName(), event.getIpCidr(), event.getOvsNetworkName());
         }
         port.setStatus(Status.ACTIVE.getValue());
     }
@@ -88,7 +88,7 @@ public class AttachPortListener {
         if (!ports.isEmpty()) {
             for (PortResponse p : ports) {
                 if (p.getIp().equals(vm.getIp())) continue;
-                ifaceConfigs.add(new VMInterfaceConfigRequest().setIp(p.getIp()).setOvs(p.getNetworkOvsName()).setMac(p.getMacAddress()).setVlanId(p.getVlanId()).setGateway(p.getGateway()).setName(p.getIface()).setDnses(p.getDomainNameServers()));
+                ifaceConfigs.add(new VMInterfaceConfigRequest().setIp(p.getIp()).setOvs(p.getNetworkOvsName()).setMac(p.getMacAddress()).setGateway(p.getGateway()).setName(p.getIface()).setDnses(p.getDomainNameServers()));
             }
         }
 
@@ -105,10 +105,7 @@ public class AttachPortListener {
                   --model virtio \\
                   --mac %s \\
                   --config --live
-                
-                OVS_PORT=$(sudo virsh domiflist %s | awk '$5=="%s" {print $1}')
-                ovs-vsctl set port "$OVS_PORT" tag=%d
-                """, vm.getId(), event.getLibvirtNetworkName(), port.getMacAddress(), vm.getId(), port.getMacAddress(), event.getVlanId()));
+                """, vm.getId(), event.getLibvirtNetworkName(), port.getMacAddress()));
         builder.append(String.format("\nip netns exec %s rm -f /root/.ssh/known_hosts", event.getRouterName()));
 
         Node node = util.copy(vm.getComputeServer(), Node.class);

@@ -70,14 +70,13 @@ VM_MAC=$7
 VM_IP=$8
 VM_GATEWAY=${9}
 VM_DNS=${10}
-VM_VLAN=${11}
-VM_LIBVIRT_NETWORK=${12}
-VM_DISK_SIZE=${13}
-OS_VARIANT=${14}
-CIDR=${15}
-VM_TEMPLATE=${16}
-SSH_PUBLIC_KEY=${17}
-CEPH_MONITORS=${18}
+VM_LIBVIRT_NETWORK=${11}
+VM_DISK_SIZE=${12}
+OS_VARIANT=${13}
+CIDR=${14}
+VM_TEMPLATE=${15}
+SSH_PUBLIC_KEY=${16}
+CEPH_MONITORS=${17}
 
 CEPH_SECRET_UUID="022a5761-0954-4cef-b283-7bc194865dad"
 CEPH_POOL="vm-pool"
@@ -279,8 +278,8 @@ sudo virsh start "$VM_ID"
 
 sleep 3
 OVS_PORT_NAME=$(sudo virsh domiflist "$VM_ID" | awk -v mac="$VM_MAC" '$5==mac {print $1}')
-sudo ovs-vsctl set port "$OVS_PORT_NAME" tag="$VM_VLAN"
 
-sleep 60
+
+
 progress 100 "VM fully initialized"
 success "VM created successfully"

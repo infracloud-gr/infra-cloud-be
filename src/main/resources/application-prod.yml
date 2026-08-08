@@ -52,6 +52,7 @@ schedule:
 
 app:
   fe-base-url: ${APP_FE_BASE_URL}
+  domain: viosmash.site
 
 ## ── Ceph cluster settings ─────────────────────────────────────────────────────
 ## Set CEPH_MONITORS env var in production, e.g.: "host1:6789,host2:6789"

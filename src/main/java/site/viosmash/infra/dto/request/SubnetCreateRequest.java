@@ -30,8 +30,4 @@ public class SubnetCreateRequest {
     private String endIp;
 
     private String dnsNameServers;
-
-    @Min(value = 1, message = "VlanId must be at least 1")
-    @Max(value = 1400, message = "VlanId cannot exceed 1400")
-    private int vlanId;
 }

@@ -258,6 +258,45 @@ public class SshService {
         }
     }
 
+    public void copyFile(Node node, InputStream localScriptStream, String remoteFile) throws IOException {
+        JSch jsch = new JSch();
+        Session session = null;
+        ChannelExec channel = null;
+
+        Path tempFile = Files.createTempFile("setup-vm", ".sh");
+        Files.copy(localScriptStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
+        localScriptStream.close();
+
+        String localScript = tempFile.toAbsolutePath().toString();
+        String remoteScript = remoteFile;
+
+
+        try {
+            if (node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
+                jsch.addIdentity(node.getSshPrivateKey());
+            }
+            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            if (node.getPassword() != null) {
+                session.setPassword(node.getPassword());
+            }
+            Properties config = new Properties();
+            config.put("StrictHostKeyChecking", "no");
+            session.setConfig(config);
+
+            session.connect();
+
+            // ==== Copy script to remote ====
+            scpToRemote(session, localScript, remoteScript);
+            System.out.println("[+] Copied script to " + remoteScript);
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error("[Error][SshService][executeScript](nodeHost: {})", node.getIp());
+            throw new RuntimeException(e);
+        } finally {
+            if (channel != null) channel.disconnect();
+            if (session != null) session.disconnect();
+        }
+    }
 
     private static void scpToRemote(Session session, String localFile, String remoteFile) throws Exception {
         boolean ptimestamp = true;

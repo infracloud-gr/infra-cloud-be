@@ -34,8 +34,6 @@ public class PortResponse {
 
     private String gateway;
 
-    private int vlanId;
-
     private String cidr;
 
     private SubnetResponse subnet;
@@ -62,14 +60,13 @@ public class PortResponse {
         this.subnet = subnet;
     }
 
-    public PortResponse(String id, String iface, String networkId, String networkName, String macAddress, String ip, int vlanId, String gateway, String subnetId, String domainNameServers, String networkLibvirtName, Integer portType, String cidr, String subnetName, String networkOvsName, Integer status) {
+    public PortResponse(String id, String iface, String networkId, String networkName, String macAddress, String ip, String gateway, String subnetId, String domainNameServers, String networkLibvirtName, Integer portType, String cidr, String subnetName, String networkOvsName, Integer status) {
         this.id = id;
         this.iface = iface;
         this.networkId = networkId;
         this.networkName = networkName;
         this.macAddress = macAddress;
         this.ip = ip;
-        this.vlanId = vlanId;
         this.gateway = gateway;
         this.subnetId = subnetId;
         this.domainNameServers = domainNameServers == null ? List.of() : Arrays.stream(domainNameServers.split(",")).map(r -> r.trim()).toList();

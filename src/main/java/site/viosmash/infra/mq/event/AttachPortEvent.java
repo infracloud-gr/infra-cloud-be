@@ -16,6 +16,4 @@ public class AttachPortEvent {
     String routerName;
 
     String ipCidr;
-
-    int vlanId;
 }

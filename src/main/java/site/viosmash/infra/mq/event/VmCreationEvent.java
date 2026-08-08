@@ -29,8 +29,6 @@ public class VmCreationEvent {
 
     private String cidr;
 
-    private int vlanId;
-
     private String libvirtNetwork;
 
     private String gateway;

@@ -1,0 +1,174 @@
+---
+- name: Download and Install Cloud Images
+  hosts: ceph_primary
+  become: yes
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    NEEDRESTART_MODE: a
+    NEEDRESTART_SUSPEND: 1
+
+  vars:
+    libvirt_images_dir: /var/lib/libvirt/images
+    tmp_download_dir: /tmp/cloud-images
+
+    cloud_images:
+      - url: "{{ centos_cloud_image_url_8 }}"
+        name: "{{ centos_cloud_image_name_8 }}"
+        description: "CentOS 8 Cloud Image"
+
+#      - url: "{{ centos_cloud_image_url_7_0 }}"
+#        name: "{{ centos_cloud_image_name_7_0 }}"
+#        description: "CentOS 7 Cloud Image"
+
+      - url: "{{ ubuntu_cloud_image_url_22_04 }}"
+        name: "{{ ubuntu_cloud_image_name_22_04 }}"
+        description: "Ubuntu 22.04 Cloud Image"
+
+#      - url: "{{ ubuntu_cloud_image_url_24_04 }}"
+#        name: "{{ ubuntu_cloud_image_name_24_04 }}"
+#        description: "Ubuntu 24.04 Cloud Image"
+#
+#      - url: "{{ debian_cloud_image_url_12 }}"
+#        name: "{{ debian_cloud_image_name_12 }}"
+#        description: "Debian 12 Cloud Image"
+#
+#      - url: "{{ debian_cloud_image_url_11 }}"
+#        name: "{{ debian_cloud_image_name_11 }}"
+#        description: "Debian 11 Cloud Image"
+
+  tasks:
+    # ─── Prerequisites ───────────────────────────────────────────────────────────
+
+    - name: Ensure libvirt images directory exists
+      file:
+        path: "{{ libvirt_images_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Ensure temporary download directory exists
+      file:
+        path: "{{ tmp_download_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+    - name: Ensure needrestart configuration directory exists
+      file:
+        path: /etc/needrestart/conf.d
+        state: directory
+        mode: '0755'
+      ignore_errors: yes
+
+    - name: Disable interactive needrestart prompts permanently
+      copy:
+        dest: /etc/needrestart/conf.d/99-disable-prompt.conf
+        content: |
+          # Disable interactive needrestart prompts (managed by Ansible)
+          $nrconf{restart} = 'a';
+        mode: '0644'
+      ignore_errors: yes
+
+    - name: Clear stuck apt locks and recover interrupted dpkg transactions
+      shell: |
+        for i in $(seq 1 10); do
+          if pgrep -x "apt|apt-get|dpkg|needrestart|debconf" >/dev/null 2>&1 || \
+             fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then
+            sleep 1
+          else
+            break
+          fi
+        done
+        if pgrep -x "apt|apt-get|dpkg|needrestart|debconf" >/dev/null 2>&1 || \
+           fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then
+          pkill -9 -x "apt|apt-get|dpkg|needrestart|debconf" 2>/dev/null || true
+          killall -9 apt apt-get dpkg needrestart debconf 2>/dev/null || true
+          rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock
+        fi
+        if ! pgrep -x "apt|apt-get|dpkg" >/dev/null 2>&1; then
+          rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock
+        fi
+        dpkg --configure -a --force-confdef --force-confold
+      changed_when: false
+      failed_when: false
+
+    - name: Update apt cache and install required packages (wget, curl, qemu-utils)
+      apt:
+        name:
+          - wget
+          - curl
+          - qemu-utils
+        state: present
+        update_cache: yes
+        dpkg_options: 'force-confdef,force-confold'
+
+    # ─── Check which images are already installed ────────────────────────────────
+
+    - name: Check if cloud images already exist in libvirt directory
+      stat:
+        path: "{{ libvirt_images_dir }}/{{ item.name }}"
+      loop: "{{ cloud_images }}"
+      loop_control:
+        label: "{{ item.description }}"
+      register: existing_images
+
+    # ─── Download Cloud Images ───────────────────────────────────────────────────
+
+    - name: Download cloud images (skip if already present)
+      get_url:
+        url: "{{ item.item.url }}"
+        dest: "{{ tmp_download_dir }}/{{ item.item.name }}"
+        mode: '0644'
+        timeout: 3600
+        validate_certs: yes
+      loop: "{{ existing_images.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"
+      when: not item.stat.exists
+      register: download_results
+
+    # ─── Move & Rename to Destination ────────────────────────────────────────────
+
+    - name: Move renamed cloud images to libvirt images directory
+      copy:
+        src: "{{ tmp_download_dir }}/{{ item.item.name }}"
+        dest: "{{ libvirt_images_dir }}/{{ item.item.name }}"
+        remote_src: yes
+        owner: root
+        group: root
+        mode: '0644'
+      loop: "{{ existing_images.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"
+      when: not item.stat.exists
+
+    - name: Remove temporary downloaded files
+      file:
+        path: "{{ tmp_download_dir }}/{{ item.item.name }}"
+        state: absent
+      loop: "{{ existing_images.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"
+      when: not item.stat.exists
+
+    # ─── Verify Installation ─────────────────────────────────────────────────────
+
+    - name: Verify cloud images are present in libvirt directory
+      stat:
+        path: "{{ libvirt_images_dir }}/{{ item.name }}"
+      loop: "{{ cloud_images }}"
+      loop_control:
+        label: "{{ item.description }}"
+      register: verify_results
+
+    - name: Report cloud image installation status
+      debug:
+        msg: >-
+          {{ item.item.description }}:
+          {{ '✓ installed at ' + libvirt_images_dir + '/' + item.item.name
+             if item.stat.exists
+             else '✗ NOT FOUND — installation may have failed' }}
+      loop: "{{ verify_results.results }}"
+      loop_control:
+        label: "{{ item.item.description }}"

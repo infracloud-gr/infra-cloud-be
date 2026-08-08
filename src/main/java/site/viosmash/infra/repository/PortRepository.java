@@ -13,7 +13,7 @@ public interface PortRepository extends JpaRepository<Port, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.PortResponse(
-            p.id, p.iface, n.id, n.name, p.macAddress, p.ip, s.vlanId, s.gatewayIp,
+            p.id, p.iface, n.id, n.name, p.macAddress, p.ip, s.gatewayIp,
             s.id, s.dnsNameServers, CONCAT('libvirt-', n.code),
             p.portType, s.cidr, s.name, CONCAT('ovs-', n.code), p.status
         )

@@ -17,9 +17,6 @@ public class Subnet extends BaseEntity {
 
     private String name;
 
-    @Column(name = "vlan_id")
-    private Integer vlanId;
-
     @Column(name = "network_id")
     private String networkId;
 

@@ -1,0 +1,85 @@
+---
+- name: Resize Ceph OSD Storage
+  hosts: ceph_nodes
+  become: yes
+  vars:
+    new_size: "100G"
+  tasks:
+    - name: Resize image file for Ceph
+      command: truncate -s {{ new_size }} /var/lib/ceph-osd.img
+
+    - name: Find loop device for image
+      shell: "losetup -j /var/lib/ceph-osd.img | cut -d: -f1 | head -n 1"
+      register: existing_loop
+      changed_when: false
+      failed_when: existing_loop.stdout == ""
+
+    - name: Update loop device size
+      command: losetup -c {{ existing_loop.stdout }}
+      register: losetup_out
+      changed_when: false
+
+    - name: Resize Physical Volume
+      command: pvresize {{ existing_loop.stdout }}
+
+    - name: Resize Logical Volume
+      command: lvresize -l +100%FREE /dev/ceph-vg/ceph-lv
+
+    - name: Find OSD details
+      shell: >
+        {% raw %}
+        FSID=$(ls /var/lib/ceph/ | grep -E '^[0-9a-f]{8}-' | head -n 1)
+        if [ -z "$FSID" ]; then echo '{"found": false}'; exit 0; fi
+        for OSD_DIR in /var/lib/ceph/$FSID/osd.*; do
+            if [ -d "$OSD_DIR" ] && ls -l "$OSD_DIR/block" 2>/dev/null | grep -q ceph-lv; then
+                OSD_ID=$(basename "$OSD_DIR" | cut -d. -f2)
+                IMAGE=$(docker ps -a --filter "name=ceph-$FSID-osd.$OSD_ID" --format '{{.Image}}' | head -n 1)
+                if [ -z "$IMAGE" ]; then
+                    IMAGE=$(docker images | grep -E 'ceph/ceph|quay.io/ceph/ceph' | head -n 1 | awk '{print $1":"$2}')
+                fi
+                echo "{\"found\": true, \"fsid\": \"$FSID\", \"osd_id\": \"$OSD_ID\", \"image\": \"$IMAGE\"}"
+                exit 0
+            fi
+        done
+        echo '{"found": false}'
+        {% endraw %}
+      register: osd_info_json
+      changed_when: false
+
+    - name: Parse OSD Info
+      set_fact:
+        osd_info: "{{ osd_info_json.stdout | from_json }}"
+
+    - name: Expand BlueStore OSD
+      when: osd_info.found | bool
+      block:
+        - name: Set OSD noout
+          command: "cephadm shell -- ceph osd set noout"
+          run_once: true
+          delegate_to: "{{ groups['ceph_primary'][0] }}"
+          ignore_errors: true
+
+        - name: Stop OSD service
+          systemd:
+            name: "ceph-{{ osd_info.fsid }}@osd.{{ osd_info.osd_id }}.service"
+            state: stopped
+
+        - name: Run ceph-bluestore-tool bluefs-bdev-expand
+          command: >
+            docker run --rm --privileged
+            -v /var/lib/ceph:/var/lib/ceph:z
+            -v /dev:/dev
+            {{ osd_info.image }}
+            ceph-bluestore-tool bluefs-bdev-expand --path /var/lib/ceph/{{ osd_info.fsid }}/osd.{{ osd_info.osd_id }}
+          register: expand_output
+
+        - name: Start OSD service
+          systemd:
+            name: "ceph-{{ osd_info.fsid }}@osd.{{ osd_info.osd_id }}.service"
+            state: started
+
+        - name: Unset OSD noout
+          command: "cephadm shell -- ceph osd unset noout"
+          run_once: true
+          delegate_to: "{{ groups['ceph_primary'][0] }}"
+          ignore_errors: true

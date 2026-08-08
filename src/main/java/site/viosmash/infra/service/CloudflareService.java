@@ -44,7 +44,8 @@ public class CloudflareService {
                 return;
             }
             String endpoint = cloudflareApiUrl.endsWith("/") ? cloudflareApiUrl + "dns_records" : cloudflareApiUrl + "/dns_records";
-            callApi(endpoint, HttpMethod.POST, request);
+            Object o = callApi(endpoint, HttpMethod.POST, request);
+            log.info("data: {}", o);
         }
     }
 
@@ -82,13 +83,18 @@ public class CloudflareService {
         headers.add("Content-Type", "application/json");
         org.springframework.http.HttpEntity<Object> entity = new org.springframework.http.HttpEntity<>(body, headers);
 
-        if (method.equals(HttpMethod.GET)) {
-            return restTemplate.exchange(endpoint, method, entity, CloudflareWrapper.ResponseList.class).getBody();
-        } else if (method.equals(HttpMethod.POST)) {
-            return restTemplate.exchange(endpoint, method, entity, CloudflareWrapper.ResponseSingle.class).getBody();
-        } else if (method.equals(HttpMethod.DELETE)) {
-            return restTemplate.exchange(endpoint, method, entity, CloudflareWrapper.ResponseSingle.class).getBody();
+        try {
+            if (method.equals(HttpMethod.GET)) {
+                return restTemplate.exchange(endpoint, method, entity, CloudflareWrapper.ResponseList.class).getBody();
+            } else if (method.equals(HttpMethod.POST)) {
+                return restTemplate.exchange(endpoint, method, entity, CloudflareWrapper.ResponseSingle.class).getBody();
+            } else if (method.equals(HttpMethod.DELETE)) {
+                return restTemplate.exchange(endpoint, method, entity, CloudflareWrapper.ResponseSingle.class).getBody();
+            }
+            throw new IllegalArgumentException("Not support http method: " + method.name());
+        } catch (Exception ex) {
+           log.error("Error when call cloudflare api: {} - {} - {}", method, body, ex.getMessage());
+            throw ex;
         }
-        throw new IllegalArgumentException("Not support http method: " + method.name());
     }
 }

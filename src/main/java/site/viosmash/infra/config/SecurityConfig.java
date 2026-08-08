@@ -49,7 +49,8 @@ public class SecurityConfig {
                                     "/api/user/v1/activate",
                                     "/api/user/v1/reset-password",
                                     "/api/vnc/**",
-                                    "/uploads/**").permitAll()
+                                    "/uploads/**",
+                                    "/api/server/v1/refresh").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
                             .requestMatchers("/api/ticket/**",
                                     "/api/volume/**",

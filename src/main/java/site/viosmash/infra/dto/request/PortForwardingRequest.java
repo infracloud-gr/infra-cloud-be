@@ -11,8 +11,6 @@ public class PortForwardingRequest {
 
     private int serverPort;
 
-    private Integer status = 1;
-
     private Boolean isHttp;
 
     private String prefixDomain;

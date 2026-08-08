@@ -6,6 +6,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -27,6 +28,7 @@ import site.viosmash.infra.util.enums.*;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -117,14 +119,8 @@ public class PortForwardingListener {
         );
 
         try {
-            sshService.executeScript(
-                    util.copy(vm.getComputeServer(), Node.class),
-                    localScriptStream,
-                    parameters,
-                    UUID.randomUUID() + "-create-port-forwarding.sh");
-
             if (portForwarding.getIsHttp()) {
-                configNginx(util.copy(externalRouter, Node.class), portForwarding.getPrefixDomain(), port.getIp(), portForwarding.getServerPort());
+                configNginx(util.copy(externalRouter, Node.class), portForwarding.getPrefixDomain(), vm.getComputeServer().getIp(), portForwarding.getServerPort());
                 command = String.format("""
                         %s
                         
@@ -134,6 +130,11 @@ public class PortForwardingListener {
             }
 
             sshService.executeCommand(util.copy(externalRouter, Node.class), command);
+            sshService.executeScript(
+                    util.copy(vm.getComputeServer(), Node.class),
+                    localScriptStream,
+                    parameters,
+                    UUID.randomUUID() + "-create-port-forwarding.sh");
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -146,7 +147,10 @@ public class PortForwardingListener {
 
         if (portForwarding.getIsHttp()) {
             CloudflareRequest request = CloudflareRequest.builder()
+                    .ttl(1400)
+                    .type("A")
                     .content(externalRouter.getIp())
+                    .proxied(Boolean.FALSE)
                     .name(portForwarding.getPrefixDomain() + "." + appDomain)
                     .build();
             cloudflareService.createDomain(request);
@@ -156,11 +160,12 @@ public class PortForwardingListener {
     private void configNginx(Node node, String prefixDomain, String ip, int port) {
         String template = null;
         try {
-            template = Files.readString(Path.of("resource/templates/nginx.conf.tpl"));
+            ClassPathResource resource = new ClassPathResource("templates/nginx.conf.tpl");
+            template = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             String config = template
                     .replace("${DOMAIN}", prefixDomain)
-                    .replace("${ORIGIN_DOMAIN}", appDomain)
-                    .replace("${IP}", ip)
+                    .replace("${PARENT_DOMAIN}", appDomain)
+                    .replace("${VM_IP}", ip)
                     .replace("${PORT}", String.valueOf(port));
 
             Path path = Files.createTempFile("nginx-", ".conf");

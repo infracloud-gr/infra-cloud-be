@@ -3,8 +3,8 @@
   hosts: ceph_nodes
   become: yes
   tasks:
-    - name: Create 30GB image file for Ceph
-      command: fallocate -l 30G /var/lib/ceph-osd.img
+    - name: Create 20GB image file for Ceph
+      command: fallocate -l 20G /var/lib/ceph-osd.img
       args:
         creates: /var/lib/ceph-osd.img
 

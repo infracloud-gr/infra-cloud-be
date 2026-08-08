@@ -2,10 +2,8 @@ package site.viosmash.infra.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 
-@Component
-@ConfigurationProperties(prefix = "schedule.rebalance.server")
+@ConfigurationProperties(prefix = "schedule.server.rebalance")
 @Data
 public class RebalanceConfig {
 

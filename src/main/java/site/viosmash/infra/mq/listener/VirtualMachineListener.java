@@ -77,8 +77,7 @@ public class VirtualMachineListener {
             serverRepository.save(server);
         } catch (Exception e) {
             virtualMachine.setStatus(Status.FAILED.getValue());
-            e.printStackTrace();
-            log.error("Cannot create virtual machine: {}", event.getId());
+            log.error("Cannot create virtual machine: {} - {}", event.getId(), e.getMessage());
         } finally {
             virtualMachineRepository.save(virtualMachine);
         }

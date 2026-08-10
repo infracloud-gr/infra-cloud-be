@@ -85,26 +85,15 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        // Allow all origins
         config.setAllowedOriginPatterns(List.of("*"));
-
-        // Allow all methods
         config.setAllowedMethods(List.of("*"));
-
-        // Allow all request headers
         config.setAllowedHeaders(List.of("*"));
-
-        // Expose response headers (optional)
         config.setExposedHeaders(List.of("*"));
-
-        // Allow cookies / Authorization header
         config.setAllowCredentials(true);
-
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
-
         return source;
     }
 }

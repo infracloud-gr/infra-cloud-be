@@ -53,7 +53,6 @@ public class NetworkAgentService {
         return sshService.executeCommand(node, command);
     }
 
-
     public String attachPortRouter(Node node, String iface1, String mac1, String iface2, String routerName, String ipCidr, String ovsName) {
         String commands = String.format("""
                         # Already configured

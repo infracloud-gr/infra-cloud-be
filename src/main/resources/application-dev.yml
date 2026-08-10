@@ -58,13 +58,6 @@ app:
     api-url: https://api.cloudflare.com/client/v4/zones/${app.cloudflare.domain-zone-id}
     domain: viosmash.site
 
-## ── Ceph cluster settings ─────────────────────────────────────────────────────
-## Comma-separated list of Ceph monitor addresses (host:port).
-## Update this to match your actual monitor nodes.
-## Passed to VM creation scripts so QEMU opens RBD images directly (no rbd map).
-#ceph:
-#  monitors: "103.166.184.194:6789"
-
 logging:
   level:
     root: ERROR

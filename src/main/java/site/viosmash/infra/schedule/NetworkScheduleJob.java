@@ -4,22 +4,21 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.NetworkAgentService;
 import site.viosmash.infra.agent.Node;
-import site.viosmash.infra.dto.response.PortResponse;
-import site.viosmash.infra.dto.response.VirtualMachineResponse;
-import site.viosmash.infra.entity.*;
-import site.viosmash.infra.repository.*;
+import site.viosmash.infra.entity.FirewallApplyRule;
+import site.viosmash.infra.entity.Network;
+import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.repository.NetworkRepository;
+import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.service.FirewallApplyRuleService;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.*;
+import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.enums.ServerType;
+import site.viosmash.infra.util.enums.Status;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.List;
-import java.util.UUID;
 
 
 /**
@@ -32,8 +31,6 @@ import java.util.UUID;
 public class NetworkScheduleJob {
 
     private final ServerRepository serverRepository;
-
-    private final RouterRepository routerRepository;
 
     private final SshService sshService;
 
@@ -81,26 +78,7 @@ public class NetworkScheduleJob {
 
                     String vxlanIf = "vxlan-" + network.getVxlanId() + "-" + k;
 
-                    commands.append(String.format("""
-                                    if ovs-vsctl --if-exists get Interface %1$s name >/dev/null 2>&1; then
-                                        STATE=$(ovs-vsctl get Interface %1$s admin_state 2>/dev/null | tr -d '"')
-                                        if [ "$STATE" != "up" ]; then
-                                            ovs-vsctl --if-exists del-port %2$s %1$s
-                                            ovs-vsctl add-port %2$s %1$s \
-                                                -- set interface %1$s type=vxlan \
-                                                options:remote_ip=%3$s \
-                                                options:key=%4$d \
-                                                options:dst_port=4789
-                                        fi
-                                    else
-                                        ovs-vsctl add-port %2$s %1$s \
-                                            -- set interface %1$s type=vxlan \
-                                            options:remote_ip=%3$s \
-                                            options:key=%4$d \
-                                            options:dst_port=4789
-                                    fi
-                                    
-                                    """,
+                    commands.append(buildVxlanCommand(
                             vxlanIf,
                             network.getOvsName(),
                             target.getIp(),
@@ -128,55 +106,18 @@ public class NetworkScheduleJob {
             StringBuilder routerCommands = new StringBuilder();
 
             for (int k = 0; k < servers.size(); k++) {
-
                 Server target = servers.get(k);
+
                 String vxlanIf = "vxlan-" + Constant.NAT_OVS_VXLAN + "-" + k;
 
-                routerCommands.append(String.format("""
-                                if ovs-vsctl --if-exists get Interface %1$s name >/dev/null 2>&1; then
-                                    STATE=$(ovs-vsctl get Interface %1$s admin_state 2>/dev/null | tr -d '"')
-                                    if [ "$STATE" != "up" ]; then
-                                        ovs-vsctl --if-exists del-port %2$s %1$s
-                                        ovs-vsctl add-port %2$s %1$s \
-                                            -- set interface %1$s type=vxlan \
-                                            options:remote_ip=%3$s \
-                                            options:key=%4$d \
-                                            options:dst_port=4789
-                                    fi
-                                else
-                                    ovs-vsctl add-port %2$s %1$s \
-                                        -- set interface %1$s type=vxlan \
-                                        options:remote_ip=%3$s \
-                                        options:key=%4$d \
-                                        options:dst_port=4789
-                                fi
-                                
-                                """,
+                routerCommands.append(buildVxlanCommand(
                         vxlanIf,
                         Constant.NAT_OVS_NETWORK,
                         target.getIp(),
                         Constant.NAT_OVS_VXLAN
                 ));
 
-                String computeCommand = String.format("""
-                                if ovs-vsctl --if-exists get Interface %1$s name >/dev/null 2>&1; then
-                                    STATE=$(ovs-vsctl get Interface %1$s admin_state 2>/dev/null | tr -d '"')
-                                    if [ "$STATE" != "up" ]; then
-                                        ovs-vsctl --if-exists del-port %2$s %1$s
-                                        ovs-vsctl add-port %2$s %1$s \
-                                            -- set interface %1$s type=vxlan \
-                                            options:remote_ip=%3$s \
-                                            options:key=%4$d \
-                                            options:dst_port=4789
-                                    fi
-                                else
-                                    ovs-vsctl add-port %2$s %1$s \
-                                        -- set interface %1$s type=vxlan \
-                                        options:remote_ip=%3$s \
-                                        options:key=%4$d \
-                                        options:dst_port=4789
-                                fi
-                                """,
+                String computeCommand = buildVxlanCommand(
                         vxlanIf,
                         Constant.NAT_OVS_NETWORK,
                         router.getIp(),
@@ -210,5 +151,61 @@ public class NetworkScheduleJob {
                 ex.printStackTrace();
             }
         }
+    }
+
+    private String buildVxlanCommand(String vxlanIf, String ovsBridge, String remoteIp, int vxlanId) {
+        return String.format("""
+                        VXLAN_IF="%1$s"
+                        OVS_BRIDGE="%2$s"
+                        REMOTE_IP="%3$s"
+                        VXLAN_ID="%4$d"
+                        
+                        if ovs-vsctl --if-exists get Interface "$VXLAN_IF" name >/dev/null 2>&1; then
+                        
+                            CURRENT_REMOTE_IP=$(ovs-vsctl get Interface "$VXLAN_IF" options:remote_ip 2>/dev/null | tr -d '"')
+                            ADMIN_STATE=$(ovs-vsctl get Interface "$VXLAN_IF" admin_state 2>/dev/null | tr -d '"')
+                            LINK_STATE=$(ovs-vsctl get Interface "$VXLAN_IF" link_state 2>/dev/null | tr -d '"')
+                        
+                            if [ "$CURRENT_REMOTE_IP" = "$REMOTE_IP" ] &&
+                               [ "$ADMIN_STATE" = "up" ] &&
+                               [ "$LINK_STATE" = "up" ]; then
+                        
+                                echo "VXLAN $VXLAN_IF -> $REMOTE_IP is healthy, skipping"
+                        
+                            else
+                        
+                                echo "VXLAN $VXLAN_IF is unhealthy or misconfigured"
+                                echo "  expected remote_ip: $REMOTE_IP"
+                                echo "  actual remote_ip:   $CURRENT_REMOTE_IP"
+                                echo "  admin_state:        $ADMIN_STATE"
+                                echo "  link_state:         $LINK_STATE"
+                                echo "Recreating VXLAN interface"
+                        
+                                ovs-vsctl --if-exists del-port "$OVS_BRIDGE" "$VXLAN_IF"
+                        
+                                ovs-vsctl add-port "$OVS_BRIDGE" "$VXLAN_IF" \\
+                                    -- set interface "$VXLAN_IF" type=vxlan \\
+                                    options:remote_ip="$REMOTE_IP" \\
+                                    options:key="$VXLAN_ID" \\
+                                    options:dst_port=4789
+                            fi
+                        
+                        else
+                        
+                            echo "VXLAN $VXLAN_IF -> $REMOTE_IP does not exist, creating"
+                        
+                            ovs-vsctl add-port "$OVS_BRIDGE" "$VXLAN_IF" \\
+                                -- set interface "$VXLAN_IF" type=vxlan \\
+                                options:remote_ip="$REMOTE_IP" \\
+                                options:key="$VXLAN_ID" \\
+                                options:dst_port=4789
+                        fi
+                        
+                        """,
+                vxlanIf,
+                ovsBridge,
+                remoteIp,
+                vxlanId
+        );
     }
 }

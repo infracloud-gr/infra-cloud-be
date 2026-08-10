@@ -3,6 +3,7 @@ package site.viosmash.infra.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.SnapshotResponse;
@@ -30,5 +31,6 @@ public interface SnapshotRepository extends JpaRepository<Snapshot, String> {
     @Query("""
         DELETE FROM Snapshot s WHERE s.vmId = :id
     """)
+    @Modifying
     void deleteAllByVmId(@Param("id") String id);
 }

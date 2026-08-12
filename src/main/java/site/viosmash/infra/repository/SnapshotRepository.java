@@ -33,4 +33,15 @@ public interface SnapshotRepository extends JpaRepository<Snapshot, String> {
     """)
     @Modifying
     void deleteAllByVmId(@Param("id") String id);
+
+    @Query(value = """
+        SELECT s.id
+        FROM snapshot s
+        WHERE s.vm_id = :vmId
+        ORDER BY s.created_at DESC
+        LIMIT 1
+    """, nativeQuery = true)
+    String findLatestByVmId(String vmId);
+
+    Object findByParentId(String parentId);
 }

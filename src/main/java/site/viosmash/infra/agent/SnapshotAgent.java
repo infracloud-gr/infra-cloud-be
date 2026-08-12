@@ -13,7 +13,6 @@ public class SnapshotAgent {
 
     private final SshService sshService;
 
-    @Async
     public void create(Node node, String image, String prefix) {
         String snapshot = image + "@" + prefix;
         String command = String.format("""
@@ -23,7 +22,6 @@ public class SnapshotAgent {
         log.debug("SnapshotAgent[create](agent run message: {})", message);
     }
 
-    @Async
     public void delete(Node node, String image, String prefix) {
         String snapshot = image + "@" + prefix;
         String command = String.format("""
@@ -33,7 +31,6 @@ public class SnapshotAgent {
         log.debug("SnapshotAgent[delete](agent run message: {})", message);
     }
 
-    @Async
     public void revert(Node node, String image, String prefix) {
         String command = String.format("""
              rbd ->   

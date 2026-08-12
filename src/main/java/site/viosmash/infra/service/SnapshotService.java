@@ -40,11 +40,15 @@ public class SnapshotService {
                 .findOneById(req.getVmId())
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + req.getVmId()));
 
+        String snapshotId = this.snapshotRepository.findLatestByVmId(req.getVmId());
+
         Snapshot snapshot = new Snapshot();
         snapshot.setName(req.getName());
         snapshot.setDescription(req.getDescription());
         snapshot.setVmId(req.getVmId());
         snapshot.setSize(vm.getRootDisk());
+        snapshot.setParentId(snapshotId);
+
         this.snapshotRepository.save(snapshot);
 
         snapshotAgent.create(util.copy(vm.getComputeServer(), Node.class), vm.getImage(), snapshot.getId());
@@ -85,6 +89,11 @@ public class SnapshotService {
     }
 
     public void delete(String id) {
+        Object childSnap = this.snapshotRepository.findByParentId(id);
+        if (childSnap != null) {
+            throw new IllegalArgumentException("");
+        }
+
         Snapshot snapshot = this.snapshotRepository
                 .findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy snapshot với id: " + id));

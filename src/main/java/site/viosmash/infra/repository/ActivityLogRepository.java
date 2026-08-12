@@ -4,6 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.ActivityLogResponse;
 import site.viosmash.infra.entity.ActivityLog;
 
@@ -29,4 +30,21 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, String
         ORDER BY a.createdAt DESC
     """)
     Page<ActivityLogResponse> findAllByKeyword(Pageable pageable, String keyword, Integer action, Integer module, Integer status);
+
+    @Query(value = """
+        SELECT 
+            DATE_FORMAT(created_at, '%Y-%m-%d') as logDate, 
+            action, 
+            COUNT(*) as actionCount 
+        FROM activity_log 
+        WHERE created_at >= :start AND created_at <= :end 
+          AND action IN (1, 2, 3)
+          AND status >= 0
+        GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d'), action
+        ORDER BY logDate ASC
+    """, nativeQuery = true)
+    java.util.List<Object[]> countDailyActionsInMonth(
+        @Param("start") java.time.LocalDateTime start, 
+        @Param("end") java.time.LocalDateTime end
+    );
 }

@@ -62,4 +62,14 @@ public interface TicketRepository extends JpaRepository<Ticket, String> {
          WHERE t.id = :ticketId
     """, nativeQuery = true)
     TicketResponse findOneById(String ticketId);
+
+    @Query("SELECT t.ticketStatus, COUNT(t.id) FROM Ticket t WHERE t.status >= 0 GROUP BY t.ticketStatus")
+    java.util.List<Object[]> countTicketsByStatus();
+
+    @Query(value = """
+        SELECT AVG(TIMESTAMPDIFF(SECOND, created_at, modified_at)) 
+        FROM ticket 
+        WHERE ticket_status = 3 AND status >= 0
+    """, nativeQuery = true)
+    Double getAverageClosedResolutionTime();
 }

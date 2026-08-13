@@ -109,7 +109,6 @@ public class ServerSchedule {
         List<Server> servers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
 
         if (servers.size() < 2) {
-            log.info("Not enough servers for load balancing. Minimum 2 required.");
             return;
         }
 

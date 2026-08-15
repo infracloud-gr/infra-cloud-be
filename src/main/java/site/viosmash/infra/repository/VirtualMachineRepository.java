@@ -82,4 +82,27 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     List<StatisticCount> countByYear(Integer year);
 
     Optional<VirtualMachine> findByCode(String code);
+
+    @Query("SELECT COALESCE(SUM(vm.vcpu), 0), COALESCE(SUM(vm.ram), 0.0) FROM VirtualMachine vm WHERE vm.status >= 0")
+    List<Object[]> sumAllocatedResources();
+
+    @Query("""
+        SELECT ci.os, COUNT(vm.id) 
+        FROM VirtualMachine vm 
+        JOIN CloudImage ci ON vm.cloudImageId = ci.id 
+        WHERE vm.status >= 0
+        GROUP BY ci.os 
+        ORDER BY COUNT(vm.id) DESC
+    """)
+    List<Object[]> findTopOSUsage();
+
+    @Query(value = """
+        SELECT f.name, COUNT(vm.id) 
+        FROM virtual_machine vm 
+        JOIN flavor f ON vm.ram = f.ram AND vm.vcpu = f.vcpu AND vm.root_disk = f.root_disk 
+        WHERE vm.status >= 0
+        GROUP BY f.name 
+        ORDER BY COUNT(vm.id) DESC
+    """, nativeQuery = true)
+    List<Object[]> findTopFlavorUsage();
 }

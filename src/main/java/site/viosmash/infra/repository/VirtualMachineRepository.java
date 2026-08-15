@@ -105,4 +105,6 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
         ORDER BY COUNT(vm.id) DESC
     """, nativeQuery = true)
     List<Object[]> findTopFlavorUsage();
+
+    Optional<VirtualMachine> findByIdAndStatus(String id, int stauts);
 }

@@ -18,7 +18,4 @@ public class Snapshot extends BaseEntity {
     private String vmId;
 
     private int size;
-
-    @Column(name = "parent_id")
-    private String parentId;
 }

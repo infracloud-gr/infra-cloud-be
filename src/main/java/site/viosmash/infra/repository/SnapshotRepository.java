@@ -9,6 +9,8 @@ import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.SnapshotResponse;
 import site.viosmash.infra.entity.Snapshot;
 
+import java.util.Optional;
+
 public interface SnapshotRepository extends JpaRepository<Snapshot, String> {
 
     @Query("""
@@ -18,30 +20,9 @@ public interface SnapshotRepository extends JpaRepository<Snapshot, String> {
          FROM Snapshot s
          WHERE (LOWER(s.name) LIKE :keyword OR LOWER(s.description) LIKE :keyword)
             AND (:vmId IS NULL OR s.vmId = :vmId)
+            AND s.status = 1
     """)
     Page<SnapshotResponse> findAllByKeyword(Pageable pageable, String userId, String keyword, String vmId);
 
-    @Query("""
-        SELECT COUNT(c.id)
-        FROM Snapshot c
-        WHERE c.vmId = :vmId
-    """)
-    int countByVmId(@Param("vmId") String vmId);
-
-    @Query("""
-        DELETE FROM Snapshot s WHERE s.vmId = :id
-    """)
-    @Modifying
-    void deleteAllByVmId(@Param("id") String id);
-
-    @Query(value = """
-        SELECT s.id
-        FROM snapshot s
-        WHERE s.vm_id = :vmId
-        ORDER BY s.created_at DESC
-        LIMIT 1
-    """, nativeQuery = true)
-    String findLatestByVmId(String vmId);
-
-    Object findByParentId(String parentId);
+    Optional<Snapshot> findByIdAndStatus(String id, int status);
 }

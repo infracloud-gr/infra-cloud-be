@@ -82,7 +82,7 @@ public class ServerSchedule {
         }
     }
 
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRate = 5000)
     public void checkServerHealth() {
         List<Server> servers = serverRepository.findAllByKeyword(
                 null, null, null

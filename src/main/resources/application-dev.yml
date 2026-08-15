@@ -12,9 +12,14 @@ spring:
     hibernate:
       ddl-auto: update  # or use validate, create, create-drop
     show-sql: false
+    defer-datasource-initialization: true
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+  sql:
+    init:
+      mode: always
+      continue-on-error: true
   mail:
     host: smtp.gmail.com
     port: 587

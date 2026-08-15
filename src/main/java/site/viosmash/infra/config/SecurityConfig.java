@@ -52,7 +52,8 @@ public class SecurityConfig {
                                     "/uploads/**",
                                     "/api/server/v1/refresh").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
-                            .requestMatchers("/api/ticket/**",
+                            .requestMatchers("/api/chat/**",
+                                    "/api/ticket/**",
                                     "/api/volume/**",
                                     "/api/virtual-machine/**",
                                     "/api/subnet/**",

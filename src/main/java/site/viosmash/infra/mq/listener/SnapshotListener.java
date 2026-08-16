@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.SnapshotAgent;
@@ -25,6 +26,7 @@ public class SnapshotListener {
     Util util;
 
     @EventListener
+    @Async
     public void listen(SnapshotEvent event) {
         ServerResponse server = serverRepository.findOneByIdAndStatus(event.getServerId(), Status.ACTIVE.getValue())
                 .orElse(null);

@@ -64,6 +64,6 @@ public interface ServerRepository extends JpaRepository<Server, String> {
     """, nativeQuery = true)
     StatisticCount countServer();
 
-    @Query("SELECT COALESCE(SUM(s.cpu), 0), COALESCE(SUM(s.ram), 0.0) FROM Server s WHERE s.status >= 0")
+    @Query("SELECT COALESCE(SUM(s.cpu), 0), COALESCE(SUM(s.ram), 0.0) FROM Server s WHERE s.status = 1")
     java.util.List<Object[]> sumTotalResources();
 }

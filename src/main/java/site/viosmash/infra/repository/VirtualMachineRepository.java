@@ -44,6 +44,18 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     """)
     Optional<VirtualMachineResponse> findOneById(@Param("vmId") String vmId);
 
+
+    @Query("""
+        SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
+            vm.id, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.ip, vm.status, vm.password, vm.createdAt, ci.name
+        )
+        FROM VirtualMachine vm
+          JOIN CloudImage ci ON ci.id = vm.cloudImageId
+        WHERE vm.id = :vmId
+            AND vm.status = 1
+    """)
+    Optional<VirtualMachineResponse> findDetailById(@Param("vmId") String vmId);
+
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
             vm.id, vm.code, vm.subnetId, vm.ip, vm.password,
@@ -83,7 +95,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     Optional<VirtualMachine> findByCode(String code);
 
-    @Query("SELECT COALESCE(SUM(vm.vcpu), 0), COALESCE(SUM(vm.ram), 0.0) FROM VirtualMachine vm WHERE vm.status >= 0")
+    @Query("SELECT COALESCE(SUM(vm.vcpu), 0), COALESCE(SUM(vm.ram), 0.0) FROM VirtualMachine vm WHERE vm.status IN (0, 1)")
     List<Object[]> sumAllocatedResources();
 
     @Query("""
@@ -97,7 +109,7 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     List<Object[]> findTopOSUsage();
 
     @Query(value = """
-        SELECT f.name, COUNT(vm.id) 
+        SELECT f.name, COUNT(vm.id)
         FROM virtual_machine vm 
         JOIN flavor f ON vm.ram = f.ram AND vm.vcpu = f.vcpu AND vm.root_disk = f.root_disk 
         WHERE vm.status >= 0

@@ -30,9 +30,12 @@ public class SnapshotAgent {
 
     public void revert(Node node, String image, String prefix) {
         String snapshot = image + "@" + prefix;
+        String vmId = image.split("/")[1];
         String command = String.format("""
+                     virsh destroy %s
                      rbd snap rollback %s
-                """, snapshot);
+                     virsh start %s
+                """, vmId, snapshot, vmId);
         sshService.executeCommand(node, command);
     }
 }

@@ -98,53 +98,6 @@ public class FirewallApplyRuleService {
         log.info("Removed firewall for VM: {}, chain: {}, ipset: {}", vmId, vmChain, ipsetName);
     }
 
-    public void applyNat(String virtualMachineId) {
-        VirtualMachineResponse vm = virtualMachineRepository
-                .findOneById(virtualMachineId)
-                .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + virtualMachineId));
-
-        Node node = util.copy(vm.getComputeServer(), Node.class);
-        Subnet subnet = subnetRepository.findById(vm.getSubnetId())
-                .orElseThrow(() -> new IllegalArgumentException("not found subnet id: " + vm.getSubnetId()));
-        Network net = networkRepository.findById(subnet.getNetworkId())
-                .orElseThrow(() -> new IllegalArgumentException("not found network id: " + subnet.getNetworkId()));
-        Router router = routerRepository.findByNetworkId(net.getId())
-                .orElseThrow(() -> new IllegalArgumentException("not found router with code: " + "router-network-" + net.getCode()));
-
-        boolean isExistsNat = this.portRepository.findOneByKeyword(
-                        null, null, null, null,
-                        DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue(), null, null)
-                .isPresent();
-        if (isExistsNat) return;
-
-        String scriptPath = Constant.NAT_SCRIPT;
-        InputStream localScriptStream = FirewallApplyRuleService.class
-                .getClassLoader()
-                .getResourceAsStream(scriptPath);
-        String parameters = String.format(
-                "%s %s",
-                router.getInstanceName(),
-                node.getIp()
-        );
-
-        try {
-            String routerRandomIp = sshService.executeScript(node, localScriptStream, parameters, "apply-nat.sh");
-
-            while (portRepository.findOneByKeyword(
-                    null, null, routerRandomIp, null,
-                    DeviceType.ROUTER.getValue(), router.getId(), null, null, null
-            ).isEmpty()) {
-                Port port = new Port().setIp(routerRandomIp)
-                        .setDeviceType(DeviceType.ROUTER.getValue())
-                        .setPortType(PortType.NAT.getValue())
-                        .setDeviceId(router.getId());
-                portRepository.save(port);
-            }
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
     public List<FirewallApplyRuleResponse> getList(String vmId) {
         List<FirewallApplyRuleResponse> firewallApplyRules = firewallApplyRulesRepository.findAllByVmId(vmId);
         firewallApplyRules.forEach(firewallRule -> {

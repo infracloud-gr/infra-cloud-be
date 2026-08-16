@@ -57,7 +57,6 @@ public class SshService {
 
             // ==== Copy script to remote ====
             scpToRemote(session, localScript, remoteScript);
-            System.out.println("[+] Copied script to " + remoteScript);
 
             // ==== Build command ====
             String command =
@@ -82,7 +81,6 @@ public class SshService {
                     int i = inputStream.read(tmp, 0, 1024);
                     if (i < 0) break;
                     String res = new String(tmp, 0, i);
-                    log.info("[cmd]: {}", res);
                     output.append(res);
                 }
 
@@ -92,12 +90,10 @@ public class SshService {
                 Thread.sleep(100);
             }
 
-            log.info("[Success][SshService][executeScript](nodeHost: {})", node.getIp());
             return output.toString();
 
         } catch (Exception e) {
             e.printStackTrace();
-            log.error("[Error][SshService][executeScript](nodeHost: {})", node.getIp());
             throw new RuntimeException(e);
         } finally {
             if (channel != null) channel.disconnect();
@@ -187,18 +183,15 @@ public class SshService {
                 }
 
                 if (System.currentTimeMillis() - startTime > executionTimeoutMs) {
-                    log.error("[Timeout][SshService][executeCommand] Command exceeded execution timeout of {} ms (nodeHost: {}, command: {})", executionTimeoutMs, node.getIp(), command);
                     throw new RuntimeException("Command execution exceeded timeout of " + executionTimeoutMs + " ms");
                 }
 
                 Thread.sleep(100);
             }
-            log.info("[Success][SshService][executeCommand](nodeHost: {}, command: {})", node.getIp(), command);
             return output.toString();
 
         } catch (Exception e) {
             e.printStackTrace();
-            log.error("[Error][SshService][executeCommand](nodeHost: {}, command: {})", node.getIp(), command);
             throw new RuntimeException(e);
         } finally {
             if (channel != null) channel.disconnect();
@@ -214,16 +207,11 @@ public class SshService {
                     int percent = Integer.parseInt(parts[1]);
                     String message = parts[2];
                     log.info("[VM_PROGRESS] {}% - {}", percent, message);
-                    // ===== SEND TO FRONTEND =====
-                    // websocketService.send(...)
                 } catch (NumberFormatException e) {
                     log.warn("[VM_PROGRESS] Failed to parse percent from line: {}", line);
                 }
             }
         } else if (line.startsWith("STATUS:FAILED:")) {
-            String errorMessage = line.replace("STATUS:FAILED:", "");
-            log.error("[VM_FAILED] {}", errorMessage);
-            // websocketService.sendError(...)
         }
     }
 
@@ -287,10 +275,8 @@ public class SshService {
 
             // ==== Copy script to remote ====
             scpToRemote(session, localScript, remoteScript);
-            System.out.println("[+] Copied script to " + remoteScript);
         } catch (Exception e) {
             e.printStackTrace();
-            log.error("[Error][SshService][executeScript](nodeHost: {})", node.getIp());
             throw new RuntimeException(e);
         } finally {
             if (channel != null) channel.disconnect();

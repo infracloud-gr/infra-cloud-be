@@ -30,7 +30,4 @@ public interface VolumeRepository extends JpaRepository<Volume, String>{
             AND (:status IS NULL OR v.status = :status)
     """)
     List<Volume> findAllByKeyword(Integer status, String vmId);
-
-    @Modifying
-    void deleteAllByVirtualMachineId(String vmId);
 }

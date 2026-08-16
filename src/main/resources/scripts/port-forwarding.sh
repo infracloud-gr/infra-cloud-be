@@ -39,5 +39,3 @@ sudo ip netns exec "$ROUTER_NAME" iptables -t nat -A PREROUTING -p tcp -d "$ROUT
 # 4. Xử lý Masquerade thông minh (Chỉ thêm nếu chưa có)
 # Kiểm tra xem rule MASQUERADE đã tồn tại chưa (-C), nếu chưa (! ... -C) thì mới thêm (-A)
 sudo ip netns exec "$ROUTER_NAME" bash -c "iptables -t nat -C POSTROUTING -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -j MASQUERADE"
-
-echo "✅ Đã cấu hình xong!"

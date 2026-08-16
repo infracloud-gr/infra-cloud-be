@@ -7,6 +7,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
+import site.viosmash.infra.dto.request.VirtualMachineRebuildRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.VirtualMachineService;
 
@@ -67,6 +68,12 @@ public class VirtualMachineController {
     public ResponseEntity<CommonResult<?>> updateConfig(@PathVariable("id") String vmId,
                                                         @PathVariable("flavorId") String flavorId) throws IOException {
         virtualMachineService.updateConfig(vmId, flavorId);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @PostMapping("/v1/rebuild")
+    public ResponseEntity<CommonResult<?>> rebuild(@RequestBody VirtualMachineRebuildRequest request) {
+        virtualMachineService.rebuild(request);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 }

@@ -17,6 +17,7 @@ import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.request.PortCreateRequest;
 import site.viosmash.infra.dto.request.RouterCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
+import site.viosmash.infra.dto.request.VirtualMachineRebuildRequest;
 import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
@@ -310,7 +311,7 @@ public class VirtualMachineService {
 
     public VirtualMachineResponse getById(String vmId) {
         return this.virtualMachineRepository
-                .findOneById(vmId)
+                .findDetailById(vmId)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
     }
 
@@ -362,5 +363,9 @@ public class VirtualMachineService {
         event.setDesServerId(desServer.getId());
         event.setVmId(virtualMachine.getId());
         context.publishEvent(event);
+    }
+
+    public void rebuild(VirtualMachineRebuildRequest request) {
+
     }
 }

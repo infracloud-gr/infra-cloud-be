@@ -35,16 +35,24 @@
     "fea14b7e-208d-4d01-a549-137dd3a7b870" : {
       "cpuTime" : 159431617000,
       "timestamp" : 1785488546553
+    },
+    "c3759c1f-385e-479d-a6d8-61e53509faa2" : {
+      "cpuTime" : 0,
+      "timestamp" : 1786871851600
+    },
+    "54fb2e0d-3403-4a8d-b099-66edcbe3d66e" : {
+      "cpuTime" : 55849886000,
+      "timestamp" : 1786871851011
     }
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 4838622,
-      "idle" : 4469242
+      "total" : 6409605,
+      "idle" : 6116142
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
-      "total" : 4760108,
-      "idle" : 4389896
+      "total" : 6389645,
+      "idle" : 5869742
     },
     "23f8fb7c-37a4-4dd8-88af-30fa92e5de82_2" : {
       "total" : 2384624,

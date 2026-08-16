@@ -3,10 +3,13 @@ package site.viosmash.infra.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.SnapshotResponse;
 import site.viosmash.infra.entity.Snapshot;
+
+import java.util.Optional;
 
 public interface SnapshotRepository extends JpaRepository<Snapshot, String> {
 
@@ -17,18 +20,9 @@ public interface SnapshotRepository extends JpaRepository<Snapshot, String> {
          FROM Snapshot s
          WHERE (LOWER(s.name) LIKE :keyword OR LOWER(s.description) LIKE :keyword)
             AND (:vmId IS NULL OR s.vmId = :vmId)
+            AND s.status = 1
     """)
     Page<SnapshotResponse> findAllByKeyword(Pageable pageable, String userId, String keyword, String vmId);
 
-    @Query("""
-        SELECT COUNT(c.id)
-        FROM Snapshot c
-        WHERE c.vmId = :vmId
-    """)
-    int countByVmId(@Param("vmId") String vmId);
-
-    @Query("""
-        DELETE FROM Snapshot s WHERE s.vmId = :id
-    """)
-    void deleteAllByVmId(@Param("id") String id);
+    Optional<Snapshot> findByIdAndStatus(String id, int status);
 }

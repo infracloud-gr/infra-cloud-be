@@ -52,7 +52,10 @@ public class VirtualMachineListener {
 
         try {
             VirtualMachineInstanceCreateRequest request = util.copy(event, VirtualMachineInstanceCreateRequest.class);
-            String cephMonitors = "180.93.43.228:6789";
+            String cephMonitors = this.serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue())
+                    .stream()
+                    .map(storage -> storage.getIp() + ":6789")
+                    .collect(Collectors.joining(","));
             if (cephMonitors == null || cephMonitors.isEmpty()) {
                 throw new IllegalArgumentException("Not found storage server cluster");
             }

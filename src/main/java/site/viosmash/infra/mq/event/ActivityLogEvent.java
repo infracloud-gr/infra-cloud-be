@@ -30,4 +30,10 @@ public class ActivityLogEvent {
     String browserName;
 
     int status;
+
+    String createdUser;
+
+    String payloadBefore;
+
+    String payloadAfter;
 }

@@ -34,4 +34,10 @@ public class ActivityLogResponse {
     private String createdUsername;
 
     private LocalDateTime createdAt;
+
+    int status;
+
+    String payloadBefore;
+
+    String payloadAfter;
 }

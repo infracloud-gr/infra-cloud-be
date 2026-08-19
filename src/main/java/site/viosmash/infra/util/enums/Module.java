@@ -6,7 +6,17 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum Module {
 
-    VIRTUAL_MACHINE(1), SERVER(2), VOLUME(3), AUTH(4), USER(5);
+    VIRTUAL_MACHINE(1), 
+    SERVER(2), 
+    VOLUME(3), 
+    AUTH(4), 
+    USER(5),
+    FIREWALL(6),
+    NETWORK(7),
+    ROUTER(8),
+    SSH_KEY(9),
+    TICKET(10),
+    FLAVOR(11);
 
     @Getter
     private final int value;

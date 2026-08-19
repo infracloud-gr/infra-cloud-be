@@ -15,14 +15,33 @@ import site.viosmash.infra.repository.ActivityLogRepository;
 public class ActivityLogService {
 
     ActivityLogRepository activityLogRepository;
+    site.viosmash.infra.util.Util util;
 
-    public Page<ActivityLogResponse> getList(Pageable pageable, String keyword, Integer action, Integer module, Integer status) {
+    public Page<ActivityLogResponse> getList(
+        Pageable pageable, 
+        String keyword, 
+        Integer action, 
+        Integer module, 
+        Integer status,
+        java.time.LocalDateTime startDate,
+        java.time.LocalDateTime endDate
+    ) {
         if (keyword == null) {
             keyword = "%%";
         } else {
             keyword = "%" + keyword.toLowerCase() + "%";
         }
 
-        return activityLogRepository.findAllByKeyword(pageable, keyword, action, module, status);
+        return activityLogRepository.findAllByKeyword(pageable, keyword, action, module, status, startDate, endDate);
+    }
+
+    public Page<ActivityLogResponse> getMyActivityLogs(
+        Pageable pageable,
+        Integer action,
+        Integer module,
+        Integer status
+    ) {
+        String userId = util.getUser().getId();
+        return activityLogRepository.findMyLogs(pageable, userId, action, module, status);
     }
 }

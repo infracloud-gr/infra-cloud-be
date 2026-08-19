@@ -21,6 +21,9 @@ import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.repository.VolumeRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 import site.viosmash.infra.util.enums.VolumeStatus;
@@ -43,6 +46,7 @@ public class VolumeService {
 
     private final Util util;
 
+    @LogActivity(action = Action.CREATE, module = Module.VOLUME, description = "Tạo ổ cứng #{#req.name}")
     @Transactional
     public Volume create(VolumeCreatedRequest req) {
         Volume volume = new Volume()
@@ -71,6 +75,7 @@ public class VolumeService {
         return volumeRepository.findAllByKeyword(pageable, status, vmId, userId);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VOLUME, description = "Thay đổi kích thước ổ cứng #{#request.volumeId} thành #{#request.sizeGB}GB")
     @Transactional
     public void resize(VolumeResizeRequest request) {
         Volume volume = this.volumeRepository
@@ -94,6 +99,7 @@ public class VolumeService {
         this.volumeRepository.save(volume);
     }
 
+    @LogActivity(action = Action.DELETE, module = Module.VOLUME, description = "Xóa ổ cứng #{#volumeId}")
     public void delete(String volumeId, Boolean forced) {
         Volume volume = this.volumeRepository
                 .findById(volumeId)
@@ -111,6 +117,7 @@ public class VolumeService {
         this.volumeRepository.delete(volume);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VOLUME, description = "Gắn ổ cứng #{#request.id} vào máy ảo #{#request.vmId}")
     @Transactional
     public void attach(AttachVolumeRequest request) {
         Volume volume = this.volumeRepository
@@ -136,6 +143,7 @@ public class VolumeService {
         );
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VOLUME, description = "Tách ổ cứng #{#request.id} khỏi máy ảo #{#request.vmId}")
     @Transactional
     public void detach(DetachVolumeRequest request) {
         Volume volume = this.volumeRepository

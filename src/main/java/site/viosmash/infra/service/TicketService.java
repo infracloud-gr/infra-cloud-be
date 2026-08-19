@@ -14,6 +14,9 @@ import site.viosmash.infra.repository.TicketCommentRepository;
 import site.viosmash.infra.repository.TicketRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.TicketStatus;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
 import java.util.UUID;
 import java.util.List;
 import java.util.ArrayList;
@@ -29,6 +32,7 @@ public class TicketService {
 
     private final Util util;
 
+    @LogActivity(action = Action.CREATE, module = Module.TICKET, description = "Tạo vé hỗ trợ #{#req.title}")
     public Ticket create(TicketCreateRequest req) {
         log.info("data: {}", req);
         Ticket ticket = util.copy(req, Ticket.class);
@@ -37,6 +41,7 @@ public class TicketService {
         return ticket;
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.TICKET, description = "Cập nhật vé hỗ trợ #{#result.title}")
     public Ticket update(String id, TicketUpdateRequest req) {
         Ticket ticket = this.ticketRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ticket với id: " + id));
@@ -69,6 +74,7 @@ public class TicketService {
         return ticket;
     }
 
+    @LogActivity(action = Action.DELETE, module = Module.TICKET, description = "Xóa vé hỗ trợ #{#ticketId}")
     @Transactional
     public void deleteById(String ticketId) {
         this.ticketCommentRepository.deleteAllByTicketId(ticketId);

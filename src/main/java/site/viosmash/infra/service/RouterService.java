@@ -18,6 +18,9 @@ import site.viosmash.infra.repository.RouterRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.DeviceType;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
@@ -39,6 +42,7 @@ public class RouterService {
 
     private final Util util;
 
+    @LogActivity(action = Action.CREATE, module = Module.ROUTER, description = "Tạo bộ định tuyến #{#request.name}")
     @Transactional
     public Router create(RouterCreateRequest request) {
         Optional<Router> routerOp = this.routerRepository.findByNetworkId(request.getNetworkId());
@@ -53,6 +57,7 @@ public class RouterService {
         return router;
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.ROUTER, description = "Cập nhật bộ định tuyến #{#name}")
     public Router update(String id, String name) {
         Router router = routerRepository
                 .findById(id)
@@ -64,6 +69,7 @@ public class RouterService {
         return router;
     }
 
+    @LogActivity(action = Action.DELETE, module = Module.ROUTER, description = "Xóa bộ định tuyến #{#id}")
     public void delete(String id) {
         Router router = routerRepository
                 .findById(id)

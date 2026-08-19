@@ -11,6 +11,9 @@ import site.viosmash.infra.dto.response.FirewallRuleResponse;
 import site.viosmash.infra.entity.FirewallRule;
 import site.viosmash.infra.repository.FirewallRuleRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
 
 @Service
 @RequiredArgsConstructor
@@ -20,12 +23,14 @@ public class FirewallRuleService {
 
     private final Util util;
 
+    @LogActivity(action = Action.CREATE, module = Module.FIREWALL, description = "Tạo luật tường lửa mới")
     public FirewallRule create(FirewallRuleCreateRequest req) {
         FirewallRule rules = util.copy(req, FirewallRule.class);
         this.firewallRuleRepository.save(rules);
         return rules;
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Cập nhật luật tường lửa #{#id}")
     public FirewallRule update(String id, FirewallRuleUpdateRequest req) {
         FirewallRule firewallRule = this.firewallRuleRepository
                 .findById(id)
@@ -48,6 +53,7 @@ public class FirewallRuleService {
         return firewallRuleRepository.save(firewallRule);
     }
 
+    @LogActivity(action = Action.DELETE, module = Module.FIREWALL, description = "Xóa luật tường lửa #{#firewallRulesId}")
     public void deleteById(String firewallRulesId) {
         this.firewallRuleRepository.deleteById(firewallRulesId);
     }

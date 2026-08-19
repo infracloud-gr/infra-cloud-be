@@ -12,6 +12,9 @@ import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Module;
+import site.viosmash.infra.util.enums.Action;
 import site.viosmash.infra.util.enums.*;
 
 import java.io.IOException;
@@ -50,6 +53,7 @@ public class FirewallApplyRuleService {
     private final Util util;
 
     @Transactional
+    @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Áp dụng bức tường lửa #{#firewallId} cho máy ảo #{#vmId}")
     public void apply(String vmId, String firewallId) {
         refresh(vmId, firewallId);
 
@@ -60,6 +64,7 @@ public class FirewallApplyRuleService {
     }
 
     @Transactional
+    @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Gỡ bức tường lửa #{#firewallId} khỏi máy ảo #{#vmId}")
     public void remove(String vmId, String firewallId) {
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(vmId)

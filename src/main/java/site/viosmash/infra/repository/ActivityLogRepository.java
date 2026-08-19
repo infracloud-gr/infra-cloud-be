@@ -13,7 +13,8 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, String
     @Query("""
         SELECT new site.viosmash.infra.dto.response.ActivityLogResponse(
             a.id, a.module, a.action, a.ipAddress, a.userAgent, a.description,
-            a.errorMessage, a.deviceType, a.osName, a.browserName, u.fullName, a.createdAt
+            a.errorMessage, a.deviceType, a.osName, a.browserName, u.fullName, a.createdAt, a.status,
+            a.payloadBefore, a.payloadAfter
         )
         FROM ActivityLog a
             LEFT JOIN User u ON a.createdUser = u.id
@@ -26,10 +27,42 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, String
             AND (:action IS NULL OR a.action = :action)
             AND (:module IS NULL OR a.module = :module)
             AND (:status IS NULL OR a.status = :status)
+            AND (:startDate IS NULL OR a.createdAt >= :startDate)
+            AND (:endDate IS NULL OR a.createdAt <= :endDate)
             AND (u.fullName IS NULL OR u.fullName LIKE :keyword)
         ORDER BY a.createdAt DESC
     """)
-    Page<ActivityLogResponse> findAllByKeyword(Pageable pageable, String keyword, Integer action, Integer module, Integer status);
+    Page<ActivityLogResponse> findAllByKeyword(
+        Pageable pageable, 
+        String keyword, 
+        Integer action, 
+        Integer module, 
+        Integer status,
+        @Param("startDate") java.time.LocalDateTime startDate,
+        @Param("endDate") java.time.LocalDateTime endDate
+    );
+
+    @Query("""
+        SELECT new site.viosmash.infra.dto.response.ActivityLogResponse(
+            a.id, a.module, a.action, a.ipAddress, a.userAgent, a.description,
+            a.errorMessage, a.deviceType, a.osName, a.browserName, u.fullName, a.createdAt, a.status,
+            a.payloadBefore, a.payloadAfter
+        )
+        FROM ActivityLog a
+            LEFT JOIN User u ON a.createdUser = u.id
+        WHERE a.createdUser = :userId
+            AND (:action IS NULL OR a.action = :action)
+            AND (:module IS NULL OR a.module = :module)
+            AND (:status IS NULL OR a.status = :status)
+        ORDER BY a.createdAt DESC
+    """)
+    Page<ActivityLogResponse> findMyLogs(
+        Pageable pageable,
+        @Param("userId") String userId,
+        @Param("action") Integer action,
+        @Param("module") Integer module,
+        @Param("status") Integer status
+    );
 
     @Query(value = """
         SELECT 
@@ -47,4 +80,13 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, String
         @Param("start") java.time.LocalDateTime start, 
         @Param("end") java.time.LocalDateTime end
     );
+
+    @Query(value = """
+        SELECT DATE(a.created_at) as log_date, a.module, a.action,
+               SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) as success_count,
+               SUM(CASE WHEN a.status = -2 THEN 1 ELSE 0 END) as failed_count
+        FROM activity_log a
+        GROUP BY DATE(a.created_at), a.module, a.action
+    """, nativeQuery = true)
+    java.util.List<Object[]> aggregateActivityLogs();
 }

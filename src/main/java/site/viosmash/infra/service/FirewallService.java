@@ -18,6 +18,10 @@ import site.viosmash.infra.util.enums.Status;
 import java.util.ArrayList;
 import java.util.List;
 
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
+
 @Service
 @RequiredArgsConstructor
 public class FirewallService {
@@ -28,12 +32,14 @@ public class FirewallService {
 
     private final Util util;
 
+    @LogActivity(action = Action.CREATE, module = Module.FIREWALL, description = "Tạo bức tường lửa #{#req.name}")
     public Firewall create(FirewallCreateRequest req) {
         Firewall firewall = util.copy(req, Firewall.class);
         firewallRepository.save(firewall);
         return firewall;
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Cập nhật bức tường lửa #{#req.name}")
     public Firewall update(String id, FirewallUpdateRequest req) {
         Firewall firewall = this.firewallRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found firewall"));
@@ -51,6 +57,7 @@ public class FirewallService {
     }
 
     @Transactional
+    @LogActivity(action = Action.DELETE, module = Module.FIREWALL, description = "Xóa bức tường lửa #{#firewallId}")
     public void deleteById(String firewallId) {
         this.firewallRepository.deleteById(firewallId);
         this.firewallRuleRepository.deleteAllByFirewallId(firewallId);

@@ -7,7 +7,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import site.viosmash.infra.dto.request.ChangePasswordRequest;
 import site.viosmash.infra.dto.request.ResetPasswordRequest;
+import site.viosmash.infra.dto.request.UpdateProfileRequest;
 import site.viosmash.infra.dto.request.UserCreateRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.UserService;
@@ -33,9 +35,15 @@ public class UserController {
         return ResponseEntity.ok(CommonResult.success(userService.getList(pageable, keyword, roleType, status)));
     }
 
+    @PutMapping("/v1/profile")
+    public ResponseEntity<CommonResult<?>> updateProfile(@Valid @RequestBody UpdateProfileRequest req) {
+        return ResponseEntity.ok(CommonResult.success(userService.updateProfile(req)));
+    }
+
     @PutMapping("/v1/password")
-    public ResponseEntity<CommonResult<?>> changePassword() {
-        return null;
+    public ResponseEntity<CommonResult<?>> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
+        userService.changePassword(req);
+        return ResponseEntity.ok(CommonResult.success(true));
     }
 
     @PostMapping("/v1/reset-password")

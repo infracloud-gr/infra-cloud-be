@@ -35,6 +35,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
+
 @Slf4j
 @Service
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
@@ -72,6 +76,7 @@ public class VirtualMachineService {
     RebalanceConfig rebalanceConfig;
 
     @Transactional
+    @LogActivity(action = Action.CREATE, module = Module.VIRTUAL_MACHINE, description = "Tạo máy ảo #{#req.name}")
     public void create(VirtualMachineCreateRequest req) {
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
                 .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
@@ -243,6 +248,7 @@ public class VirtualMachineService {
     }
 
     @Transactional
+    @LogActivity(action = Action.DELETE, module = Module.VIRTUAL_MACHINE, description = "Xóa máy ảo #{#vmId}")
     public void delete(String vmId) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(vmId)
@@ -280,6 +286,7 @@ public class VirtualMachineService {
         return virtualMachineRepository.findAllByKeyword(pageable, keyword, status, userId);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Tắt máy ảo #{#id}")
     public void turnOff(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
@@ -294,6 +301,7 @@ public class VirtualMachineService {
         this.virtualMachineRepository.save(virtualMachine);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Bật máy ảo #{#id}")
     public void turnOn(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(id)
@@ -315,6 +323,7 @@ public class VirtualMachineService {
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Cập nhật cấu hình máy ảo #{#vmId}")
     public void updateConfig(String vmId, String flavorId) throws IOException {
         Flavor flavor = this.flavorRepository
                 .findById(flavorId)
@@ -365,6 +374,7 @@ public class VirtualMachineService {
         context.publishEvent(event);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Cài đặt lại hệ điều hành máy ảo")
     public void rebuild(VirtualMachineRebuildRequest request) {
 
     }

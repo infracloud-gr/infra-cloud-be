@@ -161,6 +161,9 @@ public class Util {
     }
 
     public String resolveDeviceType(String ua) {
+        if (ua == null || ua.isBlank()) {
+            return "UNKNOWN";
+        }
 
         if (BOT.matcher(ua).find()) {
             return "BOT";
@@ -177,6 +180,9 @@ public class Util {
     }
 
     public String resolveOs(String ua) {
+        if (ua == null || ua.isBlank()) {
+            return "UNKNOWN";
+        }
         if (ua.contains("Windows NT 10.0")) return "Windows 10/11";
 
         if (ua.contains("Windows NT")) return "Windows";
@@ -193,6 +199,9 @@ public class Util {
     }
 
     public String resolveBrowser(String ua) {
+        if (ua == null || ua.isBlank()) {
+            return "UNKNOWN";
+        }
         if (ua.contains("Edg/") || ua.contains("Edge/")) return "Edge";
 
         if (ua.contains("OPR/") || ua.contains("Opera")) return "Opera";

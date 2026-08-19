@@ -18,6 +18,9 @@ import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.schedule.NetworkScheduleJob;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Constant;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
@@ -41,6 +44,7 @@ public class NetworkService {
 
     private final ApplicationContext context;
 
+    @LogActivity(action = Action.CREATE, module = Module.NETWORK, description = "Tạo mạng ảo #{#req.name}")
     public Network create(NetworkCreateRequest req) {
         Network network = util.copy(req, Network.class);
         String code = UUID.randomUUID().toString().substring(0, 6);
@@ -85,11 +89,13 @@ public class NetworkService {
         return this.networkRepository.findAllByKeyword(pageable, keyword, userId);
     }
 
+    @LogActivity(action = Action.DELETE, module = Module.NETWORK, description = "Xóa mạng ảo #{#networkId}")
     public void delete(String networkId) {
         this.networkRepository.deleteById(networkId);
     }
 
 
+    @LogActivity(action = Action.UPDATE, module = Module.NETWORK, description = "Cập nhật mạng ảo #{#result.name}")
     public Network update(String networkId, NetworkUpdateRequest req) {
         Network network = this.networkRepository.findById(networkId).orElseThrow(() -> new IllegalArgumentException("not found network with id: " + networkId));
 

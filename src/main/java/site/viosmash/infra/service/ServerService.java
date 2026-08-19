@@ -17,6 +17,10 @@ import site.viosmash.infra.mq.event.RouterRestoringEvent;
 import site.viosmash.infra.repository.SSHKeyRepository;
 import site.viosmash.infra.repository.ServerRepository;
 
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
+
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -29,6 +33,7 @@ public class ServerService {
 
     ApplicationContext context;
 
+    @LogActivity(action = Action.CREATE, module = Module.SERVER, description = "Tạo máy chủ #{#req.name}")
     public void create(ServerCreateRequest req) {
         Server server = new Server();
         server.setCpu(req.getCpu());
@@ -60,9 +65,11 @@ public class ServerService {
         serverRepository.save(server);
     }
 
+    @LogActivity(action = Action.DELETE, module = Module.SERVER, description = "Xóa máy chủ #{#id}")
     public void delete(String id) {
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.SERVER, description = "Cập nhật máy chủ #{#req.name}")
     public void update(String id, ServerUpdateRequest req) {
         Server server = this.serverRepository
                 .findById(id)

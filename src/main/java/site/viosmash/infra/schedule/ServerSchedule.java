@@ -15,10 +15,12 @@ import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
-import site.viosmash.infra.exception.ServiceException;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
+import site.viosmash.infra.service.NotificationService;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
@@ -36,9 +38,9 @@ import java.util.stream.Collectors;
 public class ServerSchedule {
 
     ServerRepository serverRepository;
-
+    UserRepository userRepository;
+    NotificationService notificationService;
     SshService sshService;
-
     VirtualMachineRepository virtualMachineRepository;
 
     @NonFinal
@@ -46,9 +48,7 @@ public class ServerSchedule {
     RebalanceConfig rebalanceConfig;
 
     VirtualMachineService virtualMachineService;
-
     Util util;
-
     ApplicationContext context;
 
     @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
@@ -92,8 +92,20 @@ public class ServerSchedule {
 
         for (Server server : servers) {
             if (server.getStatus() != Status.DELETED.getValue()) {
-                int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
-                server.setStatus(status);
+                int oldStatus = server.getStatus();
+                int newStatus = sshService.isServerAlive(util.copy(server, Node.class), 1500);
+                server.setStatus(newStatus);
+
+                // Real System Alert Notification if server goes offline
+                if (oldStatus != Status.FAILED.getValue() && newStatus == Status.FAILED.getValue()) {
+                    notifyActiveUsers(
+                            "Cảnh báo máy chủ ngắt kết nối",
+                            "Máy chủ hạ tầng [" + server.getName() + "] (" + server.getIp() + ") không phản hồi kết nối SSH.",
+                            "SYSTEM",
+                            "error",
+                            "/server"
+                    );
+                }
             }
         }
         this.serverRepository.saveAll(servers);
@@ -125,7 +137,20 @@ public class ServerSchedule {
             }
         }
 
-        log.info("Found {} overloaded and {} underloaded servers", overloadedServers.size(), underloadedServers.size());
+        if (!overloadedServers.isEmpty()) {
+            log.info("Found {} overloaded and {} underloaded servers", overloadedServers.size(), underloadedServers.size());
+            for (Server overloaded : overloadedServers) {
+                // Real Operational Alert Notification for high CPU/RAM usage
+                notifyActiveUsers(
+                        "Cảnh báo quá tải tài nguyên máy chủ",
+                        "Máy chủ [" + overloaded.getName() + "] có mức sử dụng tài nguyên vượt ngưỡng an toàn (CPU: " + overloaded.getCpuUsagePercent().intValue() + "%, RAM: " + overloaded.getRamUsagePercent().intValue() + "%).",
+                        "SYSTEM",
+                        "warning",
+                        "/server"
+                );
+            }
+        }
+
         overloadedServers.sort((s1, s2) -> {
             double util1 = (s1.getCpuUsagePercent() + s1.getRamUsagePercent()) / 2.0;
             double util2 = (s2.getCpuUsagePercent() + s2.getRamUsagePercent()) / 2.0;
@@ -198,50 +223,33 @@ public class ServerSchedule {
 
     private Server findBestTargetServer(VirtualMachineResponse vm, List<Server> candidateServers) {
         return candidateServers.stream()
-                .filter(server -> canHostFitVM(server, vm))
                 .filter(server -> {
-                    double estimatedCpu = ((double) (server.getUsedCpu() + vm.getVCpu()) / server.getCpu()) * 100;
-                    double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
-                    return estimatedCpu < rebalanceConfig.getCpuMaxThreshold() && estimatedRam < rebalanceConfig.getRamMaxThreshold();
+                    float availableRamGB = server.getRamRemaining();
+                    float availableCpuCores = server.getCpuRemaining();
+                    return availableRamGB >= vm.getRam() && availableCpuCores >= vm.getVCpu();
                 })
-                .min((s1, s2) -> {
-                    double score1 = calculatePostMigrationScore(s1, vm);
-                    double score2 = calculatePostMigrationScore(s2, vm);
-                    return Double.compare(score1, score2);
-                })
+                .findFirst()
                 .orElse(null);
     }
 
-    private boolean canHostFitVM(Server server, VirtualMachineResponse vm) {
-        double freeMemory = server.getRam() - server.getUsedRam();
-        int freeCpu = server.getCpu() - server.getUsedCpu();
-        double freeDisk = server.getRootDisk() - server.getUsedDisk();
-
-        return freeMemory >= vm.getRam() && freeCpu >= vm.getVCpu() && freeDisk >= vm.getRootDisk();
-    }
-
-    private double calculatePostMigrationScore(Server server, VirtualMachineResponse vm) {
-        double estimatedCpu = ((double) (server.getUsedCpu() + vm.getVCpu()) / server.getCpu()) * 100;
-        double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
-
-        return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
-    }
-
-    @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
-    public void migrateVmIfHasNeedMigrateStatus() {
-        List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.INACTIVE.getValue());
-
-        for (Server server : servers) {
-            List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
-            if (servers.isEmpty()) return;
-            if (vms.isEmpty()) continue;
-
-            try {
-                virtualMachineService.recreate(vms.get(0).getId());
-            } catch (ServiceException ex) {
-                ex.printStackTrace();
-                log.debug("Có exception khi migrate vm: {}", ex.getMessage());
+    private void notifyActiveUsers(String title, String message, String category, String severity, String targetUrl) {
+        try {
+            List<User> users = userRepository.findAll();
+            for (User user : users) {
+                if (user.getStatus() == Status.ACTIVE.getValue()) {
+                    notificationService.createNotification(
+                            user.getId(),
+                            title,
+                            message,
+                            category,
+                            severity,
+                            targetUrl,
+                            null
+                    );
+                }
             }
+        } catch (Exception e) {
+            log.warn("Failed to dispatch system alert notification: {}", e.getMessage());
         }
     }
 }

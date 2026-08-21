@@ -15,19 +15,12 @@ public interface PortForwardingRepository extends JpaRepository<PortForwarding, 
     @Query("""
         SELECT p
         FROM PortForwarding p
-        WHERE p.routerId = :routerId
-            AND p.status = 1
-    """)
-    List<PortForwarding> findAllByRouterId(String routerId);
-
-    @Query("""
-        SELECT p
-        FROM PortForwarding p
         WHERE (:computeServerId IS NULL OR p.computeServerId = :computeServerId)
             AND (:serverPort IS NULL OR p.serverPort = :serverPort)
             AND (:vmPort IS NULL OR p.vmPort = :vmPort)
             AND (:vmId IS NULL OR p.vmId = :vmId)
             AND (:prefixDomain IS NULL OR p.prefixDomain = :prefixDomain AND p.isHttp IS TRUE)
+            AND p.status <> -3
     """)
     Optional<PortForwarding> findOneByKeyword(String computeServerId, Integer serverPort, String vmId, Integer vmPort, String prefixDomain);
 
@@ -35,6 +28,7 @@ public interface PortForwardingRepository extends JpaRepository<PortForwarding, 
         SELECT p
         FROM PortForwarding p
         WHERE p.vmId = :vmId
+            AND p.status <> -3
     """)
     Page<PortForwarding> findAllByKeyword(Pageable pageable, String vmId);
 

@@ -5,6 +5,8 @@ import lombok.Data;
 @Data
 public class PortForwardingResponse {
 
+    private String id;
+
     private int vmPort;
 
     private int serverPort;

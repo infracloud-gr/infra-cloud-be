@@ -32,7 +32,7 @@ public class ActivityLogService {
             keyword = "%" + keyword.toLowerCase() + "%";
         }
 
-        return activityLogRepository.findAllByKeyword(pageable, keyword, action, module, status, startDate, endDate);
+        return activityLogRepository.findAllByKeyword(pageable, null, keyword, action, module, status, startDate, endDate);
     }
 
     public Page<ActivityLogResponse> getMyActivityLogs(
@@ -42,6 +42,6 @@ public class ActivityLogService {
         Integer status
     ) {
         String userId = util.getUser().getId();
-        return activityLogRepository.findMyLogs(pageable, userId, action, module, status);
+        return activityLogRepository.findAllByKeyword(pageable, userId, "%%", action, module, status, null, null);
     }
 }

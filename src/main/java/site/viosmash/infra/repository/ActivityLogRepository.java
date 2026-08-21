@@ -18,7 +18,8 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, String
         )
         FROM ActivityLog a
             LEFT JOIN User u ON a.createdUser = u.id
-        WHERE (LOWER(a.description) LIKE :keyword
+        WHERE (:userId IS NULL OR a.createdUser = :userId)
+            AND (LOWER(a.description) LIKE :keyword
                 OR a.ipAddress LIKE :keyword
                 OR a.osName LIKE :keyword
                 OR a.browserName LIKE :keyword
@@ -34,34 +35,13 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, String
     """)
     Page<ActivityLogResponse> findAllByKeyword(
         Pageable pageable, 
-        String keyword, 
-        Integer action, 
-        Integer module, 
-        Integer status,
+        @Param("userId") String userId,
+        @Param("keyword") String keyword, 
+        @Param("action") Integer action, 
+        @Param("module") Integer module, 
+        @Param("status") Integer status,
         @Param("startDate") java.time.LocalDateTime startDate,
         @Param("endDate") java.time.LocalDateTime endDate
-    );
-
-    @Query("""
-        SELECT new site.viosmash.infra.dto.response.ActivityLogResponse(
-            a.id, a.module, a.action, a.ipAddress, a.userAgent, a.description,
-            a.errorMessage, a.deviceType, a.osName, a.browserName, u.fullName, a.createdAt, a.status,
-            a.payloadBefore, a.payloadAfter
-        )
-        FROM ActivityLog a
-            LEFT JOIN User u ON a.createdUser = u.id
-        WHERE a.createdUser = :userId
-            AND (:action IS NULL OR a.action = :action)
-            AND (:module IS NULL OR a.module = :module)
-            AND (:status IS NULL OR a.status = :status)
-        ORDER BY a.createdAt DESC
-    """)
-    Page<ActivityLogResponse> findMyLogs(
-        Pageable pageable,
-        @Param("userId") String userId,
-        @Param("action") Integer action,
-        @Param("module") Integer module,
-        @Param("status") Integer status
     );
 
     @Query(value = """

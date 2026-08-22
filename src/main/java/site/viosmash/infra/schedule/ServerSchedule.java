@@ -192,8 +192,6 @@ public class ServerSchedule {
                 }
             }
         }
-
-        log.info("Load balancing completed. Migrated {} VMs", migrationCount);
     }
 
     private Server findBestTargetServer(VirtualMachineResponse vm, List<Server> candidateServers) {

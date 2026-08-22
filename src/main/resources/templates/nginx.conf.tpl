@@ -13,7 +13,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/${PARENT_DOMAIN}/privkey.pem;
 
     location / {
-        proxy_pass http://${VM_IP}:${PORT};
+        proxy_pass http://${HOST_IP}:${PORT};
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

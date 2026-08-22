@@ -110,7 +110,7 @@ public class PortForwardingListener {
                         iptables -A FORWARD -p tcp -d %2$s --dport %1$d -j ACCEPT
                         iptables -t nat -C POSTROUTING -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -j MASQUERADE
                         """,
-                portForwarding.getServerPort(), vm.getComputeServer().getIp()
+                portForwarding.getServerPort(), vm.getComputeServer().getPrivateIp()
         );
 
         String parameters = String.format(
@@ -120,14 +120,14 @@ public class PortForwardingListener {
                 router.getInstanceName(),
                 port.getIp(),
                 vm.getIp(),
-                vm.getComputeServer().getIp(),
+                vm.getComputeServer().getPrivateIp(),
                 forwadingPort.getIface(),
                 forwadingPort.getIp() + "/" + subnet.getCidr().split("/")[1]
         );
 
         try {
             if (portForwarding.getIsHttp()) {
-                configNginx(util.copy(externalRouter, Node.class), portForwarding.getPrefixDomain(), vm.getComputeServer().getIp(), portForwarding.getServerPort());
+                configNginx(util.copy(externalRouter, Node.class), portForwarding.getPrefixDomain(), vm.getComputeServer().getPrivateIp(), portForwarding.getServerPort());
                 command = String.format("""
                         %s
                         
@@ -172,7 +172,7 @@ public class PortForwardingListener {
             String config = template
                     .replace("${DOMAIN}", prefixDomain + "." + appDomain)
                     .replace("${PARENT_DOMAIN}", appDomain)
-                    .replace("${VM_IP}", ip)
+                    .replace("${HOST_IP}", ip)
                     .replace("${PORT}", String.valueOf(port));
 
             Path path = Files.createTempFile("nginx-", ".conf");

@@ -3,7 +3,15 @@
   hosts: router_nodes
   become: yes
   tasks:
-    - name: Install nginx, certbot, and python3-certbot-dns-cloudflare
+    - name: Configure DNS servers
+      copy:
+        dest: /etc/resolv.conf
+        content: |
+          nameserver 1.1.1.1
+          nameserver 8.8.8.8
+        mode: '0644'
+
+    - name: Install nginx, certbot, and Cloudflare DNS plugin
       apt:
         name:
           - nginx
@@ -23,8 +31,9 @@
         dest: /root/.secrets/certbot/cloudflare.ini
         content: "dns_cloudflare_api_token = {{ cloudflare_api_token }}\n"
         mode: '0600'
+      no_log: true
 
-    - name: Generate SSL certificate using certbot
+    - name: Generate SSL certificate using Certbot
       command: >
         certbot certonly
         --dns-cloudflare

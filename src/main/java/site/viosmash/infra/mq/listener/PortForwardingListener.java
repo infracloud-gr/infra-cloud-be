@@ -12,15 +12,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.CloudflareRequest;
+import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
-import site.viosmash.infra.entity.Port;
-import site.viosmash.infra.entity.PortForwarding;
-import site.viosmash.infra.entity.Router;
-import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.entity.*;
 import site.viosmash.infra.mq.event.PortForwardingEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.CloudflareService;
 import site.viosmash.infra.service.PortForwardingService;
+import site.viosmash.infra.service.PortService;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.*;
@@ -53,6 +52,8 @@ public class PortForwardingListener {
     Util util;
 
     CloudflareService cloudflareService;
+
+    SubnetRepository subnetRepository;
 
     @Value("${app.cloudflare.domain}")
     @NonFinal
@@ -91,6 +92,10 @@ public class PortForwardingListener {
                         DeviceType.ROUTER.getValue(), router.getId(), PortType.NAT.getValue(), null, null)
                 .orElseThrow(() -> new IllegalArgumentException("Nat chưa được cài đặt, vui lòng cài đặt trước"));
 
+        Port forwadingPort = this.portRepository.findById(Constant.PORT_FORWARDING_ID)
+                .orElseThrow(() -> new IllegalArgumentException("not found port forwarding ip"));
+        Subnet subnet = subnetRepository.findById(forwadingPort.getSubnetId()).orElseThrow(() -> new IllegalArgumentException("not found subnet id: " + forwadingPort.getSubnetId()));
+
         Server externalRouter = this.serverRepository.findAllByKeyword(ServerType.ROUTER.getValue(), null, Status.ACTIVE.getValue())
                 .stream()
                 .findAny()
@@ -109,13 +114,15 @@ public class PortForwardingListener {
         );
 
         String parameters = String.format(
-                "%d %d %s %s %s %s",
+                "%d %d %s %s %s %s %s %s",
                 portForwarding.getServerPort(),
                 portForwarding.getVmPort(),
                 router.getInstanceName(),
                 port.getIp(),
                 vm.getIp(),
-                vm.getComputeServer().getIp()
+                vm.getComputeServer().getIp(),
+                forwadingPort.getIface(),
+                forwadingPort.getIp() + "/" + subnet.getCidr().split("/")[1]
         );
 
         try {
@@ -140,7 +147,7 @@ public class PortForwardingListener {
         }
 
         portForwarding.setRouterId(router.getId());
-        portForwarding.setRouterPortId(port.getId());
+        portForwarding.setRouterPortId(forwadingPort.getId());
         if (!portForwarding.getIsHttp()) {
             portForwarding.setPrefixDomain(externalRouter.getPublicDomain());
         }
@@ -163,7 +170,7 @@ public class PortForwardingListener {
             ClassPathResource resource = new ClassPathResource("templates/nginx.conf.tpl");
             template = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             String config = template
-                    .replace("${DOMAIN}", prefixDomain)
+                    .replace("${DOMAIN}", prefixDomain + "." + appDomain)
                     .replace("${PARENT_DOMAIN}", appDomain)
                     .replace("${VM_IP}", ip)
                     .replace("${PORT}", String.valueOf(port));

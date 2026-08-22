@@ -228,6 +228,7 @@ public class ServerSchedule {
     }
 
     @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
+    @Transactional
     public void migrateVmIfHasNeedMigrateStatus() {
         List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.INACTIVE.getValue());
 

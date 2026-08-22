@@ -34,6 +34,8 @@ public interface Constant {
 
     String NAT_OVS_NETWORK = "nat_ovs_net";
 
+    String PORT_FORWARDING_ID = "port-forwarding-id-1212121";
+
     int NAT_OVS_VXLAN = 1;
 
     //Script

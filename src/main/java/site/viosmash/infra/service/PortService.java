@@ -90,7 +90,6 @@ public class PortService {
                     if (usuableIp.isEmpty()) {
                         throw new IllegalArgumentException(String.format("Ran out for this subnet: (%s)[%s]", subnet.getId(), subnet.getCidr()));
                     }
-                    log.info("ip address: {}", usuableIp);
                     port.setIp(usuableIp);
                     break;
                 }

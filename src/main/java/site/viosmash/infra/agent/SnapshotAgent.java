@@ -2,7 +2,6 @@ package site.viosmash.infra.agent;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.service.SshService;
 
@@ -13,32 +12,30 @@ public class SnapshotAgent {
 
     private final SshService sshService;
 
-    @Async
     public void create(Node node, String image, String prefix) {
         String snapshot = image + "@" + prefix;
         String command = String.format("""
-            rbd snap create %s
-        """, snapshot);
-        String message = sshService.executeCommand(node, command);
-        log.debug("SnapshotAgent[create](agent run message: {})", message);
+                    rbd snap create %s
+                """, snapshot);
+        sshService.executeCommand(node, command);
     }
 
-    @Async
     public void delete(Node node, String image, String prefix) {
         String snapshot = image + "@" + prefix;
         String command = String.format("""
-            rbd snap rm %s
-        """, snapshot);
-        String message = sshService.executeCommand(node, command);
-        log.debug("SnapshotAgent[delete](agent run message: {})", message);
+                    rbd snap rm %s
+                """, snapshot);
+        sshService.executeCommand(node, command);
     }
 
-    @Async
     public void revert(Node node, String image, String prefix) {
+        String snapshot = image + "@" + prefix;
+        String vmId = image.split("/")[1];
         String command = String.format("""
-             rbd ->   
-        """);
-        String result = sshService.executeCommand(node, command);
-        log.debug("[success][SnapshotAgent][revert][message][{}]", result);
+                     virsh destroy %s
+                     rbd snap rollback %s
+                     virsh start %s
+                """, vmId, snapshot, vmId);
+        sshService.executeCommand(node, command);
     }
 }

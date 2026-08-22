@@ -30,9 +30,7 @@ public class NetworkAgentService {
         String params = String.format("%s %s", network.getOvsName(), network.getLibvirtNetworkName());
 
         try {
-            String result = sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");
-
-            log.info("[NetworkAgentServer][createNetwork] network={} node={} result={}", network.getName(), node.getIp(), result);
+            sshService.executeScript(node, scriptStream, params, "auto-check-ovs-network.sh");
             return true;
         } catch (IOException e) {
             log.error("[NetworkAgentServer][createNetwork] Failed to setup network {} on node {}", network.getName(), node.getIp(), e);
@@ -52,7 +50,6 @@ public class NetworkAgentService {
         String command = "ip netns rm " + name;
         return sshService.executeCommand(node, command);
     }
-
 
     public String attachPortRouter(Node node, String iface1, String mac1, String iface2, String routerName, String ipCidr, String ovsName) {
         String commands = String.format("""

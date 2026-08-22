@@ -10,6 +10,8 @@ import lombok.Data;
 @Table(name = "port_forwarding")
 public class PortForwarding extends BaseEntity {
 
+    private String name;
+
     @Column(name = "vm_id")
     private String vmId;
 

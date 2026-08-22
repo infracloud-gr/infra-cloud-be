@@ -62,6 +62,7 @@ public class PortForwardingService {
         portForwarding.setComputeServerId(vm.getComputeServer().getId());
         portForwarding.setIsHttp(req.getIsHttp() != null && req.getIsHttp());
         portForwarding.setStatus(Status.CREATING.getValue());
+        portForwarding.setName(req.getPrefixDomain());
 
         if (req.getPrefixDomain() != null && !req.getPrefixDomain().isBlank() && req.getIsHttp()) {
             String formatPrefix = req.getPrefixDomain().trim().toLowerCase();

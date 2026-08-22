@@ -15,6 +15,7 @@ import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
@@ -108,7 +109,6 @@ public class ServerSchedule {
         List<Server> servers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
 
         if (servers.size() < 2) {
-            log.info("Not enough servers for load balancing. Minimum 2 required.");
             return;
         }
 
@@ -228,6 +228,7 @@ public class ServerSchedule {
     }
 
     @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
+    @Transactional
     public void migrateVmIfHasNeedMigrateStatus() {
         List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.INACTIVE.getValue());
 
@@ -238,7 +239,8 @@ public class ServerSchedule {
 
             try {
                 virtualMachineService.recreate(vms.get(0).getId());
-            } catch (Exception ex) {
+            } catch (ServiceException ex) {
+                ex.printStackTrace();
                 log.debug("Có exception khi migrate vm: {}", ex.getMessage());
             }
         }

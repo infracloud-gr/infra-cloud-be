@@ -74,12 +74,6 @@ public class FirewallController {
         return CommonResult.success(CommonResult.success(null));
     }
 
-    @PostMapping("/v1/nat")
-    public CommonResult<?> applyNat(@RequestParam("vmId") String vmId) {
-        firewallApplyRuleService.applyNat(vmId);
-        return CommonResult.success(true);
-    }
-
     @GetMapping("/v1/apply")
     public CommonResult<?> getList(@RequestParam String vmId) {
         return CommonResult.success(firewallApplyRuleService.getList(vmId));

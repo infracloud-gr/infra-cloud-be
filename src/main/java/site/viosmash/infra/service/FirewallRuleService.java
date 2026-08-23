@@ -23,14 +23,12 @@ public class FirewallRuleService {
 
     private final Util util;
 
-    @LogActivity(action = Action.CREATE, module = Module.FIREWALL, description = "Tạo luật tường lửa mới")
     public FirewallRule create(FirewallRuleCreateRequest req) {
         FirewallRule rules = util.copy(req, FirewallRule.class);
         this.firewallRuleRepository.save(rules);
         return rules;
     }
 
-    @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Cập nhật luật tường lửa #{#id}")
     public FirewallRule update(String id, FirewallRuleUpdateRequest req) {
         FirewallRule firewallRule = this.firewallRuleRepository
                 .findById(id)
@@ -53,7 +51,6 @@ public class FirewallRuleService {
         return firewallRuleRepository.save(firewallRule);
     }
 
-    @LogActivity(action = Action.DELETE, module = Module.FIREWALL, description = "Xóa luật tường lửa #{#firewallRulesId}")
     public void deleteById(String firewallRulesId) {
         this.firewallRuleRepository.deleteById(firewallRulesId);
     }

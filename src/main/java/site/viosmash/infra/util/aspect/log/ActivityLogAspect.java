@@ -48,12 +48,11 @@ public class ActivityLogAspect {
     public Object around(ProceedingJoinPoint pjp, LogActivity logActivity) throws Throwable {
 
         String userAgent = request.getHeader("User-Agent");
-
         var event = ActivityLogEvent.builder()
                 .module(logActivity.module().getValue())
                 .action(logActivity.action().getValue())
                 .ipAddress(util.getIpAddress(request))
-                .userAgent(request.getHeader("User-Agent"))
+                .userAgent(userAgent)
                 .browserName(util.resolveBrowser(userAgent))
                 .osName(util.resolveOs(userAgent))
                 .deviceType(util.resolveDeviceType(userAgent))

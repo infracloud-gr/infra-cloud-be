@@ -17,12 +17,9 @@ import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.RouterRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.DeviceType;
 import site.viosmash.infra.util.aspect.log.LogActivity;
-import site.viosmash.infra.util.enums.Action;
 import site.viosmash.infra.util.enums.Module;
-import site.viosmash.infra.util.enums.ServerType;
-import site.viosmash.infra.util.enums.Status;
+import site.viosmash.infra.util.enums.*;
 
 import java.util.List;
 import java.util.Optional;

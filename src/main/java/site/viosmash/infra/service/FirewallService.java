@@ -15,12 +15,7 @@ import site.viosmash.infra.repository.FirewallRuleRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Status;
 
-import java.util.ArrayList;
 import java.util.List;
-
-import site.viosmash.infra.util.aspect.log.LogActivity;
-import site.viosmash.infra.util.enums.Action;
-import site.viosmash.infra.util.enums.Module;
 
 @Service
 @RequiredArgsConstructor

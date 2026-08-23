@@ -16,11 +16,6 @@ import site.viosmash.infra.repository.SSHKeyRepository;
 
 import java.io.ByteArrayOutputStream;
 
-
-import site.viosmash.infra.util.aspect.log.LogActivity;
-import site.viosmash.infra.util.enums.Action;
-import site.viosmash.infra.util.enums.Module;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -29,7 +24,6 @@ public class SSHKeyService {
     private final SSHKeyRepository sshKeyRepository;
 
     @Transactional
-    @LogActivity(action = Action.CREATE, module = Module.SSH_KEY, description = "Tạo khóa SSH #{#name}")
     public SSHKey create(String name) throws IllegalAccessException {
         try {
             JSch jsch = new JSch();
@@ -63,7 +57,7 @@ public class SSHKeyService {
     }
 
     public Page<SSHKeyResponse> getList(Pageable pageable, String keyword) {
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
@@ -73,7 +67,6 @@ public class SSHKeyService {
         return sshKeyRepository.findAllByKeyword(pageable, keyword, userId);
     }
 
-    @LogActivity(action = Action.DELETE, module = Module.SSH_KEY, description = "Xóa khóa SSH #{#id}")
     public void deleteSSHKey(String id) {
         this.sshKeyRepository.deleteById(id);
     }

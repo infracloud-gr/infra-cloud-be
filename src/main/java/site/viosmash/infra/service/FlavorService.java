@@ -20,7 +20,6 @@ public class FlavorService {
 
     private final FlavorRepository flavorRepository;
 
-    @Transactional
     @LogActivity(action = Action.CREATE, module = Module.FLAVOR, description = "Tạo mới cấu hình máy ảo (Flavor)")
     public void create(FlavorCreateRequest req) {
 
@@ -44,7 +43,6 @@ public class FlavorService {
         this.flavorRepository.save(flavor);
     }
 
-    @Transactional
     @LogActivity(action = Action.UPDATE, module = Module.FLAVOR, description = "Cập nhật cấu hình máy ảo (Flavor)")
     public void update(String id, FlavorUpdateRequest req) {
         Flavor flavor = this.flavorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("not found flavor id: " + id));
@@ -78,7 +76,6 @@ public class FlavorService {
         return this.flavorRepository.findOneById(id);
     }
 
-    @Transactional
     @LogActivity(action = Action.DELETE, module = Module.FLAVOR, description = "Xóa cấu hình máy ảo (Flavor)")
     public void delete(String id) {
         this.flavorRepository.deleteById(id);

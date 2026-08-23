@@ -10,16 +10,20 @@ import lombok.NoArgsConstructor;
 public class UserResponse {
 
     private String id;
+
     private String email;
+
     private String fullName;
+
     private String phone;
+
     private String avatar;
+
     private Integer roleType;
+
     private int status;
+
     private String address;
-    private String bio;
-    private String department;
-    private String position;
 
     public UserResponse(String id, String email, String fullName, String phone, String avatar, Integer roleType, int status) {
         this.id = id;

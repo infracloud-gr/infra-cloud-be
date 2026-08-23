@@ -7,7 +7,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.response.ActivityLogResponse;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.repository.ActivityLogRepository;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RoleType;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 @Service
 @RequiredArgsConstructor
@@ -15,16 +22,17 @@ import site.viosmash.infra.repository.ActivityLogRepository;
 public class ActivityLogService {
 
     ActivityLogRepository activityLogRepository;
-    site.viosmash.infra.util.Util util;
+
+    Util util;
 
     public Page<ActivityLogResponse> getList(
-        Pageable pageable, 
-        String keyword, 
-        Integer action, 
-        Integer module, 
-        Integer status,
-        java.time.LocalDateTime startDate,
-        java.time.LocalDateTime endDate
+            Pageable pageable,
+            String keyword,
+            Integer action,
+            Integer module,
+            Integer status,
+            LocalDate startDate,
+            LocalDate endDate
     ) {
         if (keyword == null) {
             keyword = "%%";
@@ -32,16 +40,17 @@ public class ActivityLogService {
             keyword = "%" + keyword.toLowerCase() + "%";
         }
 
-        return activityLogRepository.findAllByKeyword(pageable, null, keyword, action, module, status, startDate, endDate);
-    }
+        LocalDateTime start = null;
+        LocalDateTime end = null;
+        if (startDate != null) start = startDate.atStartOfDay();
+        if (endDate != null) end = endDate.atTime(LocalTime.MAX);
 
-    public Page<ActivityLogResponse> getMyActivityLogs(
-        Pageable pageable,
-        Integer action,
-        Integer module,
-        Integer status
-    ) {
-        String userId = util.getUser().getId();
-        return activityLogRepository.findAllByKeyword(pageable, userId, "%%", action, module, status, null, null);
+        User user = util.getUser();
+        String userId = user.getId();
+        if (user.getRoleType() == RoleType.ADMIN.getValue()) {
+            userId = null;
+        }
+
+        return activityLogRepository.findAllByKeyword(pageable, userId, keyword, action, module, status, start, end);
     }
 }

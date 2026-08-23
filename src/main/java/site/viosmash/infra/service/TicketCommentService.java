@@ -9,9 +9,6 @@ import site.viosmash.infra.entity.TicketComment;
 import site.viosmash.infra.repository.TicketCommentRepository;
 import site.viosmash.infra.repository.TicketRepository;
 import site.viosmash.infra.util.enums.TicketStatus;
-import site.viosmash.infra.util.aspect.log.LogActivity;
-import site.viosmash.infra.util.enums.Action;
-import site.viosmash.infra.util.enums.Module;
 
 import java.util.List;
 
@@ -23,7 +20,6 @@ public class TicketCommentService {
 
     private final TicketRepository ticketRepository;
 
-    @LogActivity(action = Action.CREATE, module = Module.TICKET, description = "Thêm bình luận vào vé hỗ trợ #{#ticketId}")
     public TicketComment create(String ticketId, TicketCommentCreateRequest req) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ticket với id: " + ticketId));

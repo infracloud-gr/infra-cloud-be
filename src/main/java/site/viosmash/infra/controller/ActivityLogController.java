@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.ActivityLogService;
 
+import java.time.LocalDate;
+
 @RestController
 @RequestMapping("/api/activity-log")
 @RequiredArgsConstructor
@@ -28,36 +30,10 @@ public class ActivityLogController {
             @RequestParam(required = false) Integer action,
             @RequestParam(required = false) Integer module,
             @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) String startDate,
-            @RequestParam(required = false) String endDate) {
-        
-        java.time.LocalDateTime start = null;
-        java.time.LocalDateTime end = null;
-        
-        if (startDate != null && !startDate.isBlank()) {
-            try {
-                start = java.time.LocalDate.parse(startDate).atStartOfDay();
-            } catch (Exception ignored) {}
-        }
-        if (endDate != null && !endDate.isBlank()) {
-            try {
-                end = java.time.LocalDate.parse(endDate).atTime(java.time.LocalTime.MAX);
-            } catch (Exception ignored) {}
-        }
-
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate) {
         return ResponseEntity.ok(CommonResult.success(
-                activityLogService.getList(pageable, keyword, action, module, status, start, end)
-        ));
-    }
-
-    @GetMapping("/v1/my-logs")
-    public ResponseEntity<CommonResult<?>> getMyActivityLogs(
-            @PageableDefault() Pageable pageable,
-            @RequestParam(required = false) Integer action,
-            @RequestParam(required = false) Integer module,
-            @RequestParam(required = false) Integer status) {
-        return ResponseEntity.ok(CommonResult.success(
-                activityLogService.getMyActivityLogs(pageable, action, module, status)
+                activityLogService.getList(pageable, keyword, action, module, status, startDate, endDate)
         ));
     }
 }

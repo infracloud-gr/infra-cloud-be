@@ -37,7 +37,8 @@ public class UserController {
 
     @PutMapping("/v1/profile")
     public ResponseEntity<CommonResult<?>> updateProfile(@Valid @RequestBody UpdateProfileRequest req) {
-        return ResponseEntity.ok(CommonResult.success(userService.updateProfile(req)));
+        userService.updateProfile(req);
+        return ResponseEntity.ok(CommonResult.success(null));
     }
 
     @PutMapping("/v1/password")

@@ -64,7 +64,7 @@ public class FirewallApplyRuleService {
     }
 
     @Transactional
-    @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Gỡ bức tường lửa #{#firewallId} khỏi máy ảo #{#vmId}")
+    @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Gỡ tường lửa #{#firewallId} khỏi máy ảo #{#vmId}")
     public void remove(String vmId, String firewallId) {
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(vmId)

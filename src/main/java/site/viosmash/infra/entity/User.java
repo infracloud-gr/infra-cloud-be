@@ -35,13 +35,4 @@ public class User extends BaseEntity {
 
     @Column(name = "address", length = 255)
     private String address;
-
-    @Column(name = "bio", length = 500)
-    private String bio;
-
-    @Column(name = "department", length = 100)
-    private String department;
-
-    @Column(name = "position", length = 100)
-    private String position;
 }

@@ -23,10 +23,12 @@ import java.util.stream.Collectors;
 public class ReportService {
 
     ServerRepository serverRepository;
+
     VirtualMachineRepository virtualMachineRepository;
+
     TicketRepository ticketRepository;
+
     ActivityLogRepository activityLogRepository;
-    AggregatedActivityStatsRepository aggregatedActivityStatsRepository;
 
     public ResourceAllocationResponse getResourceAllocation() {
         List<Object[]> serverRes = serverRepository.sumTotalResources();
@@ -144,10 +146,10 @@ public class ReportService {
             throw new IllegalArgumentException("Tháng không đúng định dạng YYYY-MM. Ví dụ: 2026-08");
         }
 
-        LocalDate start = ym.atDay(1);
-        LocalDate end = ym.atEndOfMonth();
+        LocalDateTime start = ym.atDay(1).atStartOfDay();
+        LocalDateTime end = ym.atEndOfMonth().atTime(LocalTime.MAX);
 
-        List<Object[]> dbData = aggregatedActivityStatsRepository.countDailyActionsInMonth(start, end);
+        List<Object[]> dbData = activityLogRepository.countDailyActionsInMonth(start, end);
 
         // Date -> Action(1, 2, 3) -> Count
         Map<String, Map<Integer, Long>> dateActionMap = new HashMap<>();

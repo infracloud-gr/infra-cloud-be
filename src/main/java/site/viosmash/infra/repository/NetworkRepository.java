@@ -27,7 +27,7 @@ public interface NetworkRepository extends JpaRepository<Network, String> {
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.NetworkResponse(
-            n.id, n.name, n.createdAt
+            n.id, n.name, n.createdAt, n.isEnableNat, 1
          )
          FROM Network n
          WHERE n.id = :id

@@ -20,6 +20,7 @@ public class RouterResponse {
     private LocalDateTime createdAt;
 
     private String networkId;
+
     private String networkName;
 
     private List<Port> ports;

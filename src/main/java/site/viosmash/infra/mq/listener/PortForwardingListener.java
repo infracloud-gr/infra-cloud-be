@@ -109,8 +109,11 @@ public class PortForwardingListener {
                         iptables -t nat -A PREROUTING -p tcp --dport %1$d -j DNAT --to-destination %2$s:%1$d
                         iptables -A FORWARD -p tcp -d %2$s --dport %1$d -j ACCEPT
                         iptables -t nat -C POSTROUTING -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -j MASQUERADE
+                        
+                        iptables -C FORWARD -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+                        iptables -t nat -C PREROUTING -p tcp --dport %1$d -d %3$s -j DNAT --to-destination %2$s:%1$d 2>/dev/null || iptables -t nat -A PREROUTING -p tcp --dport %1$d -d %3$s -j DNAT --to-destination %2$s:%1$d
                         """,
-                portForwarding.getServerPort(), vm.getComputeServer().getIp()
+                portForwarding.getServerPort(), vm.getComputeServer().getIp(), externalRouter.getIp()
         );
 
         String parameters = String.format(
@@ -149,7 +152,7 @@ public class PortForwardingListener {
         portForwarding.setRouterId(router.getId());
         portForwarding.setRouterPortId(forwadingPort.getId());
         if (!portForwarding.getIsHttp()) {
-            portForwarding.setPrefixDomain(externalRouter.getPublicDomain());
+            portForwarding.setPrefixDomain(appDomain);
         }
 
         if (portForwarding.getIsHttp()) {

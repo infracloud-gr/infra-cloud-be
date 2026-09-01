@@ -82,7 +82,7 @@ public class NatListener {
 
             List<String> ips = util.getUsableIpsInRange(natSubnet.getCidr(), natSubnet.getStartIp(), natSubnet.getEndIp());
             for (String ip : ips) {
-                boolean isEmpty = this.portRepository.findOneByKeyword(null, null, ip, Constant.NAT_SUBNET_ID, DeviceType.ROUTER.getValue(), null, PortType.NAT.getValue(), null, null).isEmpty();
+                boolean isEmpty = this.portRepository.findOneByKeyword(null, null, ip, Constant.NAT_SUBNET_ID, null, null, PortType.NAT.getValue(), null, null).isEmpty();
                 if (isEmpty) {
                     port.setIp(ip);
                     break;

@@ -14,17 +14,14 @@ import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.config.RebalanceConfig;
-import site.viosmash.infra.dto.request.PortCreateRequest;
-import site.viosmash.infra.dto.request.RouterCreateRequest;
-import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
-import site.viosmash.infra.dto.request.VirtualMachineRebuildRequest;
+import site.viosmash.infra.dto.request.*;
 import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.mq.event.VmCreationEvent;
-import site.viosmash.infra.mq.event.VmMigrationEvent;
+import site.viosmash.infra.mq.event.VmUpdateConfigEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.*;
@@ -367,15 +364,17 @@ public class VirtualMachineService {
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + vmId));
     }
 
-    public void updateConfig(String vmId, String flavorId) throws IOException {
+    @Transactional
+    public void updateConfig(VirtualMachineUpdateConfigRequest request) throws IOException {
         Flavor flavor = this.flavorRepository
-                .findById(flavorId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cấu hình: " + flavorId));
+                .findById(request.getFlavorId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cấu hình: " + request.getFlavorId()));
 
         VirtualMachine virtualMachine = virtualMachineRepository
-                .findById(vmId)
+                .findById(request.getId())
                 .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo" + vmId));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo" + request.getId()));
+        virtualMachine.setStatus(Status.UPDATING_CONFIG.getValue());
 
         if (virtualMachine.getRam().equals(flavor.getRam())
                 && virtualMachine.getVcpu().equals(flavor.getVcpu())
@@ -392,29 +391,68 @@ public class VirtualMachineService {
                 .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa"));
 
-        if (server.getRamUsagePercent() <= rebalanceConfig.getRamMinThreshold()
-                && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMinThreshold()
-                && server.getRamRemaining() >= flavor.getRam()
-                && server.getCpuRemaining() >= flavor.getVcpu()
-                && server.getDiskRemaining() >= flavor.getRootDisk()
-                && server.getDiskUsagePercent() <= rebalanceConfig.getDiskMaxThreshold()) {
-            //update
+        int diffCpu = flavor.getVcpu() - virtualMachine.getVcpu();
+        int diffRam = flavor.getRam() - virtualMachine.getRam();
+        int diffDisk = flavor.getRootDisk() - virtualMachine.getRootDisk();
 
-            return;
+        VmUpdateConfigEvent updateConfigEvent = new VmUpdateConfigEvent();
+        updateConfigEvent.setOldCpu(virtualMachine.getVcpu());
+        updateConfigEvent.setOldRam(virtualMachine.getRam());
+        updateConfigEvent.setOldDisk(virtualMachine.getRootDisk());
+        updateConfigEvent.setCpu(flavor.getVcpu());
+        updateConfigEvent.setRam(flavor.getRam());
+        updateConfigEvent.setDisk(flavor.getRootDisk());
+        updateConfigEvent.setVmId(virtualMachine.getId());
+        updateConfigEvent.setServerId(server.getId());
+
+        // In-place update check
+        if (server.getRamUsagePercent() <= rebalanceConfig.getRamMaxThreshold()
+                && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMaxThreshold()
+                && server.getDiskUsagePercent() <= rebalanceConfig.getDiskMaxThreshold()) {
+            
+            int updated = serverRepository.allocateHoldingResources(server.getId(), diffCpu, Float.valueOf(diffRam), Float.valueOf(diffCpu));
+            if (updated > 0) {
+                context.publishEvent(updateConfigEvent);
+                return;
+            }
         }
 
-        Server desServer = this.serverRepository.
-                findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue())
-                .stream()
-                .filter(r -> !r.getId().equals(server.getId()) && true)
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo hóa trong pool"));
+        // Migration needed
+        List<Server> targetServers = serverRepository.findServersForMigration(
+                ServerType.COMPUTE.getValue(),
+                Status.ACTIVE.getValue(),
+                server.getId(),
+                rebalanceConfig.getCpuMaxThreshold(),
+                rebalanceConfig.getRamMaxThreshold(),
+                rebalanceConfig.getDiskMaxThreshold(),
+                flavor.getVcpu(),
+                Float.valueOf(flavor.getRam()),
+                Float.valueOf(flavor.getRootDisk()),
+                org.springframework.data.domain.PageRequest.of(0, 1)
+        );
 
-        VmMigrationEvent event = new VmMigrationEvent();
-        event.setCurServerId(server.getId());
-        event.setDesServerId(desServer.getId());
-        event.setVmId(virtualMachine.getId());
-        context.publishEvent(event);
+        if (targetServers.isEmpty()) {
+            virtualMachine.setStatus(Status.ACTIVE.getValue());
+            virtualMachineRepository.save(virtualMachine);
+            throw new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa trong pool server đủ tài nguyên để migrate");
+        }
+
+        Server desServer = targetServers.get(0);
+        int updated = serverRepository.allocateHoldingResources(
+                desServer.getId(),
+                flavor.getVcpu(),
+                Float.valueOf(flavor.getRam()),
+                Float.valueOf(flavor.getRootDisk())
+        );
+        
+        if (updated == 0) {
+            virtualMachine.setStatus(Status.ACTIVE.getValue());
+            virtualMachineRepository.save(virtualMachine);
+            throw new IllegalArgumentException("Lỗi xung đột dữ liệu: Không thể cấp phát tài nguyên trên máy chủ đích");
+        }
+
+        updateConfigEvent.setDesServerId(desServer.getId());
+        context.publishEvent(updateConfigEvent);
     }
 
     public void rebuild(VirtualMachineRebuildRequest request) {

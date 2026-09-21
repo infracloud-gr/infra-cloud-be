@@ -20,4 +20,6 @@ public class Node {
     private int sshPort;
 
     private String sshPrivateKey;
+
+    private String privateDomain;
 }

@@ -44,13 +44,13 @@ else
 EOF
 
     echo "[INFO] Defining network..."
-    sudo virsh net-define "$XML_FILE"
+    virsh net-define "$XML_FILE"
 
     echo "[INFO] Starting network..."
-    sudo virsh net-start "$OVS_LIBVIRT_NAME"
+    virsh net-start "$OVS_LIBVIRT_NAME"
 
     echo "[INFO] Enabling autostart..."
-    sudo virsh net-autostart "$OVS_LIBVIRT_NAME"
+    virsh net-autostart "$OVS_LIBVIRT_NAME"
 fi
 
 echo ""

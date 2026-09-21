@@ -29,10 +29,10 @@ run_playbook() {
 #
 ## ── 1. Ceph cluster bootstrap ─────────────────────────────────────────────────
 #run_playbook ceph setup_disk.yml
-#run_playbook ceph setup_ceph.yml
+run_playbook ceph setup_ceph.yml
 
 # ── 4. Ceph pool, config distribution, libvirt secret ────────────────────────
-#run_playbook ceph-pool distribute_ceph_config.yml
-#run_playbook ceph-pool setup-ceph-pool.yml
-#run_playbook ceph-pool setup_ceph_secret.yml
+run_playbook ceph-pool distribute_ceph_config.yml
+run_playbook ceph-pool setup-ceph-pool.yml
+run_playbook ceph-pool setup_ceph_secret.yml
 run_playbook nginx-certbot setup.yml

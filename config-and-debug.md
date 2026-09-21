@@ -20,3 +20,14 @@ Update host and ip inside `inventory/host.ini`
 ```
 chmod +x ./ansible/playbook/run.sh && ./ansible/playbook/run.sh
 ```
+
+### Debug iptables
+
+#### 1. List rule
+
+```
+iptables -L FORWARD -n -v --line-numbers
+iptables -t nat -L POSTROUTING -n -v --line-numbers
+iptables -t nat -L PREROUTING -n -v --line-numbers
+
+```

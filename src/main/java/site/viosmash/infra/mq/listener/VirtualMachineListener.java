@@ -70,6 +70,7 @@ public class VirtualMachineListener {
 
                 server.setUsedCpu(server.getUsedCpu() + event.getVCpu());
                 server.setUsedRam(server.getUsedRam() + event.getRam());
+                server.setUsedDisk(server.getUsedDisk() + event.getRootDisk());
 
                 // Start billing usage session for new VM
                 if (vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).isEmpty()) {

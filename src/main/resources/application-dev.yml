@@ -52,6 +52,7 @@ schedule:
       cpu-max-threshold: 75
       ram-min-threshold: 30
       cpu-min-threshold: 30
+      disk-max-threshold: 90
     hard-migrate:
       fixed-rate: 60000
 

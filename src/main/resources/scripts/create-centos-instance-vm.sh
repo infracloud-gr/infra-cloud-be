@@ -166,6 +166,7 @@ config:
     subnets:
       - type: static
         address: ${VM_IP}
+        mtu: 1360
         netmask: ${NETMASK}
         gateway: ${VM_GATEWAY}
         dns_nameservers:

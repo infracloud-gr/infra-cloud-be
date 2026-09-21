@@ -2,6 +2,8 @@ package site.viosmash.infra.dto.response;
 
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 @Data
 public class PortForwardingResponse {
 
@@ -16,4 +18,6 @@ public class PortForwardingResponse {
     private Boolean isHttp;
 
     private String domain;
+
+    private LocalDateTime createdAt;
 }

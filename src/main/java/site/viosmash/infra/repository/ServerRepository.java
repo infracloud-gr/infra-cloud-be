@@ -3,6 +3,7 @@ package site.viosmash.infra.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.dto.response.ServerResponse;
@@ -66,4 +67,89 @@ public interface ServerRepository extends JpaRepository<Server, String> {
 
     @Query("SELECT COALESCE(SUM(s.cpu), 0), COALESCE(SUM(s.ram), 0.0) FROM Server s WHERE s.status = 1")
     java.util.List<Object[]> sumTotalResources();
+
+    @Query("""
+        SELECT s FROM Server s
+        WHERE s.type = :type AND s.status = :status
+          AND s.id != :excludeServerId
+          AND s.cpuUsagePercent <= :maxCpuPercent
+          AND s.ramUsagePercent <= :maxRamPercent
+          AND s.diskUsagePercent <= :maxDiskPercent
+          AND (s.cpu - s.usedCpu - s.holdingCpu) >= :requiredCpu
+          AND (s.ram - s.usedRam - s.holdingRam) >= :requiredRam
+          AND (s.rootDisk - s.usedDisk) >= :requiredDisk
+        ORDER BY (s.ram - s.usedRam - s.holdingRam) DESC
+    """)
+    List<Server> findServersForMigration(
+            @Param("type") Integer type,
+            @Param("status") Integer status,
+            @Param("excludeServerId") String excludeServerId,
+            @Param("maxCpuPercent") Double maxCpuPercent,
+            @Param("maxRamPercent") Double maxRamPercent,
+            @Param("maxDiskPercent") Double maxDiskPercent,
+            @Param("requiredCpu") Integer requiredCpu,
+            @Param("requiredRam") Float requiredRam,
+            @Param("requiredDisk") Float requiredDisk,
+            Pageable pageable
+    );
+
+    @Modifying
+    @Query("""
+        UPDATE Server s
+        SET
+            s.holdingCpu = s.holdingCpu + :diffCpu,
+            s.holdingRam = s.holdingRam + :diffRam,
+            s.holdingDisk = s.holdingDisk + :diffDisk
+        WHERE s.id = :serverId
+          AND (s.cpu - s.usedCpu - s.holdingCpu) >= :diffCpu
+          AND (s.ram - s.usedRam - s.holdingRam) >= :diffRam
+          AND (s.rootDisk - s.usedDisk - s.holdingDisk) >= :diffDisk
+    """)
+    int allocateHoldingResources(@Param("serverId") String serverId,
+                                 @Param("diffCpu") Integer diffCpu,
+                                 @Param("diffRam") Float diffRam,
+                                 @Param("diffDisk") Float diffDisk);
+    
+    @Modifying
+    @Query("""
+        UPDATE Server s
+        SET
+            s.holdingCpu = s.holdingCpu - :diffCpu,
+            s.holdingRam = s.holdingRam - :diffRam,
+            s.holdingDisk = s.holdingDisk - :diffDisk
+        WHERE s.id = :serverId
+    """)
+    int releaseHoldingResources(@Param("serverId") String serverId,
+                                @Param("diffCpu") Integer diffCpu,
+                                @Param("diffRam") Float diffRam,
+                                @Param("diffDisk") Float diffDisk);
+
+    @Modifying
+    @Query("""
+        UPDATE Server s
+        SET s.holdingCpu = s.holdingCpu - :diffCpu,
+            s.holdingRam = s.holdingRam - :diffRam,
+            s.holdingDisk = s.holdingDisk - :diffDisk,
+            s.usedCpu = s.usedCpu + :diffCpu,
+            s.usedRam = s.usedRam + :diffRam,
+            s.usedDisk = s.usedDisk + :diffDisk
+        WHERE s.id = :serverId
+    """)
+    int commitHoldingResources(@Param("serverId") String serverId,
+                               @Param("diffCpu") Integer diffCpu,
+                               @Param("diffRam") Float diffRam,
+                               @Param("diffDisk") Float diffDisk);
+
+    @Modifying
+    @Query("""
+        UPDATE Server s
+        SET s.usedCpu = s.usedCpu - :diffCpu,
+            s.usedRam = s.usedRam - :diffRam,
+            s.usedDisk = s.usedDisk - :diffDisk
+        WHERE s.id = :serverId
+    """)
+    int releaseUsedResources(@Param("serverId") String serverId,
+                             @Param("diffCpu") Integer diffCpu,
+                             @Param("diffRam") Float diffRam,
+                             @Param("diffDisk") Float diffDisk);
 }

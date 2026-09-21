@@ -101,4 +101,26 @@ public class VirtualMachineAgent {
 
         sshService.executeCommand(currentNode, command);
     }
+
+    public void updateConfig(Node node, String instanceName, Integer vcpu, Integer ram, Integer disk) {
+        long ramMb = ram * 1024L;
+        String command = String.format("""
+                virsh destroy %s > /dev/null 2>&1
+                virsh setmaxmem %s %dM --config
+                virsh setmem %s %dM --config
+                virsh setvcpus %s %d --maximum --config
+                virsh setvcpus %s %d --config
+                rbd resize --pool %s --image %s --size %dG
+                virsh start %s > /dev/null 2>&1
+                """,
+                instanceName,
+                instanceName, ramMb,
+                instanceName, ramMb ,
+                instanceName, vcpu,
+                instanceName, vcpu,
+                Constant.CEPH_VM_POOL, instanceName, disk,
+                instanceName);
+        
+        sshService.executeCommand(node, command);
+    }
 }

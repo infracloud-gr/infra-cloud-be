@@ -13,8 +13,8 @@
     ceph_config_files:
       - /etc/ceph/ceph.conf
       - /etc/ceph/ceph.client.admin.keyring
-#    ceph_client_nodes: "{{ (groups['ceph_secondary'] | default([])) + (groups['compute_nodes'] | default([])) }}"
-    ceph_client_nodes: "{{ groups['ceph_secondary'] | default([]) }}"
+    ceph_client_nodes: "{{ (groups['ceph_secondary'] | default([])) + (groups['compute_nodes'] | default([])) }}"
+#    ceph_client_nodes: "{{ groups['ceph_secondary'] | default([]) }}"
 
   tasks:
     - name: Resolve client node IP addresses

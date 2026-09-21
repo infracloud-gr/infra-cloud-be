@@ -82,7 +82,7 @@ public class NatListener {
 
             List<String> ips = util.getUsableIpsInRange(natSubnet.getCidr(), natSubnet.getStartIp(), natSubnet.getEndIp());
             for (String ip : ips) {
-                boolean isEmpty = this.portRepository.findOneByKeyword(null, null, "", Constant.NAT_SUBNET_ID, DeviceType.ROUTER.getValue(), null, PortType.NAT.getValue(), null, null).isEmpty();
+                boolean isEmpty = this.portRepository.findOneByKeyword(null, null, ip, Constant.NAT_SUBNET_ID, null, null, PortType.NAT.getValue(), null, null).isEmpty();
                 if (isEmpty) {
                     port.setIp(ip);
                     break;
@@ -181,6 +181,13 @@ public class NatListener {
                         INTERFACE_NAME=$(ip -o addr show | awk '$4 ~ /^%3$s\\// {print $2; exit}')
                         
                         sysctl -w net.ipv4.ip_forward=1 >/dev/null
+                        
+                        iptables -C FORWARD -i %1$s -o "$INTERFACE_NAME" -s %4$s -j ACCEPT 2>/dev/null || \
+                        iptables -A FORWARD -i %1$s -o "$INTERFACE_NAME" -s %4$s -j ACCEPT
+                        
+                        # Allow return traffic: Internet -> VM/NAT network
+                        iptables -C FORWARD -i "$INTERFACE_NAME" -o %1$s -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || \
+                        iptables -A FORWARD -i "$INTERFACE_NAME" -o %1$s -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
                         
                         # Add MASQUERADE rule only if it doesn't already exist
                         iptables -t nat -C POSTROUTING -s %4$s -o "$INTERFACE_NAME" -j MASQUERADE 2>/dev/null || \

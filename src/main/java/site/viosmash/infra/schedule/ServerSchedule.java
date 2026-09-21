@@ -51,7 +51,7 @@ public class ServerSchedule {
 
     ApplicationContext context;
 
-    @Scheduled(fixedRateString = "${schedule.server.fixed-rate}")
+    @Scheduled(fixedRate = 5000)
     public void updateVncToken() {
         String command = """
                     mkdir -p ~/novnc
@@ -229,7 +229,7 @@ public class ServerSchedule {
 
     @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
     @Transactional
-    public void migrateVmIfHasNeedMigrateStatus() {
+    public void migrateVmSchedule() {
         List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.INACTIVE.getValue());
 
         for (Server server : servers) {

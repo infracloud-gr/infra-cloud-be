@@ -68,6 +68,7 @@ public class VirtualMachineListener {
 
                 server.setUsedCpu(server.getUsedCpu() + event.getVCpu());
                 server.setUsedRam(server.getUsedRam() + event.getRam());
+                server.setUsedDisk(server.getUsedDisk() + event.getRootDisk());
 
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {

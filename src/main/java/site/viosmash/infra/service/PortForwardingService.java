@@ -63,6 +63,7 @@ public class PortForwardingService {
         portForwarding.setIsHttp(req.getIsHttp() != null && req.getIsHttp());
         portForwarding.setStatus(Status.CREATING.getValue());
         portForwarding.setName(req.getPrefixDomain());
+        portForwarding.setPrefixDomain(appDomain);
 
         if (req.getPrefixDomain() != null && !req.getPrefixDomain().isBlank() && req.getIsHttp()) {
             String formatPrefix = req.getPrefixDomain().trim().toLowerCase();
@@ -90,7 +91,7 @@ public class PortForwardingService {
                 .findAllByKeyword(pageable, vmId)
                 .map(port -> {
                     PortForwardingResponse response = util.copy(port, PortForwardingResponse.class);
-                    response.setDomain(response.getIsHttp() ? port.getPrefixDomain() + "." + appDomain : port.getPrefixDomain());
+                    response.setDomain(response.getIsHttp() ? "https://" + port.getPrefixDomain() + "." + appDomain : port.getPrefixDomain());
                     return response;
                 });
     }

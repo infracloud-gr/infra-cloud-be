@@ -45,7 +45,7 @@ public class SshService {
             if (node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
                 jsch.addIdentity(node.getSshPrivateKey());
             }
-            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            session = jsch.getSession(node.getUsername(), node.getPrivateDomain(), node.getSshPort());
             if (node.getPassword() != null) {
                 session.setPassword(node.getPassword());
             }
@@ -121,7 +121,7 @@ public class SshService {
             }
 
             // Create SSH session
-            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            session = jsch.getSession(node.getUsername(), node.getPrivateDomain(), node.getSshPort());
             if (node.getPassword() != null) {
                 session.setPassword(node.getPassword());
             }
@@ -225,7 +225,7 @@ public class SshService {
             }
 
             // Create SSH session
-            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            session = jsch.getSession(node.getUsername(), node.getPrivateDomain(), node.getSshPort());
             if (node.getPassword() != null) {
                 session.setPassword(node.getPassword());
             }
@@ -263,7 +263,7 @@ public class SshService {
             if (node.getSshPrivateKey() != null && !node.getSshPrivateKey().isEmpty()) {
                 jsch.addIdentity(node.getSshPrivateKey());
             }
-            session = jsch.getSession(node.getUsername(), node.getIp(), node.getSshPort());
+            session = jsch.getSession(node.getUsername(), node.getPrivateDomain(), node.getSshPort());
             if (node.getPassword() != null) {
                 session.setPassword(node.getPassword());
             }

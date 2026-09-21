@@ -150,6 +150,7 @@ ethernets:
     match:
       macaddress: ${VM_MAC}
     set-name: eth0
+    mtu: 1360
     addresses:
       - ${VM_IP}/${CIDR#*/}
     routes:

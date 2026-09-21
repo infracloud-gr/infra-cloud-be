@@ -1,4 +1,4 @@
-#setup-infrastructure.md
+#config-and-debug.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/

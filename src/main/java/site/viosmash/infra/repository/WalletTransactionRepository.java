@@ -1,0 +1,21 @@
+package site.viosmash.infra.repository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import site.viosmash.infra.entity.WalletTransaction;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+public interface WalletTransactionRepository extends JpaRepository<WalletTransaction, String> {
+
+    Page<WalletTransaction> findAllByUserIdOrderByCreatedAtDesc(String userId, Pageable pageable);
+
+    List<WalletTransaction> findAllByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+            String userId, LocalDateTime start, LocalDateTime end
+    );
+
+    Optional<WalletTransaction> findByReferenceId(String referenceId);
+}

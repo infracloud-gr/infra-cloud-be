@@ -119,4 +119,8 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     List<Object[]> findTopFlavorUsage();
 
     Optional<VirtualMachine> findByIdAndStatus(String id, int stauts);
+
+    List<VirtualMachine> findAllByCreatedUserAndStatus(String createdUser, int status);
+
+    List<VirtualMachine> findAllByCreatedUserAndStatusNot(String createdUser, int status);
 }

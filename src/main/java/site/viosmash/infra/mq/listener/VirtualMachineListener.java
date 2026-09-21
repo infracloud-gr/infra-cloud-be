@@ -41,6 +41,8 @@ public class VirtualMachineListener {
 
     Util util;
 
+    site.viosmash.infra.repository.VmUsageSessionRepository vmUsageSessionRepository;
+
     String VM_LIST_CHANNEL = "/vm-list/%s";
 
     @Async("taskExecutor")
@@ -68,6 +70,20 @@ public class VirtualMachineListener {
 
                 server.setUsedCpu(server.getUsedCpu() + event.getVCpu());
                 server.setUsedRam(server.getUsedRam() + event.getRam());
+
+                // Start billing usage session for new VM
+                if (vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).isEmpty()) {
+                    site.viosmash.infra.entity.VmUsageSession session = new site.viosmash.infra.entity.VmUsageSession()
+                            .setVmId(virtualMachine.getId())
+                            .setUserId(virtualMachine.getCreatedUser())
+                            .setServerId(virtualMachine.getServerId())
+                            .setVcpu(virtualMachine.getVcpu())
+                            .setRamGb(virtualMachine.getRam())
+                            .setRootDiskGb(virtualMachine.getRootDisk())
+                            .setStartedAt(java.time.LocalDateTime.now())
+                            .setSessionStatus("RUNNING");
+                    vmUsageSessionRepository.save(session);
+                }
 
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {

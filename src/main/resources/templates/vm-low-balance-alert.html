@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cảnh báo số dư ví sắp hết</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; -webkit-font-smoothing: antialiased;">
+
+    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f3f4f6; padding: 40px 20px;">
+        <tr>
+            <td align="center">
+                <table width="100%" max-width="600" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);">
+                    
+                    <tr>
+                        <td align="center" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 35px 20px;">
+                            <div style="font-size: 40px; margin-bottom: 10px;">⚠️</div>
+                            <h1 style="color: #ffffff; font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.5px;">Cảnh Báo: Số Dư Ví Sắp Cạn</h1>
+                            <p style="color: #fef3c7; font-size: 15px; margin: 8px 0 0 0; font-weight: 400;">Số dư hiện tại chỉ còn duy trì máy ảo được dưới 1 giờ</p>
+                        </td>
+                    </tr>
+                    
+                    <tr>
+                        <td style="padding: 35px 40px 25px 40px; color: #374151; font-size: 15px; line-height: 1.6;">
+                            <p style="margin: 0 0 15px 0;">Xin chào <strong>{{fullName}}</strong>,</p>
+                            <p style="margin: 0 0 20px 0;">
+                                Hệ thống giám sát Pay-As-You-Go ghi nhận số dư ví điện tử của bạn đang ở mức rất thấp so với tốc độ tiêu hao tài nguyên hiện tại:
+                            </p>
+                            
+                            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #fefce8; border: 1px solid #fef08a; border-radius: 10px; padding: 15px 20px; margin-bottom: 25px;">
+                                <tr>
+                                    <td style="padding: 6px 0; color: #713f12; font-size: 14px;">Số dư khả dụng:</td>
+                                    <td align="right" style="padding: 6px 0; color: #854d0e; font-weight: 700; font-size: 16px;">{{currentBalance}}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 6px 0; color: #713f12; font-size: 14px;">Tốc độ tiêu hao (Burn Rate):</td>
+                                    <td align="right" style="padding: 6px 0; color: #b45309; font-weight: 600; font-size: 14px;">{{burnRate}}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 6px 0; color: #713f12; font-size: 14px; border-top: 1px dashed #fde047;">Thời gian duy trì ước tính:</td>
+                                    <td align="right" style="padding: 6px 0; color: #dc2626; font-weight: 700; font-size: 16px; border-top: 1px dashed #fde047;">≈ {{hoursRemaining}} giờ</td>
+                                </tr>
+                            </table>
+
+                            <p style="margin: 0 0 25px 0; color: #4b5563; font-size: 14px;">
+                                ⚡ Khi số dư về <strong>0 VND</strong>, toàn bộ máy ảo đang hoạt động sẽ tự động bị tắt để bảo vệ tài khoản khỏi phát sinh nợ cước. Vui lòng quét mã VietQR nạp thêm tiền để đảm bảo dịch vụ không bị gián đoạn.
+                            </p>
+                            
+                            <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center">
+                                        <a href="http://localhost:3000/infra/billing" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 8px; font-size: 15px;">Nạp Tiền Ví Ngay (VietQR 0đ phí)</a>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    
+                    <tr>
+                        <td style="padding: 0 40px;">
+                            <div style="border-top: 1px solid #e5e7eb;"></div>
+                        </td>
+                    </tr>
+                    
+                    <tr>
+                        <td align="center" style="padding: 25px 40px; background-color: #fbfbfc;">
+                            <p style="margin: 0; font-size: 13px; color: #9ca3af;">
+                                &copy; 2026 Nền tảng Infra Cloud. Thông báo tự động từ phân hệ Billing.
+                            </p>
+                        </td>
+                    </tr>
+                    
+                </table>
+            </td>
+        </tr>
+    </table>
+
+</body>
+</html>

@@ -50,6 +50,7 @@ public class SecurityConfig {
                                     "/api/user/v1/reset-password",
                                     "/api/vnc/**",
                                     "/uploads/**",
+                                    "/api/billing/v1/webhook/**",
                                     "/api/server/v1/refresh").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
                             .requestMatchers("/api/chat/**",
@@ -68,6 +69,7 @@ public class SecurityConfig {
                                     "/api/file/**",
                                     "/api/dashboard/**",
                                     "/api/metric/**",
+                                    "/api/billing/**",
                                     "/api/user/v1/me",
                                     "/api/user/v1/password").hasAnyRole("ADMIN", "USER")
                             .anyRequest().hasRole("ADMIN");

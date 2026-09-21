@@ -53,6 +53,12 @@ schedule:
 app:
   fe-base-url: ${APP_FE_BASE_URL}
   domain: viosmash.site
+  payos:
+    client-id: ${PAYOS_CLIENT_ID:}
+    api-key: ${PAYOS_API_KEY:}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:}
+    return-url: ${PAYOS_RETURN_URL:${app.fe-base-url}/billing/success}
+    cancel-url: ${PAYOS_CANCEL_URL:${app.fe-base-url}/billing/cancel}
 
 logging:
   level:

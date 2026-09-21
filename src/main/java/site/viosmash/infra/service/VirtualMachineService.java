@@ -22,6 +22,7 @@ import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
+import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.mq.event.VmCreationEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.*;
@@ -29,6 +30,9 @@ import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.*;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -46,6 +50,10 @@ public class VirtualMachineService {
     FlavorRepository flavorRepository;
 
     ServerRepository serverRepository;
+
+    UserWalletRepository userWalletRepository;
+
+    VmUsageSessionRepository vmUsageSessionRepository;
 
     SSHKeyRepository sshKeyRepository;
 
@@ -73,6 +81,12 @@ public class VirtualMachineService {
 
     @Transactional
     public void create(VirtualMachineCreateRequest req) {
+        String currentUserId = util.getUser().getId();
+        UserWallet wallet = userWalletRepository.findByUserId(currentUserId).orElse(null);
+        if (wallet == null || wallet.getBalance().compareTo(BigDecimal.ZERO) <= 0 || !"ACTIVE".equals(wallet.getWalletStatus())) {
+            throw new ServiceException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi tạo máy ảo.");
+        }
+
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
                 .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
 
@@ -248,6 +262,15 @@ public class VirtualMachineService {
                 .findById(vmId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo với id: " + vmId));
 
+        // Close running billing usage session
+        vmUsageSessionRepository.findCurrentRunningSession(vmId).ifPresent(session -> {
+            LocalDateTime now = LocalDateTime.now();
+            session.setStoppedAt(now)
+                    .setDurationSeconds(Duration.between(session.getStartedAt(), now).getSeconds())
+                    .setSessionStatus("CLOSED");
+            vmUsageSessionRepository.save(session);
+        });
+
         portService.getPortRepository().deleteAllByDeviceIdAndDeviceType(vmId, DeviceType.VM_INSTANCE.getValue());
 
         Server server = serverRepository
@@ -292,12 +315,27 @@ public class VirtualMachineService {
 
         virtualMachine.setStatus(Status.INACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
+
+        // Close running billing usage session
+        vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).ifPresent(session -> {
+            LocalDateTime now = LocalDateTime.now();
+            session.setStoppedAt(now)
+                    .setDurationSeconds(Duration.between(session.getStartedAt(), now).getSeconds())
+                    .setSessionStatus("CLOSED");
+            vmUsageSessionRepository.save(session);
+        });
     }
 
     public void turnOn(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
+
+        // Check wallet balance before allowing VM turnOn
+        UserWallet wallet = userWalletRepository.findByUserId(virtualMachine.getCreatedUser()).orElse(null);
+        if (wallet == null || wallet.getBalance().compareTo(BigDecimal.ZERO) <= 0 || !"ACTIVE".equals(wallet.getWalletStatus())) {
+            throw new ServiceException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi bật máy ảo.");
+        }
 
         ServerResponse serverResponse = serverRepository
                 .findOneByIdAndStatus(virtualMachine.getServerId(), Status.ACTIVE.getValue())
@@ -307,6 +345,20 @@ public class VirtualMachineService {
 
         virtualMachine.setStatus(Status.ACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
+
+        // Start usage session for hourly compute billing
+        if (vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).isEmpty()) {
+            VmUsageSession session = new VmUsageSession()
+                    .setVmId(virtualMachine.getId())
+                    .setUserId(virtualMachine.getCreatedUser())
+                    .setServerId(virtualMachine.getServerId())
+                    .setVcpu(virtualMachine.getVcpu())
+                    .setRamGb(virtualMachine.getRam())
+                    .setRootDiskGb(virtualMachine.getRootDisk())
+                    .setStartedAt(LocalDateTime.now())
+                    .setSessionStatus("RUNNING");
+            vmUsageSessionRepository.save(session);
+        }
     }
 
     public VirtualMachineResponse getById(String vmId) {

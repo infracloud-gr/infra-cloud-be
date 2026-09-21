@@ -71,12 +71,32 @@
     "46cf49a1-09bf-4260-a783-a3bbdd19f208" : {
       "cpuTime" : 163517773000,
       "timestamp" : 1787298801251
+    },
+    "0dfdbcce-40e0-4c23-a816-193439e6b6e4" : {
+      "cpuTime" : 0,
+      "timestamp" : 1789896238379
+    },
+    "d991be9e-c50b-4b67-bc0d-3987e3235548" : {
+      "cpuTime" : 0,
+      "timestamp" : 1789896239326
+    },
+    "daf2892e-a589-4ef6-8a0c-a9f919b3cbf0" : {
+      "cpuTime" : 0,
+      "timestamp" : 1789896239710
+    },
+    "5955cf75-b5d2-4179-93c7-57cb56fd2f2e" : {
+      "cpuTime" : 0,
+      "timestamp" : 1789896238811
+    },
+    "fa85800f-3e5f-4185-b806-e7b0a6f09668" : {
+      "cpuTime" : 185952357000,
+      "timestamp" : 1789917094403
     }
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 534890,
-      "idle" : 491312
+      "total" : 4532192,
+      "idle" : 4310652
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
       "total" : 540064,
@@ -93,6 +113,22 @@
     "a08953b2-fa9b-4cb0-a19c-9d63mtl45aef_2" : {
       "total" : 270032,
       "idle" : 256804
+    },
+    "a08953b2-fa9b-4cb0-a19c-9d63d6745aaf_1" : {
+      "total" : 4090579,
+      "idle" : 3815828
+    },
+    "a08953b2-fa9b-4cb0-a19c-9d63d6745axf_1" : {
+      "total" : 1894378,
+      "idle" : 1823661
+    },
+    "a08953b2-fa9b-4cb0-a19c-9d63dc745aef_0" : {
+      "total" : 4536111,
+      "idle" : 4339671
+    },
+    "a08953b2-fa9b-4cb0-a19c-9d63mtl45alf_2" : {
+      "total" : 2246398,
+      "idle" : 2155027
     }
   }
 }

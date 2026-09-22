@@ -1,6 +1,8 @@
 package site.viosmash.infra.service.billing;
 
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.entity.PricingHistory;
@@ -20,12 +22,16 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class MeteringCalculationEngine {
 
-    private final VmUsageSessionRepository sessionRepo;
-    private final VolumeRepository volumeRepo;
-    private final VirtualMachineRepository vmRepo;
-    private final PricingHistoryRepository pricingRepo;
+    VmUsageSessionRepository sessionRepo;
+    
+    VolumeRepository volumeRepo;
+    
+    VirtualMachineRepository vmRepo;
+    
+    PricingHistoryRepository pricingRepo;
 
     public MeteringResult calculateWindowUsage(String userId, LocalDateTime windowStart, LocalDateTime windowEnd) {
         PricingHistory pricing = pricingRepo.findCurrentPricing(windowStart).orElseGet(() ->

@@ -28,7 +28,9 @@ import java.util.Optional;
 public class PayOSService {
 
     private final TopupOrderRepository topupOrderRepo;
+
     private final WalletLedgerService walletLedgerService;
+
     private final SseService sseService;
 
     @Value("${app.payos.client-id:dummy-client-id}")
@@ -191,14 +193,9 @@ public class PayOSService {
 
             log.info("Nạp tiền thành công {} VND cho user {} (Mã GD: {})", creditAmount, order.getUserId(), orderCode);
 
-            // Notify client via SSE
-            Map<String, Object> topupEvent = new HashMap<>();
-            topupEvent.put("type", "TOPUP_SUCCESS");
-            topupEvent.put("userId", order.getUserId());
-            topupEvent.put("orderCode", orderCode);
-            topupEvent.put("amount", creditAmount);
-            topupEvent.put("message", "Nạp tiền thành công " + creditAmount.toPlainString() + " VND vào ví!");
-            sseService.sendEvent("billing:" + order.getUserId(), topupEvent);
+            // Notify client via Email
+
+            // Todo
         } else {
             log.warn("Giao dịch PayOS thất bại hoặc bị hủy: code={}, desc={}", data.getCode(), data.getDesc());
             order.setOrderStatus("CANCELLED");

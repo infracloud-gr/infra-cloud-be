@@ -1,20 +1,16 @@
 package site.viosmash.infra.service.billing;
 
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.entity.PricingHistory;
-import site.viosmash.infra.entity.User;
 import site.viosmash.infra.entity.UserWallet;
 import site.viosmash.infra.entity.VirtualMachine;
-import site.viosmash.infra.repository.PricingHistoryRepository;
-import site.viosmash.infra.repository.UserRepository;
-import site.viosmash.infra.repository.UserWalletRepository;
-import site.viosmash.infra.repository.VirtualMachineRepository;
-import site.viosmash.infra.repository.VolumeRepository;
+import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.EmailService;
-import site.viosmash.infra.service.SseService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -27,15 +23,20 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class HourlyBillingService {
 
-    private final UserWalletRepository walletRepo;
-    private final UserRepository userRepo;
-    private final VirtualMachineRepository vmRepo;
-    private final VolumeRepository volumeRepo;
-    private final PricingHistoryRepository pricingRepo;
-    private final SseService sseService;
-    private final EmailService emailService;
+    UserWalletRepository walletRepo;
+    
+    UserRepository userRepo;
+    
+    VirtualMachineRepository vmRepo;
+    
+    VolumeRepository volumeRepo;
+    
+    PricingHistoryRepository pricingRepo;
+
+    EmailService emailService;
 
     /**
      * Calculate current hourly burn rate (Compute for RUNNING VMs + Storage 24/7)
@@ -85,7 +86,7 @@ public class HourlyBillingService {
     }
 
     /**
-     * Check if user's balance can sustain <= 1 hour of runtime, and trigger SSE + Email alerts
+     * Check if user's balance can sustain <= 1 hour of runtime, and trigger Email alerts
      */
     @Transactional
     public void checkAndAlertLowBalance(String userId) {
@@ -114,19 +115,6 @@ public class HourlyBillingService {
 
             wallet.setLastLowBalanceWarnedAt(now);
             walletRepo.save(wallet);
-
-            log.warn("User {} có số dư ví chỉ còn duy trì được {} giờ (Burn Rate: {} đ/h, Balance: {} đ)",
-                    userId, String.format("%.1f", hoursRemaining), burnRate, wallet.getBalance());
-
-            // 1. Dispatch Realtime SSE Event
-            Map<String, Object> alertPayload = new HashMap<>();
-            alertPayload.put("type", "LOW_BALANCE_WARNING");
-            alertPayload.put("userId", userId);
-            alertPayload.put("balance", wallet.getBalance());
-            alertPayload.put("burnRate", burnRate);
-            alertPayload.put("hoursRemaining", hoursRemaining);
-            alertPayload.put("message", String.format("Cảnh báo: Số dư ví của bạn chỉ còn đủ duy trì dịch vụ trong khoảng %.1f giờ! Vui lòng nạp thêm tiền để tránh gián đoạn.", hoursRemaining));
-            sseService.sendEvent("billing:" + userId, alertPayload);
 
             // 2. Dispatch Warning Email
             userRepo.findById(userId).ifPresent(user -> {

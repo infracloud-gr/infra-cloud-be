@@ -1,6 +1,8 @@
 package site.viosmash.infra.schedule;
 
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -29,18 +31,26 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 @Slf4j
+@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class ProductionHourlyBillingScheduler {
 
-    private final UserWalletRepository walletRepo;
-    private final UserRepository userRepo;
-    private final MeteringCalculationEngine meteringEngine;
-    private final WalletLedgerService ledgerService;
-    private final HourlyBillingRecordRepository billingRecordRepo;
-    private final VirtualMachineRepository vmRepo;
-    private final VirtualMachineService vmService;
-    private final EmailService emailService;
-    private final HourlyBillingService hourlyBillingService;
-    private final SseService sseService;
+    UserWalletRepository walletRepo;
+
+    UserRepository userRepo;
+
+    MeteringCalculationEngine meteringEngine;
+
+    WalletLedgerService ledgerService;
+
+    HourlyBillingRecordRepository billingRecordRepo;
+
+    VirtualMachineRepository vmRepo;
+
+    VirtualMachineService vmService;
+
+    EmailService emailService;
+
+    HourlyBillingService hourlyBillingService;
 
     /**
      * JOB 1: Giám sát số dư duy trì <= 1 giờ (Mỗi 5 phút/lần)
@@ -158,14 +168,6 @@ public class ProductionHourlyBillingScheduler {
                 log.error("Không thể ngắt VM {} do sự cố hạ tầng!", vm.getId(), e);
             }
         }
-
-        // Notify client via realtime SSE
-        Map<String, Object> suspendEvent = new HashMap<>();
-        suspendEvent.put("type", "WALLET_SUSPENDED");
-        suspendEvent.put("userId", userId);
-        suspendEvent.put("balance", wallet.getBalance());
-        suspendEvent.put("message", "Số dư ví đã cạn. Toàn bộ máy ảo đã được tạm dừng để bảo vệ tài khoản.");
-        sseService.sendEvent("billing:" + userId, suspendEvent);
 
         // Notify client via Email
         userRepo.findById(userId).ifPresent(user -> {

@@ -13,6 +13,7 @@ import site.viosmash.infra.entity.WalletTransaction;
 import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.repository.UserWalletRepository;
 import site.viosmash.infra.repository.WalletTransactionRepository;
+import site.viosmash.infra.util.enums.TransactionType;
 
 import java.math.BigDecimal;
 
@@ -60,7 +61,7 @@ public class WalletLedgerService {
                 .setAmount(amount.negate())
                 .setBalanceBefore(balanceBefore)
                 .setBalanceAfter(balanceAfter)
-                .setTransactionType("HOURLY_CHARGE")
+                .setType(TransactionType.HOURLY_CHARGE.getValue())
                 .setReferenceId(refId)
                 .setDescription(description);
         walletTxRepo.save(tx);
@@ -90,7 +91,7 @@ public class WalletLedgerService {
                 .setAmount(amount)
                 .setBalanceBefore(balanceBefore)
                 .setBalanceAfter(balanceAfter)
-                .setTransactionType("TOPUP_PAYOS")
+                .setType(TransactionType.TOPUP_PAYOS.getValue())
                 .setReferenceId(refId)
                 .setDescription(description);
         walletTxRepo.save(tx);

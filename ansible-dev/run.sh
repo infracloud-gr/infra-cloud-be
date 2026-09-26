@@ -19,16 +19,19 @@ run_playbook() {
   ansible-playbook -i "$INVENTORY" "$SCRIPT_DIR/$folder/playbooks/$playbook"
 }
 
-#run_playbook ssh-key copy_ssh_key.yml
-
+# ── 1. Setup SSH Mesh ────────────────────────────────────────────────────────
+echo ""
+echo "▶  setup_ssh_mesh.yml"
+echo "─────────────────────────────────────────────────────"
+ansible-playbook -i "$INVENTORY" "$SCRIPT_DIR/setup_ssh_mesh.yml"
 # ── 2. Libvirt / OVS / noVNC infrastructure ──────────────────────────────────
-#run_playbook libvirt setup_infrastructure.yml
+run_playbook libvirt setup_infrastructure.yml
 ##
 ### ── 3. Cloud images ───────────────────────────────────────────────────────────
-#run_playbook os-cloud-image cloud_image.yml
+run_playbook os-cloud-image cloud_image.yml
 #
 ## ── 1. Ceph cluster bootstrap ─────────────────────────────────────────────────
-#run_playbook ceph setup_disk.yml
+run_playbook ceph setup_disk.yml
 run_playbook ceph setup_ceph.yml
 
 # ── 4. Ceph pool, config distribution, libvirt secret ────────────────────────

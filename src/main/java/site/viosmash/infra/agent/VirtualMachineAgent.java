@@ -87,7 +87,7 @@ public class VirtualMachineAgent {
 
     public void migrate(Node currentNode, Node targetNode, String instanceName) {
         String command = String.format("""
-                            scp /var/lib/libvirt/images/%s.iso root@%s:/var/lib/libvirt/images/%s.iso
+                            scp /var/lib/libvirt/images/%s-seed.iso root@%s:/var/lib/libvirt/images/%s-seed.iso
                             virsh migrate \\
                               --live \\
                               --persistent \\
@@ -99,7 +99,7 @@ public class VirtualMachineAgent {
                 instanceName, targetNode.getIp(), instanceName,
                 instanceName, targetNode.getIp());
 
-        sshService.executeCommand(currentNode, command);
+        sshService.executeCommand(currentNode, command, 999999999);
     }
 
     public void updateConfig(Node node, String instanceName, Integer vcpu, Integer ram, Integer disk) {

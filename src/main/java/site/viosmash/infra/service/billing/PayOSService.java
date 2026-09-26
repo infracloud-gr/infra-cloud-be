@@ -29,7 +29,7 @@ public class PayOSService {
 
     private final TopupOrderRepository topupOrderRepo;
 
-    private final WalletLedgerService walletLedgerService;
+    private final WalletService walletService;
 
     private final SseService sseService;
 
@@ -184,7 +184,7 @@ public class PayOSService {
             topupOrderRepo.save(order);
 
             BigDecimal creditAmount = BigDecimal.valueOf(data.getAmount() != null ? data.getAmount() : order.getAmount().longValue());
-            walletLedgerService.creditFundsWithRetry(
+            walletService.creditFundsWithRetry(
                     order.getUserId(),
                     creditAmount,
                     String.valueOf(orderCode),
@@ -231,7 +231,7 @@ public class PayOSService {
                     topupOrderRepo.save(order);
 
                     BigDecimal creditAmount = BigDecimal.valueOf(paymentLink.getAmountPaid() != null && paymentLink.getAmountPaid() > 0 ? paymentLink.getAmountPaid() : order.getAmount().longValue());
-                    walletLedgerService.creditFundsWithRetry(
+                    walletService.creditFundsWithRetry(
                             order.getUserId(),
                             creditAmount,
                             String.valueOf(orderCode),
@@ -276,7 +276,7 @@ public class PayOSService {
                 .setPaidAt(LocalDateTime.now());
         topupOrderRepo.save(order);
 
-        walletLedgerService.creditFundsWithRetry(
+        walletService.creditFundsWithRetry(
                 order.getUserId(),
                 order.getAmount(),
                 String.valueOf(orderCode),

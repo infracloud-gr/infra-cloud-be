@@ -31,4 +31,6 @@ public class PricingHistory extends BaseEntity {
 
     @Column(name = "effective_to")
     private LocalDateTime effectiveTo;
+
+    private Double rate;
 }

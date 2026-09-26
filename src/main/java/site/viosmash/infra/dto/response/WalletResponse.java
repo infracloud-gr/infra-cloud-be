@@ -22,11 +22,7 @@ public class WalletResponse {
 
     private String walletStatus;
 
-    private BigDecimal burnRatePerHour;
-
-    private Double hoursRemaining;
-
-    private Boolean isLowBalance;
-
     private LocalDateTime lastLowBalanceWarnedAt;
+
+    private long totalAmountIn;
 }

@@ -1,7 +1,9 @@
 package site.viosmash.infra.controller;
 
 import jakarta.validation.Valid;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,57 +17,38 @@ import site.viosmash.infra.entity.HourlyBillingRecord;
 import site.viosmash.infra.entity.TopupOrder;
 import site.viosmash.infra.entity.UserWallet;
 import site.viosmash.infra.entity.WalletTransaction;
-import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.repository.HourlyBillingRecordRepository;
-import site.viosmash.infra.repository.TopupOrderRepository;
 import site.viosmash.infra.repository.WalletTransactionRepository;
-import site.viosmash.infra.service.billing.HourlyBillingService;
 import site.viosmash.infra.service.billing.PayOSService;
-import site.viosmash.infra.service.billing.WalletLedgerService;
+import site.viosmash.infra.service.billing.WalletService;
 import site.viosmash.infra.util.Util;
 import vn.payos.model.webhooks.Webhook;
 
-import java.math.BigDecimal;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/billing/v1")
 @RequiredArgsConstructor
 @Slf4j
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class BillingController {
 
-    private final Util util;
-    private final WalletLedgerService walletLedgerService;
-    private final HourlyBillingService hourlyBillingService;
-    private final PayOSService payOSService;
-    private final TopupOrderRepository topupOrderRepo;
-    private final WalletTransactionRepository walletTxRepo;
-    private final HourlyBillingRecordRepository billingRecordRepo;
+    Util util;
+    
+    WalletService walletService;
+
+    PayOSService payOSService;
+
+    WalletTransactionRepository walletTxRepo;
+    
+    HourlyBillingRecordRepository billingRecordRepo;
 
     /**
      * Get current user's wallet info, real-time burn rate, and remaining hours
      */
     @GetMapping("/wallet")
     public ResponseEntity<CommonResult<WalletResponse>> getWallet() {
-        String userId = util.getUser().getId();
-        UserWallet wallet = walletLedgerService.getOrCreateWallet(userId);
-
-        BigDecimal burnRate = hourlyBillingService.calculateCurrentBurnRate(userId);
-        double hoursRemaining = hourlyBillingService.calculateHoursRemaining(wallet.getBalance(), burnRate);
-        boolean isLowBalance = burnRate.compareTo(BigDecimal.ZERO) > 0 && hoursRemaining <= 1.0;
-
-        WalletResponse response = WalletResponse.builder()
-                .userId(userId)
-                .balance(wallet.getBalance())
-                .currency(wallet.getCurrency())
-                .walletStatus(wallet.getWalletStatus())
-                .burnRatePerHour(burnRate)
-                .hoursRemaining(hoursRemaining)
-                .isLowBalance(isLowBalance)
-                .lastLowBalanceWarnedAt(wallet.getLastLowBalanceWarnedAt())
-                .build();
-
-        return ResponseEntity.ok(CommonResult.success(response));
+        return ResponseEntity.ok(CommonResult.success(walletService.getOrCreateWallet()));
     }
 
     /**
@@ -102,8 +85,7 @@ public class BillingController {
      * Get transaction history with pagination
      */
     @GetMapping("/transactions")
-    public ResponseEntity<CommonResult<Page<WalletTransaction>>> getTransactions(
-            @PageableDefault(size = 10) Pageable pageable) {
+    public ResponseEntity<CommonResult<Page<WalletTransaction>>> getTransactions(@PageableDefault(size = 10) Pageable pageable) {
         String userId = util.getUser().getId();
         Page<WalletTransaction> page = walletTxRepo.findAllByUserIdOrderByCreatedAtDesc(userId, pageable);
         return ResponseEntity.ok(CommonResult.success(page));

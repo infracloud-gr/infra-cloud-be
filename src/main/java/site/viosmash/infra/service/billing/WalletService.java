@@ -1,18 +1,23 @@
 package site.viosmash.infra.service.billing;
 
 import jakarta.persistence.OptimisticLockException;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.viosmash.infra.dto.response.WalletResponse;
 import site.viosmash.infra.entity.UserWallet;
 import site.viosmash.infra.entity.WalletTransaction;
 import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.repository.UserWalletRepository;
 import site.viosmash.infra.repository.WalletTransactionRepository;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.Status;
 import site.viosmash.infra.util.enums.TransactionType;
 
 import java.math.BigDecimal;
@@ -20,17 +25,22 @@ import java.math.BigDecimal;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class WalletLedgerService {
+@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
+public class WalletService {
 
-    private final UserWalletRepository walletRepo;
-    private final WalletTransactionRepository walletTxRepo;
+    UserWalletRepository walletRepo;
+    
+    WalletTransactionRepository walletTxRepo;
+
+    Util util;
 
     /**
      * Get existing wallet or initialize a new active wallet with 0 VND balance
      */
     @Transactional
-    public UserWallet getOrCreateWallet(String userId) {
-        return walletRepo.findByUserId(userId).orElseGet(() -> {
+    public WalletResponse getOrCreateWallet() {
+        String userId = util.getUser().getId();
+        UserWallet userWallet = walletRepo.findByUserId(userId).orElseGet(() -> {
             UserWallet newWallet = new UserWallet()
                     .setUserId(userId)
                     .setBalance(BigDecimal.ZERO)
@@ -38,6 +48,17 @@ public class WalletLedgerService {
                     .setWalletStatus("ACTIVE");
             return walletRepo.save(newWallet);
         });
+
+
+        long totalAmountIn = walletTxRepo.getTotalAmountByUserIdAndType(userWallet.getUserId(), TransactionType.TOPUP_PAYOS.getValue());
+
+        return WalletResponse.builder()
+                .totalAmountIn(totalAmountIn)
+                .currency(userWallet.getCurrency())
+                .walletStatus(userWallet.getWalletStatus())
+                .balance(userWallet.getBalance())
+                .userId(userId)
+                .build();
     }
 
     /**

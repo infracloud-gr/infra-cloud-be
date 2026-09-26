@@ -16,11 +16,10 @@ import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.repository.UserWalletRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.EmailService;
-import site.viosmash.infra.service.SseService;
 import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.service.billing.HourlyBillingService;
 import site.viosmash.infra.service.billing.MeteringCalculationEngine;
-import site.viosmash.infra.service.billing.WalletLedgerService;
+import site.viosmash.infra.service.billing.WalletService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -40,7 +39,7 @@ public class ProductionHourlyBillingScheduler {
 
     MeteringCalculationEngine meteringEngine;
 
-    WalletLedgerService ledgerService;
+    WalletService ledgerService;
 
     HourlyBillingRecordRepository billingRecordRepo;
 

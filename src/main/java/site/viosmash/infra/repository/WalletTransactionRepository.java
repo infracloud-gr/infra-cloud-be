@@ -3,6 +3,7 @@ package site.viosmash.infra.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import site.viosmash.infra.entity.WalletTransaction;
 
 import java.time.LocalDateTime;
@@ -18,4 +19,12 @@ public interface WalletTransactionRepository extends JpaRepository<WalletTransac
     );
 
     Optional<WalletTransaction> findByReferenceId(String referenceId);
+
+    @Query("""
+        SELECT SUM(wt.amount)
+        FROM WalletTransaction wt
+        WHERE wt.userId = :userId
+            AND wt.type = :type
+    """)
+    long getTotalAmountByUserIdAndType(String userId, int type);
 }

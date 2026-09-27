@@ -6,9 +6,9 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import site.viosmash.infra.entity.PricingHistory;
 import site.viosmash.infra.entity.UserWallet;
 import site.viosmash.infra.entity.VirtualMachine;
+import site.viosmash.infra.entity.VmUsageSession;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.EmailService;
 
@@ -27,38 +27,38 @@ import java.util.Map;
 public class HourlyBillingService {
 
     UserWalletRepository walletRepo;
-    
+
     UserRepository userRepo;
-    
+
     VirtualMachineRepository vmRepo;
-    
+
     VolumeRepository volumeRepo;
-    
+
     PricingHistoryRepository pricingRepo;
+
+    VmUsageSessionRepository vmUsageSessionRepo;
 
     EmailService emailService;
 
     /**
-     * Calculate current hourly burn rate (Compute for RUNNING VMs + Storage 24/7)
+     * Tính burn rate hiện tại (VND/giờ) của user:
+     * <ul>
+     *   <li>Compute: tổng {@code pricePerHour} của tất cả RUNNING sessions (VM đang bật)</li>
+     *   <li>Storage: storageGbPriceHour × tổng GB disk (24/7)</li>
+     * </ul>
      */
     public BigDecimal calculateCurrentBurnRate(String userId) {
-        PricingHistory pricing = pricingRepo.findCurrentPricing(LocalDateTime.now()).orElseGet(() ->
-            new PricingHistory()
-                .setVcpuPriceHour(new BigDecimal("150.0000"))
-                .setRamGbPriceHour(new BigDecimal("100.0000"))
-                .setStorageGbPriceHour(new BigDecimal("2.0000"))
-        );
+        // Compute: lấy từ các VmUsageSession đang RUNNING — dùng snapshot pricePerHour
+        List<VmUsageSession> runningSessions = vmUsageSessionRepo.findAllByUserIdAndSessionStatus(userId, "RUNNING");
+        BigDecimal computeRatePerHour = runningSessions.stream()
+                .map(VmUsageSession::getPricePerHour)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Compute burn rate only for ACTIVE/RUNNING VMs (status == 1)
-        List<VirtualMachine> runningVms = vmRepo.findAllByCreatedUserAndStatus(userId, 1);
-        BigDecimal computeRatePerHour = BigDecimal.ZERO;
-        for (VirtualMachine vm : runningVms) {
-            BigDecimal vcpuCost = pricing.getVcpuPriceHour().multiply(BigDecimal.valueOf(vm.getVcpu() != null ? vm.getVcpu() : 0));
-            BigDecimal ramCost = pricing.getRamGbPriceHour().multiply(BigDecimal.valueOf(vm.getRam() != null ? vm.getRam() : 0));
-            computeRatePerHour = computeRatePerHour.add(vcpuCost).add(ramCost);
-        }
+        // Storage: 24/7 cho tất cả VM chưa xóa + volumes
+        BigDecimal storageGbPriceHour = pricingRepo.findCurrentPricing(LocalDateTime.now())
+                .map(p -> p.getStorageGbPriceHour())
+                .orElse(new BigDecimal("2.0000"));
 
-        // Storage burn rate for all non-deleted VMs (status != -1) and volumes
         List<VirtualMachine> allVms = vmRepo.findAllByCreatedUserAndStatusNot(userId, -1);
         long rootDiskGb = allVms.stream()
                 .filter(vm -> vm.getRootDisk() != null)
@@ -67,13 +67,13 @@ public class HourlyBillingService {
         Long volumeDiskGb = volumeRepo.sumSizeGbByUser(userId);
         long totalDiskGb = rootDiskGb + (volumeDiskGb != null ? volumeDiskGb : 0L);
 
-        BigDecimal storageRatePerHour = pricing.getStorageGbPriceHour().multiply(BigDecimal.valueOf(totalDiskGb));
+        BigDecimal storageRatePerHour = storageGbPriceHour.multiply(BigDecimal.valueOf(totalDiskGb));
 
         return computeRatePerHour.add(storageRatePerHour).setScale(4, RoundingMode.HALF_UP);
     }
 
     /**
-     * Calculate remaining hours based on wallet balance and current burn rate
+     * Tính số giờ còn lại dựa trên số dư ví và burn rate hiện tại.
      */
     public double calculateHoursRemaining(BigDecimal balance, BigDecimal burnRate) {
         if (burnRate == null || burnRate.compareTo(BigDecimal.ZERO) <= 0) {
@@ -86,7 +86,7 @@ public class HourlyBillingService {
     }
 
     /**
-     * Check if user's balance can sustain <= 1 hour of runtime, and trigger Email alerts
+     * Kiểm tra số dư ví <= 1 giờ duy trì, gửi email cảnh báo.
      */
     @Transactional
     public void checkAndAlertLowBalance(String userId) {
@@ -116,7 +116,7 @@ public class HourlyBillingService {
             wallet.setLastLowBalanceWarnedAt(now);
             walletRepo.save(wallet);
 
-            // 2. Dispatch Warning Email
+            // Dispatch Warning Email
             userRepo.findById(userId).ifPresent(user -> {
                 try {
                     Map<String, String> emailParams = new HashMap<>();

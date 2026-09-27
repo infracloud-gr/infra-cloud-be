@@ -3,6 +3,7 @@ package site.viosmash.infra.dto.response;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -20,6 +21,9 @@ public class FlavorResponse {
 
     private Integer rootDisk;
 
+    /** Giá VND/giờ cho flavor này (flat-rate per-VM billing). */
+    private BigDecimal pricePerHour;
+
     public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk) {
         this.id = id;
         this.createdAt = createdAt;
@@ -28,4 +32,9 @@ public class FlavorResponse {
         this.ram = ram;
         this.rootDisk = rootDisk;
     }
-}
+
+    public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk, BigDecimal pricePerHour) {
+        this(id, createdAt, name, vcpu, ram, rootDisk);
+        this.pricePerHour = pricePerHour;
+    }
+}

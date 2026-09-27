@@ -15,7 +15,7 @@ public interface FlavorRepository extends JpaRepository<Flavor, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.FlavorResponse(
-            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk
+            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.pricePerHour
         )
         FROM Flavor f
         WHERE LOWER(f.name) LIKE :keyword
@@ -24,7 +24,7 @@ public interface FlavorRepository extends JpaRepository<Flavor, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.FlavorResponse(
-            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk
+            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.pricePerHour
         )
         FROM Flavor f
         WHERE f.id = :id

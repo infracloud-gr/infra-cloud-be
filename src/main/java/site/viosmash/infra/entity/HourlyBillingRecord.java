@@ -41,6 +41,10 @@ public class HourlyBillingRecord extends BaseEntity {
     @Column(name = "total_storage_gb", nullable = false)
     private Long totalStorageGb;
 
+    /** Số lượng VM đã tham gia tính cước trong khung giờ này. */
+    @Column(name = "vm_count", nullable = false)
+    private Integer vmCount = 0;
+
     @Column(name = "billing_status", nullable = false, length = 30)
     private String billingStatus = "SUCCESS"; // SUCCESS, INSUFFICIENT_FUNDS
 }

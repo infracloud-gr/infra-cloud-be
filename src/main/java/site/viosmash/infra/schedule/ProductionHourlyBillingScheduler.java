@@ -112,8 +112,10 @@ public class ProductionHourlyBillingScheduler {
 
             // 1. Deduct funds with optimistic locking retry
             String refId = "HBR_" + userId + "_" + end.toString();
-            String formattedNote = String.format("Cước Compute: %,d đ, Storage: %,d đ (Khung giờ %02d:00 - %02d:00 %02d/%02d/%d)",
+            String formattedNote = String.format(
+                    "Cước VM: %,d đ (%d VM), Storage: %,d đ (Khung giờ %02d:00 - %02d:00 %02d/%02d/%d)",
                     result.computeCost().longValue(),
+                    result.vmCount(),
                     result.storageCost().longValue(),
                     start.getHour(),
                     end.getHour(),
@@ -137,6 +139,7 @@ public class ProductionHourlyBillingScheduler {
                     .setTotalAmount(result.getTotalCost())
                     .setRunningVmSeconds(result.activeSeconds())
                     .setTotalStorageGb(result.totalStorageGb())
+                    .setVmCount(result.vmCount())
                     .setBillingStatus(updatedWallet.getBalance().compareTo(BigDecimal.ZERO) >= 0 ? "SUCCESS" : "INSUFFICIENT_FUNDS");
             billingRecordRepo.save(record);
 

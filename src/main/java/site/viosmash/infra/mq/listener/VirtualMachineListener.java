@@ -12,10 +12,12 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
+import site.viosmash.infra.entity.Flavor;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmCreationEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
+import site.viosmash.infra.repository.FlavorRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SseService;
@@ -40,6 +42,8 @@ public class VirtualMachineListener {
     SseService sseService;
 
     Util util;
+
+    FlavorRepository flavorRepository;
 
     site.viosmash.infra.repository.VmUsageSessionRepository vmUsageSessionRepository;
 
@@ -72,8 +76,14 @@ public class VirtualMachineListener {
                 server.setUsedRam(server.getUsedRam() + event.getRam());
                 server.setUsedDisk(server.getUsedDisk() + event.getRootDisk());
 
-                // Start billing usage session for new VM
+                // Tạo billing session ngay khi VM tạo thành công.
+                // Session RUNNING liên tục — VM tắt cũng tính tiền, chỉ đóng khi XÓA.
                 if (vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).isEmpty()) {
+                    java.math.BigDecimal pricePerHour = flavorRepository
+                            .findByRamAndVcpuAndRootDisk(virtualMachine.getRam(), virtualMachine.getVcpu(), virtualMachine.getRootDisk())
+                            .map(Flavor::getPricePerHour)
+                            .orElse(java.math.BigDecimal.ZERO);
+
                     site.viosmash.infra.entity.VmUsageSession session = new site.viosmash.infra.entity.VmUsageSession()
                             .setVmId(virtualMachine.getId())
                             .setUserId(virtualMachine.getCreatedUser())
@@ -81,6 +91,7 @@ public class VirtualMachineListener {
                             .setVcpu(virtualMachine.getVcpu())
                             .setRamGb(virtualMachine.getRam())
                             .setRootDiskGb(virtualMachine.getRootDisk())
+                            .setPricePerHour(pricePerHour)
                             .setStartedAt(java.time.LocalDateTime.now())
                             .setSessionStatus("RUNNING");
                     vmUsageSessionRepository.save(session);

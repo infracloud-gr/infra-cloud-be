@@ -6,6 +6,8 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
+import java.math.BigDecimal;
+
 @Data
 @Entity
 @Table(name = "flavor")
@@ -20,4 +22,11 @@ public class Flavor extends BaseEntity {
 
     @Column(name = "root_disk")
     private Integer rootDisk;
+
+    /**
+     * Giá VND mỗi giờ cho flavor này (flat-rate per-VM billing).
+     * Được snapshot vào VmUsageSession khi VM được bật/tạo.
+     */
+    @Column(name = "price_per_hour", nullable = false, precision = 19, scale = 4)
+    private BigDecimal pricePerHour = BigDecimal.ZERO;
 }

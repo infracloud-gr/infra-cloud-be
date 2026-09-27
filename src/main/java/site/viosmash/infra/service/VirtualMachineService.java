@@ -312,15 +312,9 @@ public class VirtualMachineService {
 
         virtualMachine.setStatus(Status.INACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
-
-        // Close running billing usage session
-        vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).ifPresent(session -> {
-            LocalDateTime now = LocalDateTime.now();
-            session.setStoppedAt(now)
-                    .setDurationSeconds(Duration.between(session.getStartedAt(), now).getSeconds())
-                    .setSessionStatus("CLOSED");
-            vmUsageSessionRepository.save(session);
-        });
+        // NOTE: Billing session giữ nguyên RUNNING khi VM tắt.
+        // VM tồn tại = tính tiền (giống DigitalOcean/Linode).
+        // Session chỉ đóng khi VM bị XÓA.
     }
 
     public void turnOn(String id) {
@@ -342,20 +336,8 @@ public class VirtualMachineService {
 
         virtualMachine.setStatus(Status.ACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
-
-        // Start usage session for hourly compute billing
-        if (vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).isEmpty()) {
-            VmUsageSession session = new VmUsageSession()
-                    .setVmId(virtualMachine.getId())
-                    .setUserId(virtualMachine.getCreatedUser())
-                    .setServerId(virtualMachine.getServerId())
-                    .setVcpu(virtualMachine.getVcpu())
-                    .setRamGb(virtualMachine.getRam())
-                    .setRootDiskGb(virtualMachine.getRootDisk())
-                    .setStartedAt(LocalDateTime.now())
-                    .setSessionStatus("RUNNING");
-            vmUsageSessionRepository.save(session);
-        }
+        // NOTE: Billing session đã RUNNING từ lúc VM được tạo.
+        // Không cần tạo session mới khi bật lại — VM tắt vẫn đang được tính tiền.
     }
 
     public VirtualMachineResponse getById(String vmId) {

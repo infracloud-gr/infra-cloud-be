@@ -20,6 +20,7 @@ import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SshService;
+import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
@@ -38,6 +39,8 @@ public class ServerSchedule {
     SshService sshService;
 
     VirtualMachineRepository virtualMachineRepository;
+
+    VirtualMachineService virtualMachineService;
 
     @NonFinal
     @Resource
@@ -89,10 +92,11 @@ public class ServerSchedule {
         for (Server server : servers) {
             if (server.getStatus() != Status.DELETED.getValue()) {
                 int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
-                server.setStatus(status);
+                if (server.getStatus() != status) {
+                    serverRepository.updateStatus(server.getId(), status);
+                }
             }
         }
-        this.serverRepository.saveAll(servers);
     }
 
     @Scheduled(fixedDelayString = "${schedule.server.rebalance.interval-milliseconds}")
@@ -288,17 +292,7 @@ public class ServerSchedule {
                             vm.getName(), desServer.getName(),
                             vm.getVCpu(), vm.getRam(), vm.getRootDisk());
 
-                    virtualMachineRepository.updateStatus(vm.getId(), Status.MIGRATING.getValue());
-
-                    VmMigrationEvent event = new VmMigrationEvent();
-                    event.setVmId(vm.getId());
-                    event.setCurServerId(downedServer.getId());
-                    event.setDesServerId(desServer.getId());
-                    event.setVcpu(vm.getVCpu());
-                    event.setRam(vm.getRam());
-                    event.setRootDisk(vm.getRootDisk());
-
-                    context.publishEvent(event);
+                    virtualMachineService.evacuate(vm.getId(), downedServer.getId(), desServer.getId());
 
                 } catch (Exception ex) {
                     log.error("[Evacuate] Failed to schedule migration for VM {} (id={}): {}",
@@ -307,4 +301,4 @@ public class ServerSchedule {
             }
         }
     }
-}
+}

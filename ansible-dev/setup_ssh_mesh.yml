@@ -7,10 +7,10 @@
   connection: local
   gather_facts: no
   tasks:
-    - name: Đảm bảo đã có cặp khóa SSH dùng chung (shared_id_rsa)
-      ansible.builtin.command: ssh-keygen -t rsa -b 2048 -N "" -f ./shared_id_rsa
+    - name: Đảm bảo đã có cặp khóa SSH dùng chung (id_rsa)
+      ansible.builtin.command: ssh-keygen -t rsa -b 2048 -N "" -f ~/.ssh/id_rsa
       args:
-        creates: ./shared_id_rsa
+        creates: ~/.ssh/id_rsa
 
 - name: Bước 2 - Cấu hình Full Setup SSH không cần mật khẩu cho các server
   hosts: all
@@ -30,13 +30,13 @@
 
     - name: 3. Copy private SSH key lên các server (Quyền 0600)
       ansible.builtin.copy:
-        src: ./shared_id_rsa
+        src: ~/.ssh/id_rsa
         dest: ~/.ssh/id_rsa
         mode: '0600'
 
     - name: 4. Copy public SSH key lên các server (Quyền 0644)
       ansible.builtin.copy:
-        src: ./shared_id_rsa.pub
+        src: ~/.ssh/id_rsa.pub
         dest: ~/.ssh/id_rsa.pub
         mode: '0644'
 
@@ -44,7 +44,7 @@
       ansible.posix.authorized_key:
         user: "{{ ansible_user_id }}" 
         state: present
-        key: "{{ lookup('file', './shared_id_rsa.pub') }}"
+        key: "{{ lookup('file', '~/.ssh/id_rsa.pub') }}"
 
     - name: 6. Tắt StrictHostKeyChecking (Khỏi bị hỏi "Are you sure you want to continue connecting")
       ansible.builtin.copy:

@@ -94,13 +94,17 @@
     },
     "68b51607-0876-429f-82ff-af5bcca51753" : {
       "cpuTime" : 0,
-      "timestamp" : 1790407376548
+      "timestamp" : 1790495901574
+    },
+    "36dbe2b1-a829-4da5-ac9b-0568232dca4f" : {
+      "cpuTime" : 6867259000,
+      "timestamp" : 1790524001522
     }
   },
   "hostCpuCache" : {
     "359e3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
-      "total" : 2119515,
-      "idle" : 1689196
+      "total" : 5928511,
+      "idle" : 5266558
     },
     "a08953b2-fa9b-4cb0-a19c-9d63d6745aef_0" : {
       "total" : 540064,
@@ -127,12 +131,16 @@
       "idle" : 1823661
     },
     "a08953b2-fa9b-4cb0-a19c-9d63dc745aef_0" : {
-      "total" : 2135390,
-      "idle" : 2085179
+      "total" : 5920244,
+      "idle" : 5256290
     },
     "a08953b2-fa9b-4cb0-a19c-9d63mtl45alf_2" : {
       "total" : 2246398,
       "idle" : 2155027
+    },
+    "35xe3da1-873c-4c43-b0cd-eb129fef20d8_0" : {
+      "total" : 4104195,
+      "idle" : 3494080
     }
   }
 }

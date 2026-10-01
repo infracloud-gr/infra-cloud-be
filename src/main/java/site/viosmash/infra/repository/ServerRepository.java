@@ -57,6 +57,16 @@ public interface ServerRepository extends JpaRepository<Server, String> {
     """)
     Optional<ServerResponse> findOneByIdAndStatus(String id, Integer status);
 
+    @Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("UPDATE Server s SET s.status = :status WHERE s.id = :id")
+    int updateStatus(@Param("id") String id, @Param("status") Integer status);
+
+    @Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("UPDATE Server s SET s.cpuUsagePercent = :cpu, s.ramUsagePercent = :ram, s.diskUsagePercent = :disk WHERE s.id = :id")
+    int updateMetrics(@Param("id") String id, @Param("cpu") Double cpu, @Param("ram") Double ram, @Param("disk") Double disk);
+
     @Query(value = """
         SELECT
             SUM(CASE WHEN s.status = 1 THEN 1 ELSE 0 END),

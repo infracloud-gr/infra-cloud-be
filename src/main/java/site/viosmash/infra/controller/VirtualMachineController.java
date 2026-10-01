@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineRebuildRequest;
 import site.viosmash.infra.dto.request.VirtualMachineUpdateConfigRequest;
+import site.viosmash.infra.dto.request.VirtualMachineChangePasswordRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.VirtualMachineService;
 
@@ -74,6 +75,12 @@ public class VirtualMachineController {
     @PostMapping("/v1/os")
     public ResponseEntity<CommonResult<?>> rebuild(@RequestBody VirtualMachineRebuildRequest request) {
         virtualMachineService.rebuild(request);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @PostMapping("/v1/change-password")
+    public ResponseEntity<CommonResult<?>> changePassword(@Valid @RequestBody VirtualMachineChangePasswordRequest request) {
+        virtualMachineService.changePassword(request);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 }

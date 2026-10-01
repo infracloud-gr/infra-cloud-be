@@ -15,6 +15,7 @@ import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmCreationEvent;
+import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
@@ -52,10 +53,7 @@ public class VirtualMachineListener {
 
         try {
             VirtualMachineInstanceCreateRequest request = util.copy(event, VirtualMachineInstanceCreateRequest.class);
-            String cephMonitors = this.serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue())
-                    .stream()
-                    .map(storage -> storage.getIp() + ":6789")
-                    .collect(Collectors.joining(","));
+            String cephMonitors = "103.179.173.73:6789";
             if (cephMonitors == null || cephMonitors.isEmpty()) {
                 throw new IllegalArgumentException("Not found storage server cluster");
             }
@@ -79,6 +77,42 @@ public class VirtualMachineListener {
         } catch (Exception e) {
             virtualMachine.setStatus(Status.FAILED.getValue());
             log.error("Cannot create virtual machine: {} - {}", event.getId(), e.getMessage());
+        } finally {
+            virtualMachineRepository.save(virtualMachine);
+        }
+    }
+
+    @Async("taskExecutor")
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void listenVmEvacuation(VmEvacuationEvent event) {
+        VirtualMachine virtualMachine = virtualMachineRepository.findById(event.getId()).get();
+        Server cur = serverRepository.findById(event.getCurServerId()).get();
+        Server des = serverRepository.findById(event.getDesServerId()).get();
+
+        try {
+            VirtualMachineInstanceCreateRequest request = util.copy(event, VirtualMachineInstanceCreateRequest.class);
+            String cephMonitors = "103.179.173.73:6789";
+            request.setCephMonitors(cephMonitors);
+
+            String result = virtualMachineAgent.create(util.copy(des, Node.class), request);
+
+            if (result.contains("STATUS:SUCCESS")) {
+                virtualMachine.setStatus(Status.ACTIVE.getValue());
+
+                serverRepository.releaseUsedResources(cur.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+                serverRepository.commitHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+
+                sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
+            } else {
+                virtualMachine.setStatus(Status.FAILED.getValue());
+                serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+                sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), false);
+            }
+        } catch (Exception e) {
+            virtualMachine.setStatus(Status.FAILED.getValue());
+            serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+            log.error("Cannot evacuate virtual machine: {} - {}", event.getId(), e.getMessage());
         } finally {
             virtualMachineRepository.save(virtualMachine);
         }

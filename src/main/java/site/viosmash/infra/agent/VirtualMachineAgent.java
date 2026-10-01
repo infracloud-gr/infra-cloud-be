@@ -123,4 +123,17 @@ public class VirtualMachineAgent {
         
         sshService.executeCommand(node, command);
     }
+
+    public void changePassword(Node node, String networkRouter, String vmIp, String oldPassword, String newPassword) {
+        String base64NewPassword = java.util.Base64.getEncoder().encodeToString(newPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String innerScript = String.format("""
+                #!/bin/bash
+                echo "root:$(echo '%s' | base64 -d)" | chpasswd
+                """, base64NewPassword);
+        String base64Script = java.util.Base64.getEncoder().encodeToString(innerScript.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String safeOldPassword = oldPassword != null ? oldPassword.replace("'", "'\\''") : "";
+        String command = String.format("ip netns exec %s sshpass -p '%s' ssh -o StrictHostKeyChecking=no root@%s \"echo '%s' | base64 -d | bash\"", 
+                networkRouter, safeOldPassword, vmIp, base64Script);
+        sshService.executeCommand(node, command);
+    }
 }

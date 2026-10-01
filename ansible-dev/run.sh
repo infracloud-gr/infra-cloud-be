@@ -7,6 +7,8 @@
 
 set -e
 
+# Disable host key checking to prevent sshpass from failing on unknown hosts
+export ANSIBLE_HOST_KEY_CHECKING=False
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INVENTORY="$SCRIPT_DIR/inventory/hosts.ini"
 

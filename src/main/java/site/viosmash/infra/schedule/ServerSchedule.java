@@ -7,6 +7,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +16,6 @@ import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.config.RebalanceConfig;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.Server;
-import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
@@ -25,7 +25,6 @@ import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,11 +40,11 @@ public class ServerSchedule {
 
     VirtualMachineRepository virtualMachineRepository;
 
+    VirtualMachineService virtualMachineService;
+
     @NonFinal
     @Resource
     RebalanceConfig rebalanceConfig;
-
-    VirtualMachineService virtualMachineService;
 
     Util util;
 
@@ -93,155 +92,212 @@ public class ServerSchedule {
         for (Server server : servers) {
             if (server.getStatus() != Status.DELETED.getValue()) {
                 int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
-                server.setStatus(status);
+                if (server.getStatus() != status) {
+                    serverRepository.updateStatus(server.getId(), status);
+                }
             }
         }
-        this.serverRepository.saveAll(servers);
     }
 
-    @Scheduled(fixedDelayString = "${schedule.server.rebalance.interval-milliseconds}", initialDelay = 300000)
+    @Scheduled(fixedDelayString = "${schedule.server.rebalance.interval-milliseconds}")
     @Transactional
     public void loadBalance() {
         if (!rebalanceConfig.isEnabled()) {
             return;
         }
 
-        List<Server> servers = serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue());
+        List<Server> servers = serverRepository.findAllByKeyword(
+                ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue()
+        );
 
         if (servers.size() < 2) {
             return;
         }
 
-        List<Server> overloadedServers = new ArrayList<>();
-        List<Server> underloadedServers = new ArrayList<>();
+        // Classify servers — same thresholds used everywhere in the system
+        List<Server> overloadedServers = servers.stream()
+                .filter(s -> s.getRamUsagePercent() >= rebalanceConfig.getRamMaxThreshold()
+                        || s.getCpuUsagePercent() >= rebalanceConfig.getCpuMaxThreshold())
+                .sorted((s1, s2) -> Double.compare(
+                        (s2.getCpuUsagePercent() + s2.getRamUsagePercent()),
+                        (s1.getCpuUsagePercent() + s1.getRamUsagePercent())))
+                .collect(Collectors.toList());
 
-        for (Server server : servers) {
-            if (server.getRamUsagePercent() >= rebalanceConfig.getRamMaxThreshold()
-                    || server.getCpuUsagePercent() >= rebalanceConfig.getCpuMaxThreshold()) {
-                overloadedServers.add(server);
-            } else if (server.getRamUsagePercent() <= rebalanceConfig.getRamMinThreshold()
-                    && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMinThreshold()) {
-                underloadedServers.add(server);
-            }
-        }
+        if (overloadedServers.isEmpty()) return;
 
-        log.info("Found {} overloaded and {} underloaded servers", overloadedServers.size(), underloadedServers.size());
-        overloadedServers.sort((s1, s2) -> {
-            double util1 = (s1.getCpuUsagePercent() + s1.getRamUsagePercent()) / 2.0;
-            double util2 = (s2.getCpuUsagePercent() + s2.getRamUsagePercent()) / 2.0;
-            return Double.compare(util2, util1);
-        });
-
-        underloadedServers.sort((s1, s2) -> {
-            double util1 = (s1.getCpuUsagePercent() + s1.getRamUsagePercent()) / 2.0;
-            double util2 = (s2.getCpuUsagePercent() + s2.getRamUsagePercent()) / 2.0;
-            return Double.compare(util1, util2);
-        });
+        log.info("[LoadBalance] Found {}/{} overloaded servers", overloadedServers.size(), servers.size());
 
         int migrationCount = 0;
         int maxMigrations = rebalanceConfig.getMaxMigrationsPerCycle();
 
-        // Try to migrate VMs from overloaded to underloaded servers
         for (Server overloadedServer : overloadedServers) {
             if (migrationCount >= maxMigrations) {
-                log.info("Reached maximum migrations per cycle: {}", maxMigrations);
+                log.info("[LoadBalance] Reached max migrations per cycle: {}", maxMigrations);
                 break;
             }
 
+            // Sort smallest VMs first — less disruptive, easier to place
             List<VirtualMachineResponse> vmsToMigrate = virtualMachineRepository
                     .findAllByKeyword(Status.ACTIVE.getValue(), null, overloadedServer.getId())
                     .stream()
-                    .sorted((vm1, vm2) -> {
-                        long usage1 = vm1.getRam().longValue() + vm1.getVCpu();
-                        long usage2 = vm2.getRam().longValue() + vm2.getVCpu();
-                        return Long.compare(usage1, usage2);
-                    })
+                    .sorted((vm1, vm2) -> Integer.compare(
+                            vm1.getRam() + vm1.getVCpu(),
+                            vm2.getRam() + vm2.getVCpu()))
                     .collect(Collectors.toList());
 
             for (VirtualMachineResponse vm : vmsToMigrate) {
                 if (migrationCount >= maxMigrations) break;
 
-                if (overloadedServer.getRamUsagePercent() < 75 && overloadedServer.getCpuUsagePercent() < 75) {
+                // Stop migrating from this server once it's back within acceptable range
+                if (overloadedServer.getRamUsagePercent() < rebalanceConfig.getRamMaxThreshold()
+                        && overloadedServer.getCpuUsagePercent() < rebalanceConfig.getCpuMaxThreshold()) {
                     break;
                 }
 
-                Server targetServer = findBestTargetServer(vm, underloadedServers);
-                if (targetServer != null) {
-                    try {
-                        log.info("Migrating VM {} from {} to {} (CPU: {}%->{}%, RAM: {}%->{}%)",
-                                vm.getName(),
-                                overloadedServer.getName(),
-                                targetServer.getName(),
-                                overloadedServer.getCpuUsagePercent(),
-                                targetServer.getCpuUsagePercent(),
-                                overloadedServer.getRamUsagePercent(),
-                                targetServer.getRamUsagePercent()
-                        );
+                // DB-level capacity query: same as updateConfig & migrateVmSchedule
+                List<Server> candidates = serverRepository.findServersForMigration(
+                        ServerType.COMPUTE.getValue(),
+                        Status.ACTIVE.getValue(),
+                        overloadedServer.getId(),
+                        rebalanceConfig.getCpuMaxThreshold(),
+                        rebalanceConfig.getRamMaxThreshold(),
+                        rebalanceConfig.getDiskMaxThreshold(),
+                        vm.getVCpu(),
+                        Float.valueOf(vm.getRam()),
+                        Float.valueOf(vm.getRootDisk()),
+                        PageRequest.of(0, 1)
+                );
 
-                        migrationCount++;
-
-                        VmMigrationEvent event = new VmMigrationEvent();
-                        event.setDesServerId(targetServer.getId());
-                        event.setCurServerId(overloadedServer.getId());
-                        event.setVmId(vm.getId());
-
-                        context.publishEvent(event);
-                    } catch (Exception e) {
-                        log.error("Failed to migrate VM {}: {}", vm.getName(), e.getMessage());
-                    }
+                if (candidates.isEmpty()) {
+                    log.warn("[LoadBalance] No destination found for VM {} (id={})", vm.getName(), vm.getId());
+                    continue;
                 }
+
+                Server desServer = candidates.get(0);
+
+                // Optimistic resource lock — prevents double-booking in the same cycle
+                int allocated = serverRepository.allocateHoldingResources(
+                        desServer.getId(),
+                        vm.getVCpu(),
+                        Float.valueOf(vm.getRam()),
+                        Float.valueOf(vm.getRootDisk())
+                );
+
+                if (allocated == 0) {
+                    log.warn("[LoadBalance] Resource allocation race lost for VM {} on server {}; skipping",
+                            vm.getName(), desServer.getName());
+                    continue;
+                }
+
+                log.info("[LoadBalance] Migrating VM {} from {} → {} (cpu={}, ram={} GB)",
+                        vm.getName(), overloadedServer.getName(), desServer.getName(),
+                        vm.getVCpu(), vm.getRam());
+
+                virtualMachineRepository.updateStatus(vm.getId(), Status.MIGRATING.getValue());
+
+                VmMigrationEvent event = new VmMigrationEvent();
+                event.setVmId(vm.getId());
+                event.setCurServerId(overloadedServer.getId());
+                event.setDesServerId(desServer.getId());
+                event.setVcpu(vm.getVCpu());
+                event.setRam(vm.getRam());
+                event.setRootDisk(vm.getRootDisk());
+
+                context.publishEvent(event);
+                migrationCount++;
+
+                // Update in-memory view of the overloaded server so subsequent
+                // iterations in this cycle don't over-migrate from it
+                overloadedServer.setUsedCpu(Math.max(0, overloadedServer.getUsedCpu() - vm.getVCpu()));
+                overloadedServer.setUsedRam(Math.max(0, overloadedServer.getUsedRam() - vm.getRam()));
             }
         }
 
-        log.info("Load balancing completed. Migrated {} VMs", migrationCount);
+        log.info("[LoadBalance] Cycle complete. Scheduled {} migration(s)", migrationCount);
     }
 
-    private Server findBestTargetServer(VirtualMachineResponse vm, List<Server> candidateServers) {
-        return candidateServers.stream()
-                .filter(server -> canHostFitVM(server, vm))
-                .filter(server -> {
-                    double estimatedCpu = ((double) (server.getUsedCpu() + vm.getVCpu()) / server.getCpu()) * 100;
-                    double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
-                    return estimatedCpu < rebalanceConfig.getCpuMaxThreshold() && estimatedRam < rebalanceConfig.getRamMaxThreshold();
-                })
-                .min((s1, s2) -> {
-                    double score1 = calculatePostMigrationScore(s1, vm);
-                    double score2 = calculatePostMigrationScore(s2, vm);
-                    return Double.compare(score1, score2);
-                })
-                .orElse(null);
-    }
 
-    private boolean canHostFitVM(Server server, VirtualMachineResponse vm) {
-        double freeMemory = server.getRam() - server.getUsedRam();
-        int freeCpu = server.getCpu() - server.getUsedCpu();
-        double freeDisk = server.getRootDisk() - server.getUsedDisk();
-
-        return freeMemory >= vm.getRam() && freeCpu >= vm.getVCpu() && freeDisk >= vm.getRootDisk();
-    }
-
-    private double calculatePostMigrationScore(Server server, VirtualMachineResponse vm) {
-        double estimatedCpu = ((double) (server.getUsedCpu() + vm.getVCpu()) / server.getCpu()) * 100;
-        double estimatedRam = ((double) (server.getUsedRam() + vm.getRam()) / server.getRam()) * 100;
-
-        return (estimatedCpu * 0.4 + estimatedRam * 0.4) / 100.0;
-    }
-
+    /**
+     * Emergency evacuation job – mirrors OpenStack's host-evacuate behaviour.
+     *
+     * Periodically scans every INACTIVE compute node.  For each VM still
+     * sitting on a downed host the scheduler:
+     *  1. Finds the best ACTIVE destination using the same capacity-aware
+     *     query that updateConfig uses (findServersForMigration).
+     *  2. Pre-allocates (holds) resources on the destination atomically
+     *     (allocateHoldingResources) to prevent double-booking.
+     *  3. Publishes a VmMigrationEvent that the async listener will consume
+     *     to perform the actual virsh migrate + resource commit/release.
+     *
+     * This keeps the scheduler non-blocking and consistent with the rest of
+     * the resource-management design.
+     */
     @Scheduled(fixedRateString = "${schedule.server.hard-migrate.fixed-rate}")
     @Transactional
     public void migrateVmSchedule() {
-        List<Server> servers = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.INACTIVE.getValue());
+        List<Server> inactiveServers = this.serverRepository.findAllByKeyword(
+                ServerType.COMPUTE.getValue(), null, Status.INACTIVE.getValue()
+        );
 
-        for (Server server : servers) {
-            List<VirtualMachineResponse> vms = this.virtualMachineRepository.findAllByKeyword(null, null, server.getId());
-            if (servers.isEmpty()) return;
+        if (inactiveServers.isEmpty()) return;
+
+        for (Server downedServer : inactiveServers) {
+            List<VirtualMachineResponse> vms = this.virtualMachineRepository
+                    .findAllByKeyword(Status.ACTIVE.getValue(), null, downedServer.getId());
+
             if (vms.isEmpty()) continue;
 
-            try {
-                virtualMachineService.recreate(vms.get(0).getId());
-            } catch (ServiceException ex) {
-                ex.printStackTrace();
-                log.debug("Có exception khi migrate vm: {}", ex.getMessage());
+            log.info("[Evacuate] Server {} is INACTIVE, found {} VM(s) to migrate",
+                    downedServer.getName(), vms.size());
+
+            for (VirtualMachineResponse vm : vms) {
+                try {
+                    // Find best destination – excludes the downed server itself
+                    List<Server> candidates = serverRepository.findServersForMigration(
+                            ServerType.COMPUTE.getValue(),
+                            Status.ACTIVE.getValue(),
+                            downedServer.getId(),
+                            rebalanceConfig.getCpuMaxThreshold(),
+                            rebalanceConfig.getRamMaxThreshold(),
+                            rebalanceConfig.getDiskMaxThreshold(),
+                            vm.getVCpu(),
+                            Float.valueOf(vm.getRam()),
+                            Float.valueOf(vm.getRootDisk()),
+                            PageRequest.of(0, 1)
+                    );
+
+                    if (candidates.isEmpty()) {
+                        log.warn("[Evacuate] No suitable destination found for VM {} (id={})",
+                                vm.getName(), vm.getId());
+                        continue;
+                    }
+
+                    Server desServer = candidates.get(0);
+
+                    // Optimistic resource pre-allocation on the destination
+                    int allocated = serverRepository.allocateHoldingResources(
+                            desServer.getId(),
+                            vm.getVCpu(),
+                            Float.valueOf(vm.getRam()),
+                            Float.valueOf(vm.getRootDisk())
+                    );
+
+                    if (allocated == 0) {
+                        log.warn("[Evacuate] Resource allocation race lost for VM {} on server {}; skipping",
+                                vm.getName(), desServer.getName());
+                        continue;
+                    }
+
+                    log.info("[Evacuate] Migrating VM {} → {} (cpu={}, ram={} GB, disk={} GB)",
+                            vm.getName(), desServer.getName(),
+                            vm.getVCpu(), vm.getRam(), vm.getRootDisk());
+
+                    virtualMachineService.evacuate(vm.getId(), downedServer.getId(), desServer.getId());
+
+                } catch (Exception ex) {
+                    log.error("[Evacuate] Failed to schedule migration for VM {} (id={}): {}",
+                            vm.getName(), vm.getId(), ex.getMessage(), ex);
+                }
             }
         }
     }

@@ -74,14 +74,11 @@ public class MetricCollectorJob {
                 Metric metric = collectHostMetric(server);
                 metricService.save(metric);
 
-                server.setCpuUsagePercent(metric.getCpuUsage());
-                server.setRamUsagePercent(metric.getRamUsage());
+                serverRepository.updateMetrics(server.getId(), metric.getCpuUsage(), metric.getRamUsage(), server.getDiskUsagePercent());
             } catch (Exception ex) {
                 ex.printStackTrace();
             }
         }
-
-        serverRepository.saveAll(servers);
     }
 
     private Metric collectHostMetric(Server server) throws IOException {

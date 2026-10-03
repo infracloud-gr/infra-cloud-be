@@ -97,9 +97,13 @@ fi
 VM="${CEPH_POOL}/${VM_ID}"
 TEMPLATE="${CEPH_POOL}/${VM_TEMPLATE}"
 
-echo "Cloning template: ${TEMPLATE} → ${VM}"
-rbd clone "$TEMPLATE" "$VM"
-rbd resize "$VM" --size "${VM_DISK_SIZE}G"
+if ! rbd info "$VM" >/dev/null 2>&1; then
+    echo "Cloning template: ${TEMPLATE} → ${VM}"
+    rbd clone "$TEMPLATE" "$VM"
+    rbd resize "$VM" --size "${VM_DISK_SIZE}G"
+else
+    echo "Disk $VM already exists, skipping clone (Evacuation/Rebuild mode)"
+fi
 
 echo "RBD image created: ${VM} (${VM_DISK_SIZE}G) — no kernel mapping needed"
 

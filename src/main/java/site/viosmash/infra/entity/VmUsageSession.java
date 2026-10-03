@@ -43,8 +43,11 @@ public class VmUsageSession extends BaseEntity {
      * Snapshot giá VND/giờ của flavor tại thời điểm session bắt đầu.
      * Đảm bảo tính đúng giá dù flavor sau này thay đổi.
      */
-    @Column(name = "price_per_hour", nullable = false, precision = 19, scale = 4)
-    private BigDecimal pricePerHour = BigDecimal.ZERO;
+    @Column(name = "price", nullable = false, precision = 19, scale = 4)
+    private BigDecimal price = BigDecimal.ZERO;
+
+    @Column(name = "billing_type")
+    private Integer billingType;
 
     @Column(name = "started_at", nullable = false)
     private LocalDateTime startedAt;

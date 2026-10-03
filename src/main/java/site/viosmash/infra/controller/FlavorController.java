@@ -47,4 +47,9 @@ public class FlavorController {
     public ResponseEntity<CommonResult<?>> getById(@PathVariable("id") String id) {
         return ResponseEntity.ok(CommonResult.success(flavorService.getById(id)));
     }
+
+    @GetMapping("/v1/aggregate")
+    public ResponseEntity<CommonResult<?>> getAggregate() {
+        return ResponseEntity.ok(CommonResult.success(flavorService.aggregate()));
+    }
 }

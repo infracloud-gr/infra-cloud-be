@@ -13,6 +13,9 @@ public class VirtualMachine extends BaseEntity {
 
     private String name;
 
+    @Column(name = "flavor_id")
+    private String flavorId;
+
     private Integer ram;
 
     @Column(name = "vcpu")
@@ -44,6 +47,9 @@ public class VirtualMachine extends BaseEntity {
 
     @Column(name = "ssh_id")
     private String sshId;
+
+    @Column(name = "port_id")
+    private String portId;
 
     @Column(name = "need_migrate")
     private Boolean needMigrate = Boolean.FALSE;

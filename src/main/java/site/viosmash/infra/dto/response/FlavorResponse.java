@@ -22,7 +22,7 @@ public class FlavorResponse {
     private Integer rootDisk;
 
     /** Giá VND/giờ cho flavor này (flat-rate per-VM billing). */
-    private BigDecimal pricePerHour;
+    private BigDecimal price;
 
     public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk) {
         this.id = id;
@@ -35,6 +35,6 @@ public class FlavorResponse {
 
     public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk, BigDecimal pricePerHour) {
         this(id, createdAt, name, vcpu, ram, rootDisk);
-        this.pricePerHour = pricePerHour;
+        this.price = pricePerHour;
     }
-}
+}

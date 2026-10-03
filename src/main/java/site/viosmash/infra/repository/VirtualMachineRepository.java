@@ -58,15 +58,17 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id, vm.code, vm.subnetId, vm.ip, vm.password,
+            vm.id, vm.code, ci.os, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.volumeId,
+            vm.subnetId, vm.ip, vm.status, vm.password, vm.createdAt,
             new site.viosmash.infra.dto.response.ServerResponse(
-                cs.id, cs.ip, cs.privateIp, cs.name, cs.username, cs.password, cs.ram, cs.cpu,
-                cs.rootDisk, cs.usedRam, cs.usedCpu, cs.usedDisk, cs.status,
-                cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
-            ), 1
+                cs.id, cs.ip, cs.privateIp, cs.name, cs.username, cs.password, cs.ram, cs.cpu, cs.rootDisk, cs.usedRam,
+                cs.usedCpu, cs.usedDisk, cs.status,  cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
+            )
         )
         FROM VirtualMachine vm
           JOIN Server cs ON vm.serverId = cs.id
+          JOIN CloudImage ci ON ci.id = vm.cloudImageId
+          JOIN Subnet s ON s.id = vm.subnetId
         WHERE (:vmStatus IS NULL OR vm.status = :vmStatus)
             AND (:serverStatus IS NULL OR cs.status = :serverStatus)
             AND (:serverId IS NULL OR cs.id = :serverId)
@@ -119,6 +121,10 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     List<Object[]> findTopFlavorUsage();
 
     Optional<VirtualMachine> findByIdAndStatus(String id, int stauts);
+
+    @Modifying
+    @Query("UPDATE VirtualMachine vm SET vm.status = :status WHERE vm.id = :id")
+    void updateStatus(@Param("id") String id, @Param("status") int status);
 
     List<VirtualMachine> findAllByCreatedUserAndStatus(String createdUser, int status);
 

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import site.viosmash.infra.dto.response.FlavorResponse;
 import site.viosmash.infra.entity.Flavor;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface FlavorRepository extends JpaRepository<Flavor, String> {
@@ -15,7 +16,7 @@ public interface FlavorRepository extends JpaRepository<Flavor, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.FlavorResponse(
-            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.pricePerHour
+            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.price
         )
         FROM Flavor f
         WHERE LOWER(f.name) LIKE :keyword
@@ -24,7 +25,7 @@ public interface FlavorRepository extends JpaRepository<Flavor, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.FlavorResponse(
-            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.pricePerHour
+            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.price
         )
         FROM Flavor f
         WHERE f.id = :id

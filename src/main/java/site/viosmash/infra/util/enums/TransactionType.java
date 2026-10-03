@@ -11,6 +11,7 @@ public enum TransactionType {
 
     TOPUP_PAYOS(1),
     HOURLY_CHARGE(2),
+    MINUTE_CHARGE(5),
     REFUND(3),
     MANUAL_ADJUST(4);
 

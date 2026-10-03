@@ -21,10 +21,13 @@ import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.mq.event.VmCreationEvent;
+import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmUpdateConfigEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.*;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Module;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -66,6 +69,8 @@ public class VirtualMachineService {
 
     NetworkRepository networkRepository;
 
+    RouterRepository routerRepository;
+
     RouterService routerService;
 
     Util util;
@@ -101,6 +106,7 @@ public class VirtualMachineService {
         VirtualMachine virtualMachine = new VirtualMachine()
                 .setName(Arrays.stream(Optional.of(req.getName()).orElse(UUID.randomUUID().toString()).split("\\s+")).collect(Collectors.joining("-")))
                 .setSubnetId(req.getSubnetId())
+                .setFlavorId(flavor.getId())
                 .setRam(flavor.getRam())
                 .setRootDisk(flavor.getRootDisk())
                 .setServerId(computeServer.getId())
@@ -126,6 +132,7 @@ public class VirtualMachineService {
                 .deviceId(virtualMachine.getId())
                 .deviceType(DeviceType.VM_INSTANCE.getValue())
                 .build());
+        virtualMachine.setPortId(port.getId());
         virtualMachine.setIp(port.getIp());
 
         /**
@@ -233,6 +240,52 @@ public class VirtualMachineService {
         this.virtualMachineRepository.save(vm);
 
         VmCreationEvent event = new VmCreationEvent()
+                .setMac(port.getMacAddress())
+                .setIp(port.getIp())
+                .setCloudImagePath(Constant.CLOUD_IMAGE_FOLDER + cloudImage.getName())
+                .setGateway(subnet.getGatewayIp())
+                .setName(vm.getName())
+                .setPassword(vm.getPassword())
+                .setLibvirtNetwork(network.getLibvirtNetworkName())
+                .setRam(vm.getRam())
+                .setVCpu(vm.getVcpu())
+                .setDomainNameServers(subnet.getDnsNameServers())
+                .setId(vm.getId())
+                .setOsVariant(cloudImage.getVariant())
+                .setOs(cloudImage.getOs())
+                .setRootDisk(vm.getRootDisk())
+                .setCidr(subnet.getCidr())
+                .setTemplate(cloudImage.getTemplate())
+                .setSshPublicKey(sshKey != null ? sshKey.getPublicKey() : null);
+        context.publishEvent(event);
+    }
+
+    @Transactional
+    public void evacuate(String vmId, String curServerId, String desServerId) {
+        VirtualMachine vm = this.virtualMachineRepository.findById(vmId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo"));
+
+        vm.setServerId(desServerId);
+
+        Port port = portService.getPortRepository().findById(vm.getPortId()).orElse(null);
+        if (port == null) {
+            throw new IllegalArgumentException("Lỗi port");
+        }
+
+        SubnetResponse subnet = subnetRepository.findOneById(port.getSubnetId());
+        Network network = networkRepository.findById(subnet.getNetworkId()).get();
+        CloudImage cloudImage = cloudImageRepository.findById(vm.getCloudImageId()).get();
+        SSHKey sshKey = null;
+        if (vm.getSshId() != null) {
+            sshKey = sshKeyRepository.findById(vm.getSshId()).orElse(null);
+        }
+
+        vm.setStatus(Status.MIGRATING.getValue());
+        this.virtualMachineRepository.save(vm);
+
+        VmEvacuationEvent event = new VmEvacuationEvent()
+                .setCurServerId(curServerId)
+                .setDesServerId(desServerId)
                 .setMac(port.getMacAddress())
                 .setIp(port.getIp())
                 .setCloudImagePath(Constant.CLOUD_IMAGE_FOLDER + cloudImage.getName())
@@ -439,5 +492,25 @@ public class VirtualMachineService {
 
     public void rebuild(VirtualMachineRebuildRequest request) {
 
+    }
+
+    @Transactional
+    @LogActivity(module = Module.VIRTUAL_MACHINE, action = Action.UPDATE, description = "Thay đổi mật khẩu máy ảo #{#request.id}")
+    public void changePassword(VirtualMachineChangePasswordRequest request) {
+        VirtualMachine virtualMachine = this.virtualMachineRepository
+                .findById(request.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo với id: " + request.getId()));
+
+        Server computeServer = serverRepository
+                .findById(virtualMachine.getServerId(), Status.ACTIVE.getValue())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa với id: " + virtualMachine.getServerId()));
+
+        Router router = routerRepository.findBySubnetId(virtualMachine.getSubnetId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy router cho subnet"));
+
+        virtualMachineAgent.changePassword(util.copy(computeServer, Node.class), router.getInstanceName(), virtualMachine.getIp(), virtualMachine.getPassword(), request.getNewPassword());
+
+        virtualMachine.setPassword(request.getNewPassword());
+        this.virtualMachineRepository.save(virtualMachine);
     }
 }

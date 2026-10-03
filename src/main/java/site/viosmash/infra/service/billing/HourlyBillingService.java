@@ -23,7 +23,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@FieldDefaults(level = AccessLevel.PRIVATE)
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class HourlyBillingService {
 
     UserWalletRepository walletRepo;
@@ -51,7 +51,7 @@ public class HourlyBillingService {
         // Compute: lấy từ các VmUsageSession đang RUNNING — dùng snapshot pricePerHour
         List<VmUsageSession> runningSessions = vmUsageSessionRepo.findAllByUserIdAndSessionStatus(userId, "RUNNING");
         BigDecimal computeRatePerHour = runningSessions.stream()
-                .map(VmUsageSession::getPricePerHour)
+                .map(VmUsageSession::getPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // Storage: 24/7 cho tất cả VM chưa xóa + volumes

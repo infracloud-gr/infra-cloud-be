@@ -70,7 +70,7 @@ public class WalletService {
         backoff = @Backoff(delay = 100, multiplier = 2)
     )
     @Transactional
-    public UserWallet deductFundsWithRetry(String userId, BigDecimal amount, String refId, String description) {
+    public UserWallet deductFundsWithRetry(String userId, BigDecimal amount, String refId, String description, TransactionType transactionType) {
         UserWallet wallet = walletRepo.findByUserId(userId)
                 .orElseThrow(() -> new ServiceException("Không tìm thấy ví của user: " + userId));
 
@@ -82,7 +82,7 @@ public class WalletService {
                 .setAmount(amount.negate())
                 .setBalanceBefore(balanceBefore)
                 .setBalanceAfter(balanceAfter)
-                .setType(TransactionType.HOURLY_CHARGE.getValue())
+                .setType(transactionType.getValue())
                 .setReferenceId(refId)
                 .setDescription(description);
         walletTxRepo.save(tx);

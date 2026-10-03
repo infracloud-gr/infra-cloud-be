@@ -4,6 +4,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 @Data
 public class FlavorCreateRequest {
 
@@ -18,4 +20,8 @@ public class FlavorCreateRequest {
 
     @Min(value = 1, message = "ram must greater equal 10G")
     private Integer rootDisk;
+
+    private Integer billingType;
+
+    private BigDecimal price;
 }

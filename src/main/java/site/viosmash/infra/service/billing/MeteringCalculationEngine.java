@@ -22,7 +22,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@FieldDefaults(level = AccessLevel.PRIVATE)
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class MeteringCalculationEngine {
 
     VmUsageSessionRepository sessionRepo;
@@ -47,9 +47,9 @@ public class MeteringCalculationEngine {
      * <p><b>Storage (24/7 flat-rate):</b>
      * Vẫn dùng {@code storageGbPriceHour} từ PricingHistory.
      */
-    public MeteringResult calculateWindowUsage(String userId, LocalDateTime windowStart, LocalDateTime windowEnd) {
+    public MeteringResult calculateWindowUsage(String userId, LocalDateTime windowStart, LocalDateTime windowEnd, Integer billingType) {
 
-        // ── COMPUTE: Per-VM hourly pricing (per-second precision) ──────────────
+        // ── COMPUTE: Flat-rate pricing from flavor (snapshot into VmUsageSession) ──────────────
         List<VmUsageSession> sessions = sessionRepo.findOverlappingSessions(userId, windowStart, windowEnd);
         BigDecimal totalComputeCost = BigDecimal.ZERO;
         long totalActiveSeconds = 0;
@@ -66,23 +66,30 @@ public class MeteringCalculationEngine {
                 continue;
             }
 
+            // Skip sessions that do not match the expected billing type
+            if (billingType != null && session.getBillingType() != null && !session.getBillingType().equals(billingType)) {
+                continue;
+            }
+
             long activeSeconds = Duration.between(effectiveStart, effectiveStop).getSeconds();
             totalActiveSeconds += activeSeconds;
             vmCount++;
 
-            // cost = pricePerHour × (activeSeconds / 3600)
-            // Tính theo giây để chính xác (BigDecimal 8 chữ số thập phân trung gian)
-            BigDecimal pricePerSec = session.getPricePerHour()
-                    .divide(new BigDecimal("3600"), 8, RoundingMode.HALF_UP);
-            BigDecimal sessionCost = pricePerSec.multiply(BigDecimal.valueOf(activeSeconds));
+            // Tính toán tỷ lệ thời gian active so với tổng thời gian của chu kỳ
+            long totalWindowSeconds = Duration.between(windowStart, windowEnd).getSeconds();
+            if (totalWindowSeconds <= 0) totalWindowSeconds = 1;
+
+            BigDecimal activeRatio = BigDecimal.valueOf(activeSeconds)
+                    .divide(BigDecimal.valueOf(totalWindowSeconds), 8, RoundingMode.HALF_UP);
+            BigDecimal sessionCost = session.getPrice().multiply(activeRatio);
             totalComputeCost = totalComputeCost.add(sessionCost);
 
-            log.debug("VM session {}: {}s × {}/h = {} VND (VM: {})",
-                    session.getId(), activeSeconds, session.getPricePerHour(),
+            log.debug("VM session {}: {}s / {}s × {} = {} VND (VM: {})",
+                    session.getId(), activeSeconds, totalWindowSeconds, session.getPrice(),
                     sessionCost.setScale(4, RoundingMode.HALF_UP), session.getVmId());
         }
 
-        // ── STORAGE: 24/7 per-GB pricing từ PricingHistory ─────────────────────
+        // ── STORAGE: Storage from extra Volumes (Root disk is included in flavor price) ─────────
         PricingHistory pricing = pricingRepo.findCurrentPricing(windowStart).orElseGet(() ->
             new PricingHistory()
                 .setVcpuPriceHour(new BigDecimal("150.0000"))
@@ -90,22 +97,15 @@ public class MeteringCalculationEngine {
                 .setStorageGbPriceHour(new BigDecimal("2.0000"))
         );
 
-        List<VirtualMachine> vms = vmRepo.findAllByCreatedUserAndStatusNot(userId, -1);
-        long rootDiskGb = vms.stream()
-                .filter(vm -> vm.getRootDisk() != null)
-                .mapToLong(VirtualMachine::getRootDisk)
-                .sum();
         Long volumeDiskGb = volumeRepo.sumSizeGbByUser(userId);
-        long totalDiskGb = rootDiskGb + (volumeDiskGb != null ? volumeDiskGb : 0L);
+        long totalDiskGb = (volumeDiskGb != null ? volumeDiskGb : 0L);
 
-        long windowHours = Duration.between(windowStart, windowEnd).toHours();
-        if (windowHours <= 0) {
-            windowHours = 1;
-        }
+        // Tính tỷ lệ thời gian window ra đơn vị giờ
+//        BigDecimal windowHours = BigDecimal.valueOf(totalWindowSeconds)
+//                .divide(new BigDecimal("3600"), 8, RoundingMode.HALF_UP);
 
         BigDecimal totalStorageCost = pricing.getStorageGbPriceHour()
-                .multiply(BigDecimal.valueOf(totalDiskGb))
-                .multiply(BigDecimal.valueOf(windowHours));
+                .multiply(BigDecimal.valueOf(totalDiskGb));
 
         return new MeteringResult(
                 totalComputeCost.setScale(4, RoundingMode.HALF_UP),

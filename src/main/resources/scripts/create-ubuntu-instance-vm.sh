@@ -85,9 +85,13 @@ if [[ "$VM_TEMPLATE" != *@* ]]; then
     VM_TEMPLATE="${VM_TEMPLATE}@golden"
 fi
 
-echo "Cloning template: ${CEPH_POOL}/${VM_TEMPLATE} → ${CEPH_POOL}/${VM_ID}"
-rbd clone "${CEPH_POOL}/${VM_TEMPLATE}" "${CEPH_POOL}/${VM_ID}"
-rbd resize "${CEPH_POOL}/${VM_ID}" --size "${VM_DISK_SIZE}G"
+if ! rbd info "${CEPH_POOL}/${VM_ID}" >/dev/null 2>&1; then
+    echo "Cloning template: ${CEPH_POOL}/${VM_TEMPLATE} → ${CEPH_POOL}/${VM_ID}"
+    rbd clone "${CEPH_POOL}/${VM_TEMPLATE}" "${CEPH_POOL}/${VM_ID}"
+    rbd resize "${CEPH_POOL}/${VM_ID}" --size "${VM_DISK_SIZE}G"
+else
+    echo "Disk ${CEPH_POOL}/${VM_ID} already exists, skipping clone (Evacuation/Rebuild mode)"
+fi
 
 echo "RBD image ready: ${CEPH_POOL}/${VM_ID} — no kernel mapping needed"
 progress 30 "Disk image ready"

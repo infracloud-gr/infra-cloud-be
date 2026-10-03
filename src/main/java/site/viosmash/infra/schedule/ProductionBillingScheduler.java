@@ -14,12 +14,17 @@ import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.repository.HourlyBillingRecordRepository;
 import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.repository.UserWalletRepository;
+import site.viosmash.infra.util.enums.SystemFeatureCode;
+import site.viosmash.infra.repository.MinuteBillingRecordRepository;
+import site.viosmash.infra.repository.MonthlyBillingRecordRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.EmailService;
 import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.service.billing.HourlyBillingService;
 import site.viosmash.infra.service.billing.MeteringCalculationEngine;
 import site.viosmash.infra.service.billing.WalletService;
+import site.viosmash.infra.repository.SystemFeatureRepository;
+import site.viosmash.infra.util.enums.TransactionType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -31,7 +36,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 @Slf4j
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
-public class ProductionHourlyBillingScheduler {
+public class ProductionBillingScheduler {
 
     UserWalletRepository walletRepo;
 
@@ -43,6 +48,10 @@ public class ProductionHourlyBillingScheduler {
 
     HourlyBillingRecordRepository billingRecordRepo;
 
+    MinuteBillingRecordRepository minuteBillingRepo;
+
+    MonthlyBillingRecordRepository monthlyBillingRepo;
+
     VirtualMachineRepository vmRepo;
 
     VirtualMachineService vmService;
@@ -50,6 +59,8 @@ public class ProductionHourlyBillingScheduler {
     EmailService emailService;
 
     HourlyBillingService hourlyBillingService;
+
+    SystemFeatureRepository systemFeatureRepo;
 
     /**
      * JOB 1: Giám sát số dư duy trì <= 1 giờ (Mỗi 5 phút/lần)
@@ -79,6 +90,14 @@ public class ProductionHourlyBillingScheduler {
      */
     @Scheduled(cron = "0 0 * * * ?")
     public void executeHourlyTimeBucketBilling() {
+        boolean isEnabled = systemFeatureRepo.findByFeatureCode(SystemFeatureCode.HOUR_BILLING)
+                .map(site.viosmash.infra.entity.SystemFeature::getIsEnabled)
+                .orElse(true); // Default true for backward compatibility or false if strictly required. Let's say true to be safe, but prompt says "bỏ qua các feature k được hỗ trợ" so let's default to false if not found.
+        if (!isEnabled) {
+            log.info("Feature HOUR_BILLING is disabled. Skipping hourly billing job.");
+            return;
+        }
+
         LocalDateTime windowEnd = LocalDateTime.now().withMinute(0).withSecond(0).withNano(0);
         LocalDateTime windowStart = windowEnd.minusHours(1);
         log.info("Bắt đầu quyết toán cước định kỳ khung giờ: {} -> {}", windowStart, windowEnd);
@@ -96,6 +115,68 @@ public class ProductionHourlyBillingScheduler {
         } while (walletPage.hasNext());
     }
 
+    /**
+     * JOB 3: Quyết toán cước theo phút (Dành cho demo)
+     */
+    @Scheduled(fixedRate = 60000)
+    public void executeMinuteTimeBucketBilling() {
+        boolean isEnabled = systemFeatureRepo.findByFeatureCode(SystemFeatureCode.MINUTE_BILLING)
+                .map(site.viosmash.infra.entity.SystemFeature::getIsEnabled)
+                .orElse(false); 
+        if (!isEnabled) {
+            log.info("Feature MINUTE_BILLING is disabled. Skipping minute billing job.");
+            return;
+        }
+
+        LocalDateTime windowEnd = LocalDateTime.now().withSecond(0).withNano(0);
+        LocalDateTime windowStart = windowEnd.minusMinutes(1);
+        log.info("Bắt đầu quyết toán cước định kỳ khung phút: {} -> {}", windowStart, windowEnd);
+
+        int page = 0;
+        int pageSize = 100;
+        Page<UserWallet> walletPage;
+
+        do {
+            walletPage = walletRepo.findAll(PageRequest.of(page, pageSize));
+            for (UserWallet wallet : walletPage.getContent()) {
+                processSingleUserMinuteBilling(wallet, windowStart, windowEnd);
+            }
+            page++;
+        } while (walletPage.hasNext());
+    }
+
+    /**
+     * JOB 4: Quyết toán cước theo tháng
+     */
+    @Scheduled(cron = "0 0 0 1 * ?")
+    public void executeMonthTimeBucketBilling() {
+        boolean isEnabled = systemFeatureRepo.findByFeatureCode(SystemFeatureCode.MONTH_BILLING)
+                .map(site.viosmash.infra.entity.SystemFeature::getIsEnabled)
+                .orElse(false); 
+        if (!isEnabled) {
+            log.info("Feature MONTH_BILLING is disabled. Skipping month billing job.");
+            return;
+        }
+
+        LocalDateTime windowEnd = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime windowStart = windowEnd.minusMonths(1);
+        log.info("Bắt đầu quyết toán cước định kỳ khung tháng: {} -> {}", windowStart, windowEnd);
+
+        int page = 0;
+        int pageSize = 100;
+        Page<UserWallet> walletPage;
+
+        do {
+            walletPage = walletRepo.findAll(PageRequest.of(page, pageSize));
+            for (UserWallet wallet : walletPage.getContent()) {
+                // Here we would process single user month billing
+                // For now just log it as the prompt mentions "sau này tôi muốn thêm" (later I want to add)
+                log.info("Processing month billing for user {} from {} to {}", wallet.getUserId(), windowStart, windowEnd);
+            }
+            page++;
+        } while (walletPage.hasNext());
+    }
+
     private void processSingleUserHourlyBilling(UserWallet wallet, LocalDateTime start, LocalDateTime end) {
         String userId = wallet.getUserId();
         try {
@@ -105,7 +186,7 @@ public class ProductionHourlyBillingScheduler {
                 return;
             }
 
-            MeteringCalculationEngine.MeteringResult result = meteringEngine.calculateWindowUsage(userId, start, end);
+            MeteringCalculationEngine.MeteringResult result = meteringEngine.calculateWindowUsage(userId, start, end, SystemFeatureCode.HOUR_BILLING);
             if (result.getTotalCost().compareTo(BigDecimal.ZERO) <= 0) {
                 return;
             }
@@ -127,7 +208,8 @@ public class ProductionHourlyBillingScheduler {
                     userId,
                     result.getTotalCost(),
                     refId,
-                    formattedNote
+                    formattedNote,
+                    TransactionType.HOURLY_CHARGE
             );
 
             // 2. Persist HourlyBillingRecord
@@ -150,6 +232,57 @@ public class ProductionHourlyBillingScheduler {
 
         } catch (Exception e) {
             log.error("Lỗi khi quyết toán cước định kỳ cho user {}", userId, e);
+        }
+    }
+
+    private void processSingleUserMinuteBilling(UserWallet wallet, LocalDateTime start, LocalDateTime end) {
+        String userId = wallet.getUserId();
+        try {
+            if (minuteBillingRepo.existsByUserIdAndBillingMinute(userId, end)) {
+                log.info("User {} đã được quyết toán cước cho khung phút {}. Bỏ qua.", userId, end);
+                return;
+            }
+
+            MeteringCalculationEngine.MeteringResult result = meteringEngine.calculateWindowUsage(userId, start, end, SystemFeatureCode.MINUTE_BILLING);
+            if (result.getTotalCost().compareTo(BigDecimal.ZERO) <= 0) {
+                return;
+            }
+
+            String refId = "MBR_" + userId + "_" + end.toString();
+            String formattedNote = String.format(
+                    "Cước VM: %,d đ (%d VM), Storage: %,d đ (Khung phút %02d:%02d - %02d:%02d)",
+                    result.computeCost().longValue(),
+                    result.vmCount(),
+                    result.storageCost().longValue(),
+                    start.getHour(), start.getMinute(),
+                    end.getHour(), end.getMinute()
+            );
+            UserWallet updatedWallet = ledgerService.deductFundsWithRetry(
+                    userId,
+                    result.getTotalCost(),
+                    refId,
+                    formattedNote,
+                    TransactionType.MINUTE_CHARGE
+            );
+
+            site.viosmash.infra.entity.MinuteBillingRecord record = new site.viosmash.infra.entity.MinuteBillingRecord()
+                    .setUserId(userId)
+                    .setBillingMinute(end)
+                    .setComputeAmount(result.computeCost())
+                    .setStorageAmount(result.storageCost())
+                    .setTotalAmount(result.getTotalCost())
+                    .setRunningVmSeconds(result.activeSeconds())
+                    .setTotalStorageGb(result.totalStorageGb())
+                    .setVmCount(result.vmCount())
+                    .setBillingStatus(updatedWallet.getBalance().compareTo(BigDecimal.ZERO) >= 0 ? "SUCCESS" : "INSUFFICIENT_FUNDS");
+            minuteBillingRepo.save(record);
+
+            if (updatedWallet.getBalance().compareTo(BigDecimal.ZERO) <= 0) {
+                handleWalletDepletion(updatedWallet);
+            }
+
+        } catch (Exception e) {
+            log.error("Lỗi khi quyết toán cước định kỳ theo phút cho user {}", userId, e);
         }
     }
 

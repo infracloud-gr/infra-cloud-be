@@ -85,9 +85,12 @@ public class BillingController {
      * Get transaction history with pagination
      */
     @GetMapping("/transactions")
-    public ResponseEntity<CommonResult<Page<WalletTransaction>>> getTransactions(@PageableDefault(size = 10) Pageable pageable) {
+    public ResponseEntity<CommonResult<Page<WalletTransaction>>> getTransactions(
+            @RequestParam(required = false) Integer type,
+            @RequestParam(required = false) String keyword,
+            @PageableDefault(size = 10) Pageable pageable) {
         String userId = util.getUser().getId();
-        Page<WalletTransaction> page = walletTxRepo.findAllByUserIdOrderByCreatedAtDesc(userId, pageable);
+        Page<WalletTransaction> page = walletTxRepo.searchTransactions(userId, type, keyword, pageable);
         return ResponseEntity.ok(CommonResult.success(page));
     }
 
@@ -96,9 +99,10 @@ public class BillingController {
      */
     @GetMapping("/hourly-records")
     public ResponseEntity<CommonResult<Page<HourlyBillingRecord>>> getHourlyRecords(
+            @RequestParam(required = false) String status,
             @PageableDefault(size = 10) Pageable pageable) {
         String userId = util.getUser().getId();
-        Page<HourlyBillingRecord> page = billingRecordRepo.findAllByUserIdOrderByBillingHourDesc(userId, pageable);
+        Page<HourlyBillingRecord> page = billingRecordRepo.searchRecords(userId, status, pageable);
         return ResponseEntity.ok(CommonResult.success(page));
     }
 

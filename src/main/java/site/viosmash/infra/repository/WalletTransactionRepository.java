@@ -12,6 +12,12 @@ import java.util.Optional;
 
 public interface WalletTransactionRepository extends JpaRepository<WalletTransaction, String> {
 
+    @Query("SELECT wt FROM WalletTransaction wt WHERE wt.userId = :userId " +
+           "AND (:type IS NULL OR wt.type = :type) " +
+           "AND (:keyword IS NULL OR :keyword = '' OR LOWER(wt.referenceId) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(wt.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "ORDER BY wt.createdAt DESC")
+    Page<WalletTransaction> searchTransactions(String userId, Integer type, String keyword, Pageable pageable);
+
     Page<WalletTransaction> findAllByUserIdOrderByCreatedAtDesc(String userId, Pageable pageable);
 
     List<WalletTransaction> findAllByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(
@@ -26,5 +32,5 @@ public interface WalletTransactionRepository extends JpaRepository<WalletTransac
         WHERE wt.userId = :userId
             AND wt.type = :type
     """)
-    long getTotalAmountByUserIdAndType(String userId, int type);
+    Long getTotalAmountByUserIdAndType(String userId, int type);
 }

@@ -45,6 +45,8 @@ public class VirtualMachineResponse {
 
     private String osName;
 
+    private Number billingType;
+
     public VirtualMachineResponse(String id, String code, String name, Integer ram, Integer vCpu, Integer rootDisk, String volumeId, String subnetId, String ip, Integer status, String password, LocalDateTime createdAt, ServerResponse computeServer) {
         this.id = id;
         this.code = code;
@@ -100,13 +102,14 @@ public class VirtualMachineResponse {
         this.computeServer = computeServer;
     }
 
-    public VirtualMachineResponse(String id, String code, String name, String ip, Integer status, LocalDateTime createdAt) {
+    public VirtualMachineResponse(String id, String code, String name, String ip, Integer status, LocalDateTime createdAt, Number billingType) {
         this.id = id;
         this.code = code;
         this.name = name;
         this.ip = ip;
         this.status = status;
         this.createdAt = createdAt;
+        this.billingType = billingType;
     }
 
     @JsonIgnore

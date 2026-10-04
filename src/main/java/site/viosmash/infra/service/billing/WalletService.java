@@ -50,10 +50,10 @@ public class WalletService {
         });
 
 
-        long totalAmountIn = walletTxRepo.getTotalAmountByUserIdAndType(userWallet.getUserId(), TransactionType.TOPUP_PAYOS.getValue());
+        Long totalAmountIn = walletTxRepo.getTotalAmountByUserIdAndType(userWallet.getUserId(), TransactionType.TOPUP_PAYOS.getValue());
 
         return WalletResponse.builder()
-                .totalAmountIn(totalAmountIn)
+                .totalAmountIn(totalAmountIn == null ? 0 : totalAmountIn)
                 .currency(userWallet.getCurrency())
                 .walletStatus(userWallet.getWalletStatus())
                 .balance(userWallet.getBalance())

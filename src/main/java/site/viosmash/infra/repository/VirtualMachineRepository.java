@@ -17,9 +17,10 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id, vm.code, vm.name, vm.ip, vm.status, vm.createdAt
+            vm.id, vm.code, vm.name, vm.ip, vm.status, vm.createdAt, f.billingType
         )
         FROM VirtualMachine vm
+            JOIN Flavor f ON f.id = vm.flavorId
         WHERE LOWER(vm.name) LIKE :keyword
             AND (:userId IS NULL OR vm.createdUser = :userId)
             AND (:status IS NULL OR vm.status = :status)

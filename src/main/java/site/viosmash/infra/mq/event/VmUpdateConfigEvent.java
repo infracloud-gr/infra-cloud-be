@@ -25,4 +25,6 @@ public class VmUpdateConfigEvent {
     int disk;
     
     String vmId;
+
+    String flavorId;
 }

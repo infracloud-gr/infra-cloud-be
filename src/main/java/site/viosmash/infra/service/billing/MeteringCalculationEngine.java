@@ -56,6 +56,9 @@ public class MeteringCalculationEngine {
         int vmCount = 0;
 
         for (VmUsageSession session : sessions) {
+            if (session.getIsFinal()) {
+                session.setIsLastCharge(Boolean.TRUE);
+            }
             LocalDateTime effectiveStart = session.getStartedAt().isAfter(windowStart)
                     ? session.getStartedAt() : windowStart;
             LocalDateTime effectiveStop = (session.getStoppedAt() != null
@@ -106,6 +109,8 @@ public class MeteringCalculationEngine {
 
         BigDecimal totalStorageCost = pricing.getStorageGbPriceHour()
                 .multiply(BigDecimal.valueOf(totalDiskGb));
+
+        sessionRepo.saveAll(sessions);
 
         return new MeteringResult(
                 totalComputeCost.setScale(4, RoundingMode.HALF_UP),

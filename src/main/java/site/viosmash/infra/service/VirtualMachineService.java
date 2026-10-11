@@ -439,6 +439,7 @@ public class VirtualMachineService {
         updateConfigEvent.setDisk(flavor.getRootDisk());
         updateConfigEvent.setVmId(virtualMachine.getId());
         updateConfigEvent.setServerId(server.getId());
+        updateConfigEvent.setFlavorId(flavor.getId());
 
         // In-place update check
         if (server.getRamUsagePercent() <= rebalanceConfig.getRamMaxThreshold()

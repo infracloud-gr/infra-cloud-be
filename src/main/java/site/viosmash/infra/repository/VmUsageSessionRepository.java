@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.entity.VmUsageSession;
+import site.viosmash.infra.mq.listener.VmUpdateConfigListener;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -16,6 +17,7 @@ public interface VmUsageSessionRepository extends JpaRepository<VmUsageSession, 
         WHERE s.userId = :userId
           AND s.startedAt < :windowEnd
           AND (s.stoppedAt IS NULL OR s.stoppedAt > :windowStart)
+          AND s.isLastCharge <> True
     """)
     List<VmUsageSession> findOverlappingSessions(
         @Param("userId") String userId,
@@ -31,4 +33,6 @@ public interface VmUsageSessionRepository extends JpaRepository<VmUsageSession, 
     List<VmUsageSession> findAllByUserIdAndSessionStatus(String userId, String sessionStatus);
 
     List<VmUsageSession> findAllBySessionStatus(String sessionStatus);
+
+    Optional<VmUsageSession> findByVmId(String vmId);
 }

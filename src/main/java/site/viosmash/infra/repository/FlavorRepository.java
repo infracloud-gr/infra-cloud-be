@@ -16,16 +16,18 @@ public interface FlavorRepository extends JpaRepository<Flavor, String> {
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.FlavorResponse(
-            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.price
+            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.billingType, f.price
         )
         FROM Flavor f
         WHERE LOWER(f.name) LIKE :keyword
+            AND (:billingType IS NULL OR f.billingType = :billingType)
+        ORDER BY f.billingType
     """)
-    Page<FlavorResponse> findAllByKeyword(Pageable pageable, String keyword);
+    Page<FlavorResponse> findAllByKeyword(Pageable pageable, String keyword, Integer billingType);
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.FlavorResponse(
-            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.price
+            f.id, f.createdAt, f.name, f.vcpu, f.ram, f.rootDisk, f.billingType, f.price
         )
         FROM Flavor f
         WHERE f.id = :id

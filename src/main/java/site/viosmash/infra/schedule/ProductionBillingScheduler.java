@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.entity.HourlyBillingRecord;
 import site.viosmash.infra.entity.UserWallet;
 import site.viosmash.infra.entity.VirtualMachine;
@@ -89,6 +90,7 @@ public class ProductionBillingScheduler {
      * JOB 2: Quyết toán cước Time-Bucket theo giờ (Vào phút 00 mỗi giờ)
      */
     @Scheduled(cron = "0 0 * * * ?")
+    @Transactional
     public void executeHourlyTimeBucketBilling() {
         boolean isEnabled = systemFeatureRepo.findByFeatureCode(SystemFeatureCode.HOUR_BILLING)
                 .map(site.viosmash.infra.entity.SystemFeature::getIsEnabled)
@@ -119,6 +121,7 @@ public class ProductionBillingScheduler {
      * JOB 3: Quyết toán cước theo phút (Dành cho demo)
      */
     @Scheduled(fixedRate = 60000)
+    @Transactional
     public void executeMinuteTimeBucketBilling() {
         boolean isEnabled = systemFeatureRepo.findByFeatureCode(SystemFeatureCode.MINUTE_BILLING)
                 .map(site.viosmash.infra.entity.SystemFeature::getIsEnabled)

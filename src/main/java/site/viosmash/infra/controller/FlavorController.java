@@ -26,8 +26,9 @@ public class FlavorController {
 
     @GetMapping("/v1")
     public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
-                                                   @RequestParam(required = false) String keyword) {
-        return ResponseEntity.ok(CommonResult.success(flavorService.getList(pageable, keyword)));
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(required = false) Integer billingType) {
+        return ResponseEntity.ok(CommonResult.success(flavorService.getList(pageable, keyword, billingType)));
     }
 
     @PutMapping("/v1/{id}")

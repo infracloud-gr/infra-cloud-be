@@ -60,4 +60,10 @@ public class VmUsageSession extends BaseEntity {
 
     @Column(name = "session_status", nullable = false, length = 20)
     private String sessionStatus = "RUNNING"; // RUNNING, CLOSED
+
+    @Column(name = "is_final")
+    private Boolean isFinal = Boolean.FALSE;
+
+    @Column(name = "is_last_charge")
+    private Boolean isLastCharge = Boolean.FALSE;
 }

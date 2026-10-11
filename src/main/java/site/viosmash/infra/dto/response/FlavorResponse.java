@@ -21,20 +21,23 @@ public class FlavorResponse {
 
     private Integer rootDisk;
 
+    private Integer billingType;
+
     /** Giá VND/giờ cho flavor này (flat-rate per-VM billing). */
     private BigDecimal price;
 
-    public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk) {
+    public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk, Integer billingType) {
         this.id = id;
         this.createdAt = createdAt;
         this.name = name;
         this.vcpu = vcpu;
         this.ram = ram;
         this.rootDisk = rootDisk;
+        this.billingType = billingType;
     }
 
-    public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk, BigDecimal pricePerHour) {
-        this(id, createdAt, name, vcpu, ram, rootDisk);
+    public FlavorResponse(String id, LocalDateTime createdAt, String name, Integer vcpu, Integer ram, Integer rootDisk, Integer billingType, BigDecimal pricePerHour) {
+        this(id, createdAt, name, vcpu, ram, rootDisk, billingType);
         this.price = pricePerHour;
     }
 }

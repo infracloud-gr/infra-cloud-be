@@ -112,6 +112,8 @@ public class VirtualMachineAgent {
                 virsh setvcpus %s %d --config
                 rbd resize --pool %s --image %s --size %dG
                 virsh start %s > /dev/null 2>&1
+                
+                rbd resize --pool %s --image %s --size %dG
                 """,
                 instanceName,
                 instanceName, ramMb,
@@ -119,7 +121,8 @@ public class VirtualMachineAgent {
                 instanceName, vcpu,
                 instanceName, vcpu,
                 Constant.CEPH_VM_POOL, instanceName, disk,
-                instanceName);
+                instanceName,
+                Constant.CEPH_VM_POOL, instanceName, disk);
         
         sshService.executeCommand(node, command);
     }

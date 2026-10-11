@@ -11,13 +11,19 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
+import site.viosmash.infra.entity.Flavor;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.VirtualMachine;
+import site.viosmash.infra.entity.VmUsageSession;
 import site.viosmash.infra.mq.event.VmUpdateConfigEvent;
+import site.viosmash.infra.repository.FlavorRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
+import site.viosmash.infra.repository.VmUsageSessionRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Status;
+
+import java.time.LocalDateTime;
 
 @Slf4j
 @Component
@@ -33,10 +39,15 @@ public class VmUpdateConfigListener {
 
     Util util;
 
+    VmUsageSessionRepository vmUsageSessionRepository;
+
+    FlavorRepository flavorRepository;
+
     @Async("taskExecutor")
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void listenVmUpdateConfig(VmUpdateConfigEvent event) {
+        Flavor flavor = this.flavorRepository.findById(event.getFlavorId()).get();
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(event.getVmId()).get();
         try {
             if (event.getDesServerId() != null && !event.getDesServerId().isEmpty()) {
@@ -64,6 +75,15 @@ public class VmUpdateConfigListener {
 
                 handleUpdateConfig(server, virtualMachine, event);
             }
+
+            VmUsageSession vmUsageSession = this.vmUsageSessionRepository.findByVmId(virtualMachine.getId()).get();
+            vmUsageSession.setVcpu(virtualMachine.getVcpu())
+                    .setRamGb(virtualMachine.getRam())
+                    .setRootDiskGb(virtualMachine.getRootDisk())
+                    .setPrice(flavor.getPrice())
+                    .setBillingType(flavor.getBillingType())
+                    .setStartedAt(LocalDateTime.now());
+            vmUsageSessionRepository.save(vmUsageSession);
         } catch (Exception e) {
             log.error("Error updating config for VM {}: {}", event.getVmId(), e.getMessage(), e);
             if (event.getDesServerId() != null && !event.getDesServerId().isEmpty()) {

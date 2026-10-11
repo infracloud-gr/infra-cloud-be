@@ -72,13 +72,14 @@ public class FlavorService {
         this.flavorRepository.save(flavor);
     }
 
-    public Page<FlavorResponse> getList(Pageable pageable, String keyword) {
+    public Page<FlavorResponse> getList(Pageable pageable, String keyword, Integer billingType) {
         if (keyword != null) {
             keyword = "%" + keyword + "%";
         } else {
             keyword = "%%";
         }
-        return flavorRepository.findAllByKeyword(pageable, keyword);
+
+        return flavorRepository.findAllByKeyword(pageable, keyword, billingType);
     }
 
     public Map<String, List<Flavor>> aggregate() {

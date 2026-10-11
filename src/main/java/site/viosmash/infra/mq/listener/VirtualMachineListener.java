@@ -120,7 +120,10 @@ public class VirtualMachineListener {
 
         try {
             VirtualMachineInstanceCreateRequest request = util.copy(event, VirtualMachineInstanceCreateRequest.class);
-            String cephMonitors = "103.179.173.73:6789";
+            String cephMonitors = this.serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue())
+                    .stream()
+                    .map(storage -> storage.getIp() + ":6789")
+                    .collect(Collectors.joining(","));
             request.setCephMonitors(cephMonitors);
 
             String result = virtualMachineAgent.create(util.copy(des, Node.class), request);
@@ -133,12 +136,14 @@ public class VirtualMachineListener {
 
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {
-                virtualMachine.setStatus(Status.FAILED.getValue());
+                virtualMachine.setStatus(Status.MIGRATE_FAILED.getValue());
+                virtualMachine.setServerId(cur.getId());
                 serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), false);
             }
         } catch (Exception e) {
-            virtualMachine.setStatus(Status.FAILED.getValue());
+            virtualMachine.setStatus(Status.MIGRATE_FAILED.getValue());
+            virtualMachine.setServerId(cur.getId());
             serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
             log.error("Cannot evacuate virtual machine: {} - {}", event.getId(), e.getMessage());
         } finally {
@@ -200,19 +205,6 @@ public class VirtualMachineListener {
         } finally {
             virtualMachineRepository.save(virtualMachine);
         }
-    }
-
-    private void updateServerUtilization(Server server, VirtualMachine vm, boolean adding) {
-        if (adding) {
-            server.setUsedCpu(server.getUsedCpu() + vm.getVcpu());
-            server.setUsedRam(server.getUsedRam() + vm.getRam());
-            server.setUsedDisk(server.getUsedDisk() + vm.getRootDisk());
-        } else {
-            server.setUsedCpu(Math.max(0, server.getUsedCpu() - vm.getVcpu()));
-            server.setUsedRam(Math.max(0, server.getUsedRam() - vm.getRam()));
-            server.setUsedDisk(Math.max(0, server.getUsedDisk() - vm.getRootDisk()));
-        }
-        serverRepository.save(server);
     }
 }
 

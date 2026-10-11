@@ -76,6 +76,25 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     """)
     List<VirtualMachineResponse> findAllByKeyword(Integer vmStatus, Integer serverStatus, String serverId);
 
+    @Query("""
+        SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
+            vm.id, vm.code, ci.os, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.volumeId,
+            vm.subnetId, vm.ip, vm.status, vm.password, vm.createdAt,
+            new site.viosmash.infra.dto.response.ServerResponse(
+                cs.id, cs.ip, cs.privateIp, cs.name, cs.username, cs.password, cs.ram, cs.cpu, cs.rootDisk, cs.usedRam,
+                cs.usedCpu, cs.usedDisk, cs.status,  cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
+            )
+        )
+        FROM VirtualMachine vm
+          JOIN Server cs ON vm.serverId = cs.id
+          JOIN CloudImage ci ON ci.id = vm.cloudImageId
+          JOIN Subnet s ON s.id = vm.subnetId
+        WHERE (:vmStatus IS NULL OR vm.status IN (:vmStatus))
+            AND (:serverStatus IS NULL OR cs.status = :serverStatus)
+            AND (:serverId IS NULL OR cs.id = :serverId)
+    """)
+    List<VirtualMachineResponse> findAllByKeyword(List<Integer> vmStatus, Integer serverStatus, String serverId);
+
     @Query(value = """
         SELECT
             COUNT(vm.id),

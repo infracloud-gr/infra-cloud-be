@@ -260,7 +260,6 @@ public class VirtualMachineService {
         context.publishEvent(event);
     }
 
-    @Transactional
     public void evacuate(String vmId, String curServerId, String desServerId) {
         VirtualMachine vm = this.virtualMachineRepository.findById(vmId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo"));
@@ -488,6 +487,9 @@ public class VirtualMachineService {
         }
 
         updateConfigEvent.setDesServerId(desServer.getId());
+
+        virtualMachine.setStatus(Status.MIGRATING.getValue());
+        virtualMachineRepository.save(virtualMachine);
         context.publishEvent(updateConfigEvent);
     }
 

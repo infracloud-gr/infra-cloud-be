@@ -208,8 +208,8 @@ public class ServerSchedule {
 
                 // Update in-memory view of the overloaded server so subsequent
                 // iterations in this cycle don't over-migrate from it
-                overloadedServer.setUsedCpu(Math.max(0, overloadedServer.getUsedCpu() - vm.getVCpu()));
-                overloadedServer.setUsedRam(Math.max(0, overloadedServer.getUsedRam() - vm.getRam()));
+//                overloadedServer.setUsedCpu(Math.max(0, overloadedServer.getUsedCpu() - vm.getVCpu()));
+//                overloadedServer.setUsedRam(Math.max(0, overloadedServer.getUsedRam() - vm.getRam()));
             }
         }
 
@@ -243,7 +243,11 @@ public class ServerSchedule {
 
         for (Server downedServer : inactiveServers) {
             List<VirtualMachineResponse> vms = this.virtualMachineRepository
-                    .findAllByKeyword(Status.ACTIVE.getValue(), null, downedServer.getId());
+                    .findAllByKeyword(
+                            List.of(Status.ACTIVE.getValue(), Status.MIGRATE_FAILED.getValue(), Status.INACTIVE.getValue()),
+                            null,
+                            downedServer.getId()
+                    );
 
             if (vms.isEmpty()) continue;
 

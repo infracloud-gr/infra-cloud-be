@@ -88,6 +88,11 @@ PREFIX="${CIDR#*/}"
 NETMASK=$(cidr_to_netmask "$PREFIX")
 
 progress 5 "Initializing VM creation"
+## reset
+if virsh dominfo "${VM_ID}" > /dev/null 2>&1; then
+    virsh destroy "${VM_ID}" > /dev/null 2>&1 || true
+    virsh undefine "${VM_ID}" > /dev/null 2>&1
+fi
 
 # =====================================================
 # Create RBD disk image (clone + resize, no rbd map)

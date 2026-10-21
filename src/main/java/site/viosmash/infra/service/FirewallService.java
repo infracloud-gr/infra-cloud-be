@@ -10,9 +10,11 @@ import site.viosmash.infra.dto.request.FirewallUpdateRequest;
 import site.viosmash.infra.dto.response.FirewallResponse;
 import site.viosmash.infra.entity.Firewall;
 import site.viosmash.infra.entity.FirewallRule;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.repository.FirewallRepository;
 import site.viosmash.infra.repository.FirewallRuleRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.Status;
 
 import java.util.ArrayList;
@@ -62,6 +64,11 @@ public class FirewallService {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
+        }
+
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
         }
 
         return firewallRepository.findAllByKeyword(pageable, keyword, userId, isApply);

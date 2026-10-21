@@ -76,14 +76,20 @@ public class VmUpdateConfigListener {
                 handleUpdateConfig(server, virtualMachine, event);
             }
 
-            VmUsageSession vmUsageSession = this.vmUsageSessionRepository.findByVmId(virtualMachine.getId()).get();
-            vmUsageSession.setVcpu(virtualMachine.getVcpu())
+            vmUsageSessionRepository.updateVmUsageSessionStatus(virtualMachine.getId());
+
+            site.viosmash.infra.entity.VmUsageSession session = new site.viosmash.infra.entity.VmUsageSession()
+                    .setVmId(virtualMachine.getId())
+                    .setUserId(virtualMachine.getCreatedUser())
+                    .setServerId(virtualMachine.getServerId())
+                    .setVcpu(virtualMachine.getVcpu())
                     .setRamGb(virtualMachine.getRam())
                     .setRootDiskGb(virtualMachine.getRootDisk())
                     .setPrice(flavor.getPrice())
                     .setBillingType(flavor.getBillingType())
-                    .setStartedAt(LocalDateTime.now());
-            vmUsageSessionRepository.save(vmUsageSession);
+                    .setStartedAt(java.time.LocalDateTime.now())
+                    .setSessionStatus("RUNNING");
+            vmUsageSessionRepository.save(session);
         } catch (Exception e) {
             log.error("Error updating config for VM {}: {}", event.getVmId(), e.getMessage(), e);
             if (event.getDesServerId() != null && !event.getDesServerId().isEmpty()) {

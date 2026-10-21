@@ -26,7 +26,10 @@ echo ""
 echo "▶  setup_ssh_mesh.yml"
 echo "─────────────────────────────────────────────────────"
 ansible-playbook -i "$INVENTORY" "$SCRIPT_DIR/setup_ssh_mesh.yml"
-# ── 2. Libvirt / OVS / noVNC infrastructure ──────────────────────────────────
+# ── 2. Setup DNS (/etc/hosts) on compute nodes ───────────────────────────────
+run_playbook dns setup_hosts.yml
+
+# ── 3. Libvirt / OVS / noVNC infrastructure ──────────────────────────────────
 run_playbook libvirt setup_infrastructure.yml
 ##
 ### ── 3. Cloud images ───────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-package site.viosmash.infra.mq.listener;
+﻿package site.viosmash.infra.mq.listener;
 
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +18,7 @@ import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmCreationEvent;
 import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
+import site.viosmash.infra.mq.event.VmUpdateConfigEvent;
 import site.viosmash.infra.repository.FlavorRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
@@ -73,9 +74,13 @@ public class VirtualMachineListener {
             if (result.contains("STATUS:SUCCESS")) {
                 virtualMachine.setStatus(Status.ACTIVE.getValue());
 
-                server.setUsedCpu(server.getUsedCpu() + event.getVCpu());
-                server.setUsedRam(server.getUsedRam() + event.getRam());
-                server.setUsedDisk(server.getUsedDisk() + event.getRootDisk());
+                // Commit holding -> used atomically (holding was pre-allocated in VirtualMachineService.create())
+                serverRepository.commitHoldingResources(
+                        server.getId(),
+                        event.getVCpu(),
+                        Float.valueOf(event.getRam()),
+                        Float.valueOf(event.getRootDisk())
+                );
 
                 if (vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).isEmpty()) {
                     Flavor flavor = flavorRepository.findById(virtualMachine.getFlavorId()).orElse(null);
@@ -98,11 +103,24 @@ public class VirtualMachineListener {
 
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {
+                // Release holding resources — VM creation failed on the agent side.
+                serverRepository.releaseHoldingResources(
+                        server.getId(),
+                        event.getVCpu(),
+                        Float.valueOf(event.getRam()),
+                        Float.valueOf(event.getRootDisk())
+                );
                 virtualMachine.setStatus(Status.FAILED.getValue());
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), false);
             }
-            serverRepository.save(server);
         } catch (Exception e) {
+            // Release holding resources — exception during VM creation.
+            serverRepository.releaseHoldingResources(
+                    server.getId(),
+                    event.getVCpu(),
+                    Float.valueOf(event.getRam()),
+                    Float.valueOf(event.getRootDisk())
+            );
             virtualMachine.setStatus(Status.FAILED.getValue());
             log.error("Cannot create virtual machine: {} - {}", event.getId(), e.getMessage());
         } finally {

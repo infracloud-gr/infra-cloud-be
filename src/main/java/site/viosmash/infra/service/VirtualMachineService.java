@@ -1,4 +1,4 @@
-package site.viosmash.infra.service;
+﻿package site.viosmash.infra.service;
 
 import jakarta.annotation.Resource;
 import lombok.AccessLevel;
@@ -77,6 +77,8 @@ public class VirtualMachineService {
 
     ApplicationContext context;
 
+    PortForwardingRepository portForwardingRepository;
+
     @NonFinal
     @Resource
     RebalanceConfig rebalanceConfig;
@@ -86,7 +88,7 @@ public class VirtualMachineService {
         String currentUserId = util.getUser().getId();
         UserWallet wallet = userWalletRepository.findByUserId(currentUserId).orElse(null);
         if (wallet == null || wallet.getBalance().compareTo(BigDecimal.ZERO) <= 0 || !"ACTIVE".equals(wallet.getWalletStatus())) {
-            throw new ServiceException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi tạo máy ảo.");
+            throw new IllegalArgumentException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi tạo máy ảo.");
         }
 
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
@@ -102,6 +104,18 @@ public class VirtualMachineService {
                 })
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo"));
+
+        // Hold resources on the selected server before proceeding.
+        // Prevents double-allocation when concurrent create() requests race to pick the same server.
+        int held = serverRepository.allocateHoldingResources(
+                computeServer.getId(),
+                flavor.getVcpu(),
+                Float.valueOf(flavor.getRam()),
+                Float.valueOf(flavor.getRootDisk())
+        );
+        if (held == 0) {
+            throw new IllegalArgumentException("Không thể giữ tài nguyên trên máy chủ, vui lòng thử lại");
+        }
 
         VirtualMachine virtualMachine = new VirtualMachine()
                 .setName(Arrays.stream(Optional.of(req.getName()).orElse(UUID.randomUUID().toString()).split("\\s+")).collect(Collectors.joining("-")))
@@ -320,6 +334,7 @@ public class VirtualMachineService {
             vmUsageSessionRepository.save(session);
         });
 
+//        portForwardingRepository
         portService.getPortRepository().deleteAllByDeviceIdAndDeviceType(vmId, DeviceType.VM_INSTANCE.getValue());
 
         Server server = serverRepository
@@ -341,7 +356,12 @@ public class VirtualMachineService {
     }
 
     public Page<VirtualMachineResponse> getList(Pageable pageable, String keyword, Integer status) {
+        User user = util.getUser();
         String userId = null;
+
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
 
         if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
@@ -444,8 +464,8 @@ public class VirtualMachineService {
         if (server.getRamUsagePercent() <= rebalanceConfig.getRamMaxThreshold()
                 && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMaxThreshold()
                 && server.getDiskUsagePercent() <= rebalanceConfig.getDiskMaxThreshold()) {
-            
-            int updated = serverRepository.allocateHoldingResources(server.getId(), diffCpu, Float.valueOf(diffRam), Float.valueOf(diffCpu));
+
+            int updated = serverRepository.allocateHoldingResources(server.getId(), diffCpu, Float.valueOf(diffRam), Float.valueOf(diffDisk));
             if (updated > 0) {
                 context.publishEvent(updateConfigEvent);
                 return;

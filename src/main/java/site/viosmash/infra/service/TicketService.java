@@ -10,9 +10,11 @@ import site.viosmash.infra.dto.request.TicketCreateRequest;
 import site.viosmash.infra.dto.request.TicketUpdateRequest;
 import site.viosmash.infra.dto.response.TicketResponse;
 import site.viosmash.infra.entity.Ticket;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.repository.TicketCommentRepository;
 import site.viosmash.infra.repository.TicketRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.TicketStatus;
 import java.util.UUID;
 import java.util.List;
@@ -82,7 +84,13 @@ public class TicketService {
             keyword = "%%";
         }
 
-        return ticketRepository.findAllByKeyword(pageable, keyword, null, ticketStatus, category);
+        String userId = null;
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
+
+        return ticketRepository.findAllByKeyword(pageable, keyword, userId, ticketStatus, category);
     }
 
     public TicketResponse getById(String ticketId) {

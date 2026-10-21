@@ -12,7 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.dto.response.SSHKeyResponse;
 import site.viosmash.infra.entity.SSHKey;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.repository.SSHKeyRepository;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RoleType;
 
 import java.io.ByteArrayOutputStream;
 
@@ -23,6 +26,8 @@ import java.io.ByteArrayOutputStream;
 public class SSHKeyService {
 
     private final SSHKeyRepository sshKeyRepository;
+
+    private final Util util;
 
     @Transactional
     public SSHKey create(String name) throws IllegalAccessException {
@@ -64,6 +69,11 @@ public class SSHKeyService {
             keyword = "%%";
         }
         String userId = null;
+
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
 
         return sshKeyRepository.findAllByKeyword(pageable, keyword, userId);
     }

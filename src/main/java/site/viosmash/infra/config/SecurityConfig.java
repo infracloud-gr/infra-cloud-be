@@ -53,6 +53,10 @@ public class SecurityConfig {
                                     "/api/billing/v1/webhook/**",
                                     "/api/server/v1/refresh").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/user/v1").permitAll()
+                            .requestMatchers(HttpMethod.GET,
+                                    "/api/system-features",
+                                    "/api/flavor/v1/**",
+                                    "/api/cloud-image/**").permitAll()
                             .requestMatchers("/api/chat/**",
                                     "/api/ticket/**",
                                     "/api/volume/**",

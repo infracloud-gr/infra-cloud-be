@@ -111,9 +111,9 @@ public interface ServerRepository extends JpaRepository<Server, String> {
             s.holdingRam = s.holdingRam + :diffRam,
             s.holdingDisk = s.holdingDisk + :diffDisk
         WHERE s.id = :serverId
-          AND (s.cpu - s.usedCpu - s.holdingCpu) >= :diffCpu
-          AND (s.ram - s.usedRam - s.holdingRam) >= :diffRam
-          AND (s.rootDisk - s.usedDisk - s.holdingDisk) >= :diffDisk
+          AND (s.cpu - s.usedCpu - s.holdingCpu) > :diffCpu
+          AND (s.ram - s.usedRam - s.holdingRam) > :diffRam
+          AND (s.rootDisk - s.usedDisk - s.holdingDisk) > :diffDisk
     """)
     int allocateHoldingResources(@Param("serverId") String serverId,
                                  @Param("diffCpu") Integer diffCpu,

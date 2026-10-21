@@ -15,16 +15,14 @@ import site.viosmash.infra.dto.request.VolumeResizeRequest;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.dto.response.VolumeResponse;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.entity.Volume;
 import site.viosmash.infra.mq.event.VolumeEvent;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.repository.VolumeRepository;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.ServerType;
-import site.viosmash.infra.util.enums.Status;
-import site.viosmash.infra.util.enums.VolumeStatus;
-import site.viosmash.infra.util.enums.VolumeType;
+import site.viosmash.infra.util.enums.*;
 
 
 @Service
@@ -63,6 +61,11 @@ public class VolumeService {
 
     public Page<VolumeResponse> getList(Pageable pageable, Integer status, String vmId) {
         String userId = null;
+
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
 
         if (vmId != null && vmId.isEmpty()) {
             vmId = null;

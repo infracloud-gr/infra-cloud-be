@@ -1,6 +1,7 @@
 package site.viosmash.infra.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.entity.VmUsageSession;
@@ -34,5 +35,12 @@ public interface VmUsageSessionRepository extends JpaRepository<VmUsageSession, 
 
     List<VmUsageSession> findAllBySessionStatus(String sessionStatus);
 
-    Optional<VmUsageSession> findByVmId(String vmId);
+    @Modifying
+    @Query(value = """
+        update
+            set is_final = TRUE
+        from vm_usage_session
+        WHERE vm_id = :vmId and is_final = FALSE
+    """, nativeQuery = true)
+    int updateVmUsageSessionStatus(String vmId);
 }

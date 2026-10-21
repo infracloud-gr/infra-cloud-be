@@ -35,6 +35,7 @@ public interface UserRepository extends JpaRepository<User, String> {
         SELECT COUNT(u.id)
         FROM User u
         WHERE u.status = :status
+            AND (:userId IS NULL OR u.id = :userId)
     """)
-    Integer countByStatus(Integer status);
+    Integer countByStatus(Integer status, String userId);
 }

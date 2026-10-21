@@ -1,0 +1,69 @@
+---
+# =============================================================================
+# Playbook: setup_hosts.yml
+# Cập nhật /etc/hosts cho tất cả compute nodes.
+# Tự động lấy toàn bộ host từ các group trong inventory:
+#   compute_nodes, ceph_nodes, router_nodes
+# Thêm node mới vào inventory/hosts.ini là tự động được inject — không cần
+# sửa playbook này.
+# =============================================================================
+
+- name: Setup /etc/hosts on all Compute Nodes
+  hosts: compute_nodes
+  become: yes
+  gather_facts: false
+
+  vars:
+    # Các group cần đưa vào /etc/hosts — thêm group mới vào đây nếu cần
+    managed_groups:
+      - compute_nodes
+      - ceph_nodes
+      - router_nodes
+
+  tasks:
+
+    # ── 1. Build danh sách host động từ inventory ───────────────────────────
+    - name: Build cluster_hosts list from inventory groups
+      set_fact:
+        cluster_hosts: >-
+          {{
+            cluster_hosts | default([]) + [{
+              'ip':       hostvars[item]['ansible_host'],
+              'hostname': item
+            }]
+          }}
+      loop: "{{ managed_groups | map('extract', groups) | flatten | unique }}"
+
+    - name: Show hosts that will be written
+      debug:
+        msg: "{{ cluster_hosts }}"
+
+    # ── 2. Xoá managed block cũ (idempotent) ───────────────────────────────
+    - name: Remove old Ansible-managed hosts block
+      blockinfile:
+        path: /etc/hosts
+        marker: "# {mark} ANSIBLE MANAGED — cluster hosts"
+        state: absent
+
+    # ── 3. Inject block mới ─────────────────────────────────────────────────
+    - name: Inject cluster hosts block into /etc/hosts
+      blockinfile:
+        path: /etc/hosts
+        marker: "# {mark} ANSIBLE MANAGED — cluster hosts"
+        block: |
+          {% for h in cluster_hosts %}
+          {{ h.ip }}  {{ h.hostname }}
+          {% endfor %}
+        insertafter: EOF
+        create: yes
+
+    # ── 4. Kiểm tra kết quả ─────────────────────────────────────────────────
+    - name: Show /etc/hosts content
+      command: cat /etc/hosts
+      register: hosts_content
+      changed_when: false
+
+    - name: Print /etc/hosts
+      debug:
+        msg: "{{ hosts_content.stdout_lines }}"
+

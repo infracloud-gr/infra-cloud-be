@@ -5,9 +5,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.response.StatisticCount;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
+import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.Status;
 
 import java.util.List;
@@ -23,17 +26,31 @@ public class DashboardService {
 
     UserRepository userRepository;
 
+    Util util;
+
     public StatisticCount getStatistic() {
-        StatisticCount vmStatistic = virtualMachineRepository.countVm();
+        String userId = null;
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
+
+        StatisticCount vmStatistic = virtualMachineRepository.countVm(userId);
         StatisticCount serverStatistic = serverRepository.countServer();
 
         vmStatistic.setTotalHostRunning(serverStatistic.getTotalHostRunning());
         vmStatistic.setTotalHostStopped(serverStatistic.getTotalHostStopped());
-        vmStatistic.setTotalUser(userRepository.countByStatus(Status.ACTIVE.getValue()));
+        vmStatistic.setTotalUser(userRepository.countByStatus(Status.ACTIVE.getValue(), userId));
         return vmStatistic;
     }
 
     public List<StatisticCount> getVmCreatedByMonth(Integer year) {
-        return this.virtualMachineRepository.countByYear(year);
+        String userId = null;
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
+
+        return this.virtualMachineRepository.countByYear(year, userId);
     }
 }

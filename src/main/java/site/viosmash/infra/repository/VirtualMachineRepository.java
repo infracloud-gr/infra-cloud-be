@@ -102,8 +102,9 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             SUM(CASE WHEN vm.status = 0 THEN 1 ELSE 0 END),
             SUM(CASE WHEN vm.status = -2 THEN 1 ELSE 0 END)
         FROM virtual_machine vm
+        WHERE (:userId is null or vm.created_user = :userId)
     """, nativeQuery = true)
-    StatisticCount countVm();
+    StatisticCount countVm(String userId);
 
     @Query(value = """
         SELECT
@@ -111,9 +112,10 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             COUNT(vm.id), 1
         FROM virtual_machine vm
         WHERE YEAR(vm.created_at) = :year
+            AND (:userId IS NULL OR vm.created_user = :userId)
         GROUP BY month
     """, nativeQuery = true)
-    List<StatisticCount> countByYear(Integer year);
+    List<StatisticCount> countByYear(Integer year, String userId);
 
     Optional<VirtualMachine> findByCode(String code);
 
@@ -149,4 +151,6 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     List<VirtualMachine> findAllByCreatedUserAndStatus(String createdUser, int status);
 
     List<VirtualMachine> findAllByCreatedUserAndStatusNot(String createdUser, int status);
+
+    List<VirtualMachine> findAllByServerId(String id);
 }

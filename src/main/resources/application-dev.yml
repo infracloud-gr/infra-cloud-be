@@ -4,7 +4,7 @@ spring:
       max-file-size: 10MB
       max-request-size: 50MB
   datasource:
-    url: jdbc:mysql://localhost:3306/infracloud_stg?createDatabaseIfNotExist=true
+    url: jdbc:mysql://localhost:3306/infracloud?createDatabaseIfNotExist=true
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -16,10 +16,10 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
-  sql:
-    init:
-      mode: always
-      continue-on-error: true
+#  sql:
+#    init:
+#      mode: always
+#      continue-on-error: true
   mail:
     host: smtp.gmail.com
     port: 587
@@ -46,14 +46,15 @@ schedule:
       fixed-rate: 300000
     rebalance:
       enabled: true
-      interval-milliseconds: 60000
-      max-migrations-per-cycle: 3
+      interval-milliseconds: 300000
+      max-migrations-per-cycle: 1
       ram-max-threshold: 75
       cpu-max-threshold: 75
       ram-min-threshold: 30
       cpu-min-threshold: 30
+      disk-max-threshold: 90
     hard-migrate:
-      fixed-rate: 60000
+      fixed-rate: 300000
 
 app:
   fe-base-url: http://localhost:3000/infra

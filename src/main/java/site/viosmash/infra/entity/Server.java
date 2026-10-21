@@ -36,6 +36,15 @@ public class Server extends BaseEntity {
 
     private Integer cpu;
 
+    @Column(name = "holding_cpu", columnDefinition = "integer default 0")
+    private Integer holdingCpu = 0;
+
+    @Column(name = "holding_ram", columnDefinition = "float default 0")
+    private Float holdingRam = 0f;
+
+    @Column(name = "holding_disk", columnDefinition = "integer default 0")
+    private Float holdingDisk = 0f;
+
     @Column(name = "root_disk")
     private Float rootDisk;
 
@@ -73,12 +82,12 @@ public class Server extends BaseEntity {
 
     @Transient
     public float getCpuRemaining() {
-        return cpu - usedCpu;
+        return cpu - usedCpu - holdingCpu;
     }
 
     @Transient
     public float getRamRemaining() {
-        return ram - usedRam;
+        return ram - usedRam -holdingRam;
     }
 
     @Transient

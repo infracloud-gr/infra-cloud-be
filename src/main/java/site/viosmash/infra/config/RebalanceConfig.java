@@ -13,13 +13,13 @@ public class RebalanceConfig {
 
     private int maxMigrationsPerCycle = 3;
 
-    private int ramMaxThreshold;
+    private double ramMaxThreshold;
 
-    private int cpuMaxThreshold;
+    private double cpuMaxThreshold;
 
-    private int ramMinThreshold;
+    private double ramMinThreshold;
 
-    private int cpuMinThreshold;
+    private double cpuMinThreshold;
 
-    private int diskMaxThreshold;
+    private double diskMaxThreshold;
 }

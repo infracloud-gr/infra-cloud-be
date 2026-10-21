@@ -8,6 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import site.viosmash.infra.dto.request.VirtualMachineCreateRequest;
 import site.viosmash.infra.dto.request.VirtualMachineRebuildRequest;
+import site.viosmash.infra.dto.request.VirtualMachineUpdateConfigRequest;
+import site.viosmash.infra.dto.request.VirtualMachineChangePasswordRequest;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.VirtualMachineService;
 
@@ -64,16 +66,21 @@ public class VirtualMachineController {
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
-    @PutMapping("/v1/{id}/config/flavor/{flavorId}")
-    public ResponseEntity<CommonResult<?>> updateConfig(@PathVariable("id") String vmId,
-                                                        @PathVariable("flavorId") String flavorId) throws IOException {
-        virtualMachineService.updateConfig(vmId, flavorId);
+    @PostMapping("/v1/config")
+    public ResponseEntity<CommonResult<?>> updateConfig(@RequestBody VirtualMachineUpdateConfigRequest request) throws IOException {
+        virtualMachineService.updateConfig(request);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 
-    @PostMapping("/v1/rebuild")
+    @PostMapping("/v1/os")
     public ResponseEntity<CommonResult<?>> rebuild(@RequestBody VirtualMachineRebuildRequest request) {
         virtualMachineService.rebuild(request);
+        return ResponseEntity.ok(CommonResult.success(null));
+    }
+
+    @PostMapping("/v1/change-password")
+    public ResponseEntity<CommonResult<?>> changePassword(@Valid @RequestBody VirtualMachineChangePasswordRequest request) {
+        virtualMachineService.changePassword(request);
         return ResponseEntity.ok(CommonResult.success(null));
     }
 }

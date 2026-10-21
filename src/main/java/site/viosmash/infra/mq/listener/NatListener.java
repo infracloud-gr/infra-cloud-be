@@ -6,7 +6,6 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import site.viosmash.infra.agent.Node;
@@ -83,7 +82,7 @@ public class NatListener {
 
             List<String> ips = util.getUsableIpsInRange(natSubnet.getCidr(), natSubnet.getStartIp(), natSubnet.getEndIp());
             for (String ip : ips) {
-                boolean isEmpty = this.portRepository.findOneByKeyword(null, null, "", Constant.NAT_SUBNET_ID, DeviceType.ROUTER.getValue(), null, PortType.NAT.getValue(), null, null).isEmpty();
+                boolean isEmpty = this.portRepository.findOneByKeyword(null, null, ip, Constant.NAT_SUBNET_ID, null, null, PortType.NAT.getValue(), null, null).isEmpty();
                 if (isEmpty) {
                     port.setIp(ip);
                     break;
@@ -115,15 +114,9 @@ public class NatListener {
 
     private void apply(Server server, Router router, Port natPort, Subnet subnet) {
         String ip = natPort.getIp() + "/" + subnet.getCidr().split("/")[1];
-        String gateway = subnet.getGatewayIp() + "/" + subnet.getCidr().split("/")[1];
 
         String commands = String.format("""
                         ovs-vsctl br-exists %5$s >/dev/null 2>&1 || ovs-vsctl add-br %5$s
-                        
-                        ip link set %5$s up
-                        
-                        # Add gateway IP only if it doesn't already exist
-                        ip addr show dev %5$s | grep -qw "%7$s" || ip addr add %7$s dev %5$s
                         
                         # Create veth pair if it doesn't exist
                         ip link show %1$s >/dev/null 2>&1 || \
@@ -165,8 +158,7 @@ public class NatListener {
                 router.getInstanceName(),            // %3$s namespace
                 ip,                                 // %4$s IP/CIDR
                 Constant.NAT_OVS_NETWORK,           // %5$s OVS bridge
-                subnet.getGatewayIp(),              // %6$s gateway
-                gateway
+                subnet.getGatewayIp()               // %6$s gateway
         );
 
         sshService.executeCommand(util.copy(server, Node.class), commands);
@@ -190,6 +182,13 @@ public class NatListener {
                         
                         sysctl -w net.ipv4.ip_forward=1 >/dev/null
                         
+                        iptables -C FORWARD -i %1$s -o "$INTERFACE_NAME" -s %4$s -j ACCEPT 2>/dev/null || \
+                        iptables -A FORWARD -i %1$s -o "$INTERFACE_NAME" -s %4$s -j ACCEPT
+                        
+                        # Allow return traffic: Internet -> VM/NAT network
+                        iptables -C FORWARD -i "$INTERFACE_NAME" -o %1$s -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || \
+                        iptables -A FORWARD -i "$INTERFACE_NAME" -o %1$s -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+                        
                         # Add MASQUERADE rule only if it doesn't already exist
                         iptables -t nat -C POSTROUTING -s %4$s -o "$INTERFACE_NAME" -j MASQUERADE 2>/dev/null || \
                         iptables -t nat -A POSTROUTING -s %4$s -o "$INTERFACE_NAME" -j MASQUERADE
@@ -202,4 +201,4 @@ public class NatListener {
 
         sshService.executeCommand(util.copy(server, Node.class), commands);
     }
-}
+}   

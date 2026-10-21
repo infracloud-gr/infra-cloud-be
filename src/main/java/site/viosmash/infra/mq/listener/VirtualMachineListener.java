@@ -15,6 +15,7 @@ import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmCreationEvent;
+import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
@@ -68,6 +69,7 @@ public class VirtualMachineListener {
 
                 server.setUsedCpu(server.getUsedCpu() + event.getVCpu());
                 server.setUsedRam(server.getUsedRam() + event.getRam());
+                server.setUsedDisk(server.getUsedDisk() + event.getRootDisk());
 
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {
@@ -86,6 +88,42 @@ public class VirtualMachineListener {
     @Async("taskExecutor")
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void listenVmEvacuation(VmEvacuationEvent event) {
+        VirtualMachine virtualMachine = virtualMachineRepository.findById(event.getId()).get();
+        Server cur = serverRepository.findById(event.getCurServerId()).get();
+        Server des = serverRepository.findById(event.getDesServerId()).get();
+
+        try {
+            VirtualMachineInstanceCreateRequest request = util.copy(event, VirtualMachineInstanceCreateRequest.class);
+            String cephMonitors = "103.179.173.73:6789";
+            request.setCephMonitors(cephMonitors);
+
+            String result = virtualMachineAgent.create(util.copy(des, Node.class), request);
+
+            if (result.contains("STATUS:SUCCESS")) {
+                virtualMachine.setStatus(Status.ACTIVE.getValue());
+
+                serverRepository.releaseUsedResources(cur.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+                serverRepository.commitHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+
+                sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
+            } else {
+                virtualMachine.setStatus(Status.FAILED.getValue());
+                serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+                sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), false);
+            }
+        } catch (Exception e) {
+            virtualMachine.setStatus(Status.FAILED.getValue());
+            serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
+            log.error("Cannot evacuate virtual machine: {} - {}", event.getId(), e.getMessage());
+        } finally {
+            virtualMachineRepository.save(virtualMachine);
+        }
+    }
+
+    @Async("taskExecutor")
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void listenVmMigration(VmMigrationEvent event) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(event.getVmId())
@@ -94,9 +132,49 @@ public class VirtualMachineListener {
         Server cur = serverRepository.findById(event.getCurServerId()).get();
         Server des = serverRepository.findById(event.getDesServerId()).get();
 
-        updateServerUtilization(cur, virtualMachine, false);
-        updateServerUtilization(des, virtualMachine, true);
-        virtualMachineAgent.migrate(util.copy(cur, Node.class), util.copy(des, Node.class), event.getVmId());
+        try {
+            // Perform live migration via virsh migrate (blocking until done)
+            virtualMachineAgent.migrate(
+                    util.copy(cur, Node.class),
+                    util.copy(des, Node.class),
+                    event.getVmId()
+            );
+
+            // Release used resources on the source
+            serverRepository.releaseUsedResources(
+                    cur.getId(),
+                    event.getVcpu(),
+                    Float.valueOf(event.getRam()),
+                    Float.valueOf(event.getRootDisk())
+            );
+
+            // Commit holding → used on the destination
+            serverRepository.commitHoldingResources(
+                    des.getId(),
+                    event.getVcpu(),
+                    Float.valueOf(event.getRam()),
+                    Float.valueOf(event.getRootDisk())
+            );
+
+            virtualMachine.setServerId(des.getId());
+            virtualMachine.setStatus(Status.ACTIVE.getValue());
+            log.info("[Evacuate] VM {} migrated successfully from {} to {}",
+                    event.getVmId(), cur.getName(), des.getName());
+
+        } catch (Exception ex) {
+            // Roll back the pre-allocated holding on the destination to avoid leaks
+            serverRepository.releaseHoldingResources(
+                    des.getId(),
+                    event.getVcpu(),
+                    Float.valueOf(event.getRam()),
+                    Float.valueOf(event.getRootDisk())
+            );
+            virtualMachine.setStatus(Status.MIGRATE_FAILED.getValue());
+            log.error("[Evacuate] Failed to migrate VM {} (id={}): {}",
+                    event.getVmId(), event.getVmId(), ex.getMessage(), ex);
+        } finally {
+            virtualMachineRepository.save(virtualMachine);
+        }
     }
 
     private void updateServerUtilization(Server server, VirtualMachine vm, boolean adding) {
@@ -112,3 +190,4 @@ public class VirtualMachineListener {
         serverRepository.save(server);
     }
 }
+

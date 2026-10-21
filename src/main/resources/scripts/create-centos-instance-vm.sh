@@ -60,23 +60,22 @@ trap 'fail "Unexpected error during VM creation"' ERR
 # Configurable Variables
 # =====================================================
 
-VM_ID=$1
-VM_NAME=$2
-ROOT_PASS=$3
-VM_RAM=$4
+VM_ID=$1;
+VM_NAME=$2;
+ROOT_PASS=$3;
+VM_RAM=$4;
 VM_VCPUS=$5
-BASE_IMAGE=$6
-VM_MAC=$7
-VM_IP=$8
-VM_GATEWAY=${9}
-VM_DNS=${10}
-VM_LIBVIRT_NETWORK=${11}
-VM_DISK_SIZE=${12}
-OS_VARIANT=${13}
-CIDR=${14}
-VM_TEMPLATE=${15}
-SSH_PUBLIC_KEY=${16}
-CEPH_MONITORS=${17}
+VM_MAC=$6;
+VM_IP=$7;
+VM_GATEWAY=${8};
+VM_DNS=${9}
+VM_LIBVIRT_NETWORK=${10};
+VM_DISK_SIZE=${11}
+OS_VARIANT=${12};
+CIDR=${13};
+VM_TEMPLATE=${14};
+SSH_PUBLIC_KEY=${15}
+CEPH_MONITORS=${16}   # e.g. "103.82.20.29:6789" or "h1:6789,h2:6789"
 
 CEPH_SECRET_UUID="022a5761-0954-4cef-b283-7bc194865dad"
 CEPH_POOL="vm-pool"
@@ -102,9 +101,13 @@ if [[ "$VM_TEMPLATE" != *@* ]]; then
     VM_TEMPLATE="${VM_TEMPLATE}@golden"
 fi
 
-echo "Cloning template: ${CEPH_POOL}/${VM_TEMPLATE} → ${CEPH_POOL}/${VM_ID}"
-rbd clone "${CEPH_POOL}/${VM_TEMPLATE}" "${CEPH_POOL}/${VM_ID}"
-rbd resize "${CEPH_POOL}/${VM_ID}" --size "${VM_DISK_SIZE}G"
+if ! rbd info "${CEPH_POOL}/${VM_ID}" >/dev/null 2>&1; then
+    echo "Cloning template: ${CEPH_POOL}/${VM_TEMPLATE} → ${CEPH_POOL}/${VM_ID}"
+    rbd clone "${CEPH_POOL}/${VM_TEMPLATE}" "${CEPH_POOL}/${VM_ID}"
+    rbd resize "${CEPH_POOL}/${VM_ID}" --size "${VM_DISK_SIZE}G"
+else
+    echo "Disk ${CEPH_POOL}/${VM_ID} already exists, skipping clone (Evacuation/Rebuild mode)"
+fi
 
 echo "RBD image ready: ${CEPH_POOL}/${VM_ID} — no kernel mapping needed"
 progress 30 "Disk image ready"
@@ -167,6 +170,7 @@ config:
     subnets:
       - type: static
         address: ${VM_IP}
+        mtu: 1360
         netmask: ${NETMASK}
         gateway: ${VM_GATEWAY}
         dns_nameservers:

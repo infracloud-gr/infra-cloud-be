@@ -4,8 +4,14 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
-import site.viosmash.infra.dto.response.*;
-import site.viosmash.infra.repository.*;
+import site.viosmash.infra.dto.response.ActivityHeatmapResponse;
+import site.viosmash.infra.dto.response.ResourceAllocationResponse;
+import site.viosmash.infra.dto.response.TicketStatisticsResponse;
+import site.viosmash.infra.dto.response.UsageTrendsResponse;
+import site.viosmash.infra.repository.ActivityLogRepository;
+import site.viosmash.infra.repository.ServerRepository;
+import site.viosmash.infra.repository.TicketRepository;
+import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.util.enums.OperatingSystemType;
 
 import java.time.LocalDate;
@@ -23,8 +29,11 @@ import java.util.stream.Collectors;
 public class ReportService {
 
     ServerRepository serverRepository;
+
     VirtualMachineRepository virtualMachineRepository;
+
     TicketRepository ticketRepository;
+
     ActivityLogRepository activityLogRepository;
 
     public ResourceAllocationResponse getResourceAllocation() {

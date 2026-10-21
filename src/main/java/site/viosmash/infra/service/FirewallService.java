@@ -15,7 +15,6 @@ import site.viosmash.infra.repository.FirewallRuleRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Status;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service

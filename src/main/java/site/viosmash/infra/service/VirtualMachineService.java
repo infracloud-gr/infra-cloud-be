@@ -24,8 +24,8 @@ import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmUpdateConfigEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.*;
 import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.*;
 import site.viosmash.infra.util.enums.Module;
 
 import java.io.IOException;
@@ -74,6 +74,7 @@ public class VirtualMachineService {
     RebalanceConfig rebalanceConfig;
 
     @Transactional
+    @LogActivity(action = Action.CREATE, module = Module.VIRTUAL_MACHINE, description = "Tạo máy ảo #{#req.name}")
     public void create(VirtualMachineCreateRequest req) {
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
                 .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
@@ -292,6 +293,7 @@ public class VirtualMachineService {
     }
 
     @Transactional
+    @LogActivity(action = Action.DELETE, module = Module.VIRTUAL_MACHINE, description = "Xóa máy ảo #{#vmId}")
     public void delete(String vmId) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(vmId)
@@ -329,6 +331,7 @@ public class VirtualMachineService {
         return virtualMachineRepository.findAllByKeyword(pageable, keyword, status, userId);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Tắt máy ảo #{#id}")
     public void turnOff(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
@@ -343,6 +346,7 @@ public class VirtualMachineService {
         this.virtualMachineRepository.save(virtualMachine);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Bật máy ảo #{#id}")
     public void turnOn(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(id)
@@ -409,7 +413,7 @@ public class VirtualMachineService {
         if (server.getRamUsagePercent() <= rebalanceConfig.getRamMaxThreshold()
                 && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMaxThreshold()
                 && server.getDiskUsagePercent() <= rebalanceConfig.getDiskMaxThreshold()) {
-            
+
             int updated = serverRepository.allocateHoldingResources(server.getId(), diffCpu, Float.valueOf(diffRam), Float.valueOf(diffCpu));
             if (updated > 0) {
                 context.publishEvent(updateConfigEvent);
@@ -444,7 +448,7 @@ public class VirtualMachineService {
                 Float.valueOf(flavor.getRam()),
                 Float.valueOf(flavor.getRootDisk())
         );
-        
+
         if (updated == 0) {
             virtualMachine.setStatus(Status.ACTIVE.getValue());
             virtualMachineRepository.save(virtualMachine);

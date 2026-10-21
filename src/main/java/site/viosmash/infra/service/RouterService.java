@@ -13,6 +13,7 @@ import site.viosmash.infra.dto.response.PortResponse;
 import site.viosmash.infra.dto.response.RouterResponse;
 import site.viosmash.infra.entity.Router;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.repository.PortRepository;
 import site.viosmash.infra.repository.RouterRepository;
 import site.viosmash.infra.repository.ServerRepository;
@@ -93,14 +94,19 @@ public class RouterService {
     }
 
     public Page<RouterResponse> getList(Pageable pageable, String keyword, Integer type) {
-        String user = null;
+        String userId = null;
         if (keyword == null) {
             keyword = "%%";
         } else {
             keyword = "%" + keyword.toLowerCase() + "%";
         }
 
-        return this.routerRepository.findAllByKeyword(pageable, keyword, type, user);
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
+
+        return this.routerRepository.findAllByKeyword(pageable, keyword, type, userId);
     }
 
     private void deleteRouterInComputeServers(List<String> ovsPeerInterfaces, String routerInstance) {

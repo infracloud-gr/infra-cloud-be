@@ -6,6 +6,8 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
+import java.math.BigDecimal;
+
 @Data
 @Entity
 @Table(name = "flavor")
@@ -20,4 +22,9 @@ public class Flavor extends BaseEntity {
 
     @Column(name = "root_disk")
     private Integer rootDisk;
+
+    @Column(name = "billing_type")
+    int billingType;
+
+    private BigDecimal price = BigDecimal.ZERO;
 }

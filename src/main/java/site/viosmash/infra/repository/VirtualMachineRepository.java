@@ -17,9 +17,10 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     @Query("""
         SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
-            vm.id, vm.code, vm.name, vm.ip, vm.status, vm.createdAt
+            vm.id, vm.code, vm.name, vm.ip, vm.status, vm.createdAt, f.billingType
         )
         FROM VirtualMachine vm
+            JOIN Flavor f ON f.id = vm.flavorId
         WHERE LOWER(vm.name) LIKE :keyword
             AND (:userId IS NULL OR vm.createdUser = :userId)
             AND (:status IS NULL OR vm.status = :status)
@@ -75,6 +76,25 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     """)
     List<VirtualMachineResponse> findAllByKeyword(Integer vmStatus, Integer serverStatus, String serverId);
 
+    @Query("""
+        SELECT new site.viosmash.infra.dto.response.VirtualMachineResponse(
+            vm.id, vm.code, ci.os, vm.name, vm.ram, vm.vcpu, vm.rootDisk, vm.volumeId,
+            vm.subnetId, vm.ip, vm.status, vm.password, vm.createdAt,
+            new site.viosmash.infra.dto.response.ServerResponse(
+                cs.id, cs.ip, cs.privateIp, cs.name, cs.username, cs.password, cs.ram, cs.cpu, cs.rootDisk, cs.usedRam,
+                cs.usedCpu, cs.usedDisk, cs.status,  cs.sshPort, cs.macAddress, cs.privateDomain, cs.publicDomain
+            )
+        )
+        FROM VirtualMachine vm
+          JOIN Server cs ON vm.serverId = cs.id
+          JOIN CloudImage ci ON ci.id = vm.cloudImageId
+          JOIN Subnet s ON s.id = vm.subnetId
+        WHERE (:vmStatus IS NULL OR vm.status IN (:vmStatus))
+            AND (:serverStatus IS NULL OR cs.status = :serverStatus)
+            AND (:serverId IS NULL OR cs.id = :serverId)
+    """)
+    List<VirtualMachineResponse> findAllByKeyword(List<Integer> vmStatus, Integer serverStatus, String serverId);
+
     @Query(value = """
         SELECT
             COUNT(vm.id),
@@ -82,8 +102,9 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             SUM(CASE WHEN vm.status = 0 THEN 1 ELSE 0 END),
             SUM(CASE WHEN vm.status = -2 THEN 1 ELSE 0 END)
         FROM virtual_machine vm
+        WHERE (:userId is null or vm.created_user = :userId)
     """, nativeQuery = true)
-    StatisticCount countVm();
+    StatisticCount countVm(String userId);
 
     @Query(value = """
         SELECT
@@ -91,9 +112,10 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
             COUNT(vm.id), 1
         FROM virtual_machine vm
         WHERE YEAR(vm.created_at) = :year
+            AND (:userId IS NULL OR vm.created_user = :userId)
         GROUP BY month
     """, nativeQuery = true)
-    List<StatisticCount> countByYear(Integer year);
+    List<StatisticCount> countByYear(Integer year, String userId);
 
     Optional<VirtualMachine> findByCode(String code);
 
@@ -125,4 +147,10 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
     @Modifying
     @Query("UPDATE VirtualMachine vm SET vm.status = :status WHERE vm.id = :id")
     void updateStatus(@Param("id") String id, @Param("status") int status);
-}
+
+    List<VirtualMachine> findAllByCreatedUserAndStatus(String createdUser, int status);
+
+    List<VirtualMachine> findAllByCreatedUserAndStatusNot(String createdUser, int status);
+
+    List<VirtualMachine> findAllByServerId(String id);
+}

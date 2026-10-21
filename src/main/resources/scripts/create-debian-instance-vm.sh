@@ -81,6 +81,12 @@ SEED_ISO="/var/lib/libvirt/images/${VM_ID}-seed.iso"
 DOMAIN_XML="/tmp/vm-${VM_ID}.xml"
 
 progress 5 "Initializing VM creation"
+## reset
+if virsh dominfo "${VM_ID}" > /dev/null 2>&1; then
+    virsh destroy "${VM_ID}" > /dev/null 2>&1 || true
+    virsh undefine "${VM_ID}" > /dev/null 2>&1
+fi
+
 
 # =====================================================
 # Create RBD disk image (clone template, no rbd map)

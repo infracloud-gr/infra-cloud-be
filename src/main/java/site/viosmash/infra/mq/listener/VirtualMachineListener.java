@@ -12,11 +12,13 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.agent.VirtualMachineAgent;
 import site.viosmash.infra.dto.request.VirtualMachineInstanceCreateRequest;
+import site.viosmash.infra.entity.Flavor;
 import site.viosmash.infra.entity.Server;
 import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmCreationEvent;
 import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
+import site.viosmash.infra.repository.FlavorRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
 import site.viosmash.infra.service.SseService;
@@ -41,6 +43,10 @@ public class VirtualMachineListener {
     SseService sseService;
 
     Util util;
+
+    FlavorRepository flavorRepository;
+
+    site.viosmash.infra.repository.VmUsageSessionRepository vmUsageSessionRepository;
 
     String VM_LIST_CHANNEL = "/vm-list/%s";
 
@@ -67,17 +73,53 @@ public class VirtualMachineListener {
             if (result.contains("STATUS:SUCCESS")) {
                 virtualMachine.setStatus(Status.ACTIVE.getValue());
 
-                server.setUsedCpu(server.getUsedCpu() + event.getVCpu());
-                server.setUsedRam(server.getUsedRam() + event.getRam());
-                server.setUsedDisk(server.getUsedDisk() + event.getRootDisk());
+                // Commit holding -> used atomically (holding was pre-allocated in VirtualMachineService.create())
+                serverRepository.commitHoldingResources(
+                        server.getId(),
+                        event.getVCpu(),
+                        Float.valueOf(event.getRam()),
+                        Float.valueOf(event.getRootDisk())
+                );
+
+                if (vmUsageSessionRepository.findCurrentRunningSession(virtualMachine.getId()).isEmpty()) {
+                    Flavor flavor = flavorRepository.findById(virtualMachine.getFlavorId()).orElse(null);
+                    java.math.BigDecimal price = flavor != null ? flavor.getPrice() : java.math.BigDecimal.ZERO;
+                    Integer billingType = flavor != null ? flavor.getBillingType() : null;
+
+                    site.viosmash.infra.entity.VmUsageSession session = new site.viosmash.infra.entity.VmUsageSession()
+                            .setVmId(virtualMachine.getId())
+                            .setUserId(virtualMachine.getCreatedUser())
+                            .setServerId(virtualMachine.getServerId())
+                            .setVcpu(virtualMachine.getVcpu())
+                            .setRamGb(virtualMachine.getRam())
+                            .setRootDiskGb(virtualMachine.getRootDisk())
+                            .setPrice(price)
+                            .setBillingType(billingType)
+                            .setStartedAt(java.time.LocalDateTime.now())
+                            .setSessionStatus("RUNNING");
+                    vmUsageSessionRepository.save(session);
+                }
 
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {
+                // Release holding resources — VM creation failed on the agent side.
+                serverRepository.releaseHoldingResources(
+                        server.getId(),
+                        event.getVCpu(),
+                        Float.valueOf(event.getRam()),
+                        Float.valueOf(event.getRootDisk())
+                );
                 virtualMachine.setStatus(Status.FAILED.getValue());
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), false);
             }
-            serverRepository.save(server);
         } catch (Exception e) {
+            // Release holding resources — exception during VM creation.
+            serverRepository.releaseHoldingResources(
+                    server.getId(),
+                    event.getVCpu(),
+                    Float.valueOf(event.getRam()),
+                    Float.valueOf(event.getRootDisk())
+            );
             virtualMachine.setStatus(Status.FAILED.getValue());
             log.error("Cannot create virtual machine: {} - {}", event.getId(), e.getMessage());
         } finally {
@@ -95,7 +137,10 @@ public class VirtualMachineListener {
 
         try {
             VirtualMachineInstanceCreateRequest request = util.copy(event, VirtualMachineInstanceCreateRequest.class);
-            String cephMonitors = "103.179.173.73:6789";
+            String cephMonitors = this.serverRepository.findAllByKeyword(ServerType.STORAGE.getValue(), null, Status.ACTIVE.getValue())
+                    .stream()
+                    .map(storage -> storage.getIp() + ":6789")
+                    .collect(Collectors.joining(","));
             request.setCephMonitors(cephMonitors);
 
             String result = virtualMachineAgent.create(util.copy(des, Node.class), request);
@@ -108,12 +153,14 @@ public class VirtualMachineListener {
 
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), true);
             } else {
-                virtualMachine.setStatus(Status.FAILED.getValue());
+                virtualMachine.setStatus(Status.MIGRATE_FAILED.getValue());
+                virtualMachine.setServerId(cur.getId());
                 serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
                 sseService.sendEvent(String.format(VM_LIST_CHANNEL, virtualMachine.getCreatedUser()), false);
             }
         } catch (Exception e) {
-            virtualMachine.setStatus(Status.FAILED.getValue());
+            virtualMachine.setStatus(Status.MIGRATE_FAILED.getValue());
+            virtualMachine.setServerId(cur.getId());
             serverRepository.releaseHoldingResources(des.getId(), event.getVCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getRootDisk()));
             log.error("Cannot evacuate virtual machine: {} - {}", event.getId(), e.getMessage());
         } finally {
@@ -175,19 +222,6 @@ public class VirtualMachineListener {
         } finally {
             virtualMachineRepository.save(virtualMachine);
         }
-    }
-
-    private void updateServerUtilization(Server server, VirtualMachine vm, boolean adding) {
-        if (adding) {
-            server.setUsedCpu(server.getUsedCpu() + vm.getVcpu());
-            server.setUsedRam(server.getUsedRam() + vm.getRam());
-            server.setUsedDisk(server.getUsedDisk() + vm.getRootDisk());
-        } else {
-            server.setUsedCpu(Math.max(0, server.getUsedCpu() - vm.getVcpu()));
-            server.setUsedRam(Math.max(0, server.getUsedRam() - vm.getRam()));
-            server.setUsedDisk(Math.max(0, server.getUsedDisk() - vm.getRootDisk()));
-        }
-        serverRepository.save(server);
     }
 }
 

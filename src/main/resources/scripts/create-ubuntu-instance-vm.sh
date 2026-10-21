@@ -76,6 +76,11 @@ progress 5 "Initializing VM creation"
 # =====================================================
 # Create RBD disk image (clone + resize, no rbd map)
 # =====================================================
+## reset
+if virsh dominfo "${VM_ID}" > /dev/null 2>&1; then
+    virsh destroy "${VM_ID}" > /dev/null 2>&1 || true
+    virsh undefine "${VM_ID}" > /dev/null 2>&1
+fi
 
 progress 10 "Creating RBD disk image from template"
 

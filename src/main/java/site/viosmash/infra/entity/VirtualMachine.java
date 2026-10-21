@@ -13,6 +13,9 @@ public class VirtualMachine extends BaseEntity {
 
     private String name;
 
+    @Column(name = "flavor_id")
+    private String flavorId;
+
     private Integer ram;
 
     @Column(name = "vcpu")

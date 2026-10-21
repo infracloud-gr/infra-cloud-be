@@ -19,16 +19,20 @@ import site.viosmash.infra.dto.response.ServerResponse;
 import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
+import site.viosmash.infra.exception.ServiceException;
 import site.viosmash.infra.mq.event.VmCreationEvent;
 import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmUpdateConfigEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.aspect.log.LogActivity;
-import site.viosmash.infra.util.enums.*;
 import site.viosmash.infra.util.enums.Module;
+import site.viosmash.infra.util.enums.*;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -46,6 +50,10 @@ public class VirtualMachineService {
     FlavorRepository flavorRepository;
 
     ServerRepository serverRepository;
+
+    UserWalletRepository userWalletRepository;
+
+    VmUsageSessionRepository vmUsageSessionRepository;
 
     SSHKeyRepository sshKeyRepository;
 
@@ -69,6 +77,8 @@ public class VirtualMachineService {
 
     ApplicationContext context;
 
+    PortForwardingRepository portForwardingRepository;
+
     @NonFinal
     @Resource
     RebalanceConfig rebalanceConfig;
@@ -76,6 +86,12 @@ public class VirtualMachineService {
     @Transactional
     @LogActivity(action = Action.CREATE, module = Module.VIRTUAL_MACHINE, description = "Tạo máy ảo #{#req.name}")
     public void create(VirtualMachineCreateRequest req) {
+        String currentUserId = util.getUser().getId();
+        UserWallet wallet = userWalletRepository.findByUserId(currentUserId).orElse(null);
+        if (wallet == null || wallet.getBalance().compareTo(BigDecimal.ZERO) <= 0 || !"ACTIVE".equals(wallet.getWalletStatus())) {
+            throw new IllegalArgumentException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi tạo máy ảo.");
+        }
+
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
                 .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
 
@@ -90,9 +106,22 @@ public class VirtualMachineService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy chủ phù hợp để tạo máy ảo"));
 
+        // Hold resources on the selected server before proceeding.
+        // Prevents double-allocation when concurrent create() requests race to pick the same server.
+        int held = serverRepository.allocateHoldingResources(
+                computeServer.getId(),
+                flavor.getVcpu(),
+                Float.valueOf(flavor.getRam()),
+                Float.valueOf(flavor.getRootDisk())
+        );
+        if (held == 0) {
+            throw new IllegalArgumentException("Không thể giữ tài nguyên trên máy chủ, vui lòng thử lại");
+        }
+
         VirtualMachine virtualMachine = new VirtualMachine()
                 .setName(Arrays.stream(Optional.of(req.getName()).orElse(UUID.randomUUID().toString()).split("\\s+")).collect(Collectors.joining("-")))
                 .setSubnetId(req.getSubnetId())
+                .setFlavorId(flavor.getId())
                 .setRam(flavor.getRam())
                 .setRootDisk(flavor.getRootDisk())
                 .setServerId(computeServer.getId())
@@ -246,7 +275,6 @@ public class VirtualMachineService {
         context.publishEvent(event);
     }
 
-    @Transactional
     public void evacuate(String vmId, String curServerId, String desServerId) {
         VirtualMachine vm = this.virtualMachineRepository.findById(vmId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo"));
@@ -299,6 +327,16 @@ public class VirtualMachineService {
                 .findById(vmId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo với id: " + vmId));
 
+        // Close running billing usage session
+        vmUsageSessionRepository.findCurrentRunningSession(vmId).ifPresent(session -> {
+            LocalDateTime now = LocalDateTime.now();
+            session.setStoppedAt(now)
+                    .setDurationSeconds(Duration.between(session.getStartedAt(), now).getSeconds())
+                    .setSessionStatus("CLOSED");
+            vmUsageSessionRepository.save(session);
+        });
+
+//        portForwardingRepository
         portService.getPortRepository().deleteAllByDeviceIdAndDeviceType(vmId, DeviceType.VM_INSTANCE.getValue());
 
         Server server = serverRepository
@@ -320,7 +358,12 @@ public class VirtualMachineService {
     }
 
     public Page<VirtualMachineResponse> getList(Pageable pageable, String keyword, Integer status) {
+        User user = util.getUser();
         String userId = null;
+
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
+        }
 
         if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
@@ -344,6 +387,9 @@ public class VirtualMachineService {
 
         virtualMachine.setStatus(Status.INACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
+        // NOTE: Billing session giữ nguyên RUNNING khi VM tắt.
+        // VM tồn tại = tính tiền (giống DigitalOcean/Linode).
+        // Session chỉ đóng khi VM bị XÓA.
     }
 
     @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Bật máy ảo #{#id}")
@@ -351,6 +397,12 @@ public class VirtualMachineService {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
+
+        // Check wallet balance before allowing VM turnOn
+        UserWallet wallet = userWalletRepository.findByUserId(virtualMachine.getCreatedUser()).orElse(null);
+        if (wallet == null || wallet.getBalance().compareTo(BigDecimal.ZERO) <= 0 || !"ACTIVE".equals(wallet.getWalletStatus())) {
+            throw new ServiceException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi bật máy ảo.");
+        }
 
         ServerResponse serverResponse = serverRepository
                 .findOneByIdAndStatus(virtualMachine.getServerId(), Status.ACTIVE.getValue())
@@ -360,6 +412,8 @@ public class VirtualMachineService {
 
         virtualMachine.setStatus(Status.ACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
+        // NOTE: Billing session đã RUNNING từ lúc VM được tạo.
+        // Không cần tạo session mới khi bật lại — VM tắt vẫn đang được tính tiền.
     }
 
     public VirtualMachineResponse getById(String vmId) {
@@ -408,13 +462,14 @@ public class VirtualMachineService {
         updateConfigEvent.setDisk(flavor.getRootDisk());
         updateConfigEvent.setVmId(virtualMachine.getId());
         updateConfigEvent.setServerId(server.getId());
+        updateConfigEvent.setFlavorId(flavor.getId());
 
         // In-place update check
         if (server.getRamUsagePercent() <= rebalanceConfig.getRamMaxThreshold()
                 && server.getCpuUsagePercent() <= rebalanceConfig.getCpuMaxThreshold()
                 && server.getDiskUsagePercent() <= rebalanceConfig.getDiskMaxThreshold()) {
 
-            int updated = serverRepository.allocateHoldingResources(server.getId(), diffCpu, Float.valueOf(diffRam), Float.valueOf(diffCpu));
+            int updated = serverRepository.allocateHoldingResources(server.getId(), diffCpu, Float.valueOf(diffRam), Float.valueOf(diffDisk));
             if (updated > 0) {
                 context.publishEvent(updateConfigEvent);
                 return;
@@ -448,7 +503,7 @@ public class VirtualMachineService {
                 Float.valueOf(flavor.getRam()),
                 Float.valueOf(flavor.getRootDisk())
         );
-
+        
         if (updated == 0) {
             virtualMachine.setStatus(Status.ACTIVE.getValue());
             virtualMachineRepository.save(virtualMachine);
@@ -456,6 +511,9 @@ public class VirtualMachineService {
         }
 
         updateConfigEvent.setDesServerId(desServer.getId());
+
+        virtualMachine.setStatus(Status.MIGRATING.getValue());
+        virtualMachineRepository.save(virtualMachine);
         context.publishEvent(updateConfigEvent);
     }
 

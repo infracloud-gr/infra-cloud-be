@@ -10,6 +10,11 @@ import site.viosmash.infra.dto.response.FlavorResponse;
 import site.viosmash.infra.entity.Flavor;
 import site.viosmash.infra.repository.FlavorRepository;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 @Service
 @RequiredArgsConstructor
 public class FlavorService {
@@ -32,7 +37,9 @@ public class FlavorService {
                 .setName(req.getName())
                 .setRam(req.getRam())
                 .setRootDisk(req.getRootDisk())
-                .setVcpu(req.getVcpu());
+                .setVcpu(req.getVcpu())
+                .setBillingType(req.getBillingType())
+                .setPrice(req.getPrice());
         flavor.setStatus(1);
 
         this.flavorRepository.save(flavor);
@@ -54,16 +61,39 @@ public class FlavorService {
             flavor.setRootDisk(req.getRootDisk());
         }
 
+        if (req.getBillingType() != null) {
+            flavor.setBillingType(req.getBillingType());
+        }
+
+        if (req.getPrice() != null) {
+            flavor.setPrice(req.getPrice());
+        }
+
         this.flavorRepository.save(flavor);
     }
 
-    public Page<FlavorResponse> getList(Pageable pageable, String keyword) {
+    public Page<FlavorResponse> getList(Pageable pageable, String keyword, Integer billingType) {
         if (keyword != null) {
             keyword = "%" + keyword + "%";
         } else {
             keyword = "%%";
         }
-        return flavorRepository.findAllByKeyword(pageable, keyword);
+
+        return flavorRepository.findAllByKeyword(pageable, keyword, billingType);
+    }
+
+    public Map<String, List<Flavor>> aggregate() {
+        List<Flavor> flavors = this.flavorRepository.findAll();
+        Map<String, List<Flavor>> mapBillingType = new HashMap<>();
+        for (Flavor flavor : flavors) {
+            String key = flavor.getBillingType() + "";
+            if (!mapBillingType.containsKey(key)) {
+                mapBillingType.put(key, new ArrayList<>());
+            }
+            mapBillingType.get(key).add(flavor);
+        }
+
+        return mapBillingType;
     }
 
     public FlavorResponse getById(String id) {

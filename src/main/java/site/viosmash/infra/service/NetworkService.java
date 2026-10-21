@@ -12,10 +12,12 @@ import site.viosmash.infra.dto.request.NetworkUpdateRequest;
 import site.viosmash.infra.dto.response.NetworkResponse;
 import site.viosmash.infra.entity.Network;
 import site.viosmash.infra.entity.Server;
+import site.viosmash.infra.entity.User;
 import site.viosmash.infra.mq.event.NatEvent;
 import site.viosmash.infra.repository.NetworkRepository;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.ServerType;
 import site.viosmash.infra.util.enums.Status;
 
@@ -76,6 +78,11 @@ public class NetworkService {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";
+        }
+
+        User user = util.getUser();
+        if (user.getRoleType().equals(RoleType.USER.getValue())) {
+            userId = user.getId();
         }
 
         return this.networkRepository.findAllByKeyword(pageable, keyword, userId);

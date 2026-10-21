@@ -98,7 +98,7 @@ public class VirtualMachineAgent {
                         """,
                 instanceName, targetNode.getIp(), instanceName,
                 instanceName, targetNode.getIp());
-
+        log.info("command migrate: {}", command);
         sshService.executeCommand(currentNode, command, 999999999);
     }
 
@@ -111,6 +111,9 @@ public class VirtualMachineAgent {
                 virsh setvcpus %s %d --maximum --config
                 virsh setvcpus %s %d --config
                 rbd resize --pool %s --image %s --size %dG
+                
+                rbd resize --pool %s --image %s --size %dG
+                
                 virsh start %s > /dev/null 2>&1
                 """,
                 instanceName,
@@ -118,6 +121,7 @@ public class VirtualMachineAgent {
                 instanceName, ramMb ,
                 instanceName, vcpu,
                 instanceName, vcpu,
+                Constant.CEPH_VM_POOL, instanceName, disk,
                 Constant.CEPH_VM_POOL, instanceName, disk,
                 instanceName);
         

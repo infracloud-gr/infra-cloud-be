@@ -4,7 +4,7 @@ spring:
       max-file-size: 10MB
       max-request-size: 50MB
   datasource:
-    url: jdbc:mysql://localhost:3306/infracloud?createDatabaseIfNotExist=true
+    url: jdbc:mysql://localhost:3306/infracloud?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -58,6 +58,12 @@ schedule:
 
 app:
   fe-base-url: http://localhost:3000/infra
+  payos:
+    client-id: ${PAYOS_CLIENT_ID:}
+    api-key: ${PAYOS_API_KEY:}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:}
+    return-url: ${PAYOS_RETURN_URL:http://localhost:3000/infra/billing/success}
+    cancel-url: ${PAYOS_CANCEL_URL:http://localhost:3000/infra/billing/cancel}
   cloudflare:
     api-key:
     domain-zone-id: 18ac08cd5b0900478f6789bdfacd34de

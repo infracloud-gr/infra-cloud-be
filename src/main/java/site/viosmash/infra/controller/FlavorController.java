@@ -26,8 +26,9 @@ public class FlavorController {
 
     @GetMapping("/v1")
     public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
-                                                   @RequestParam(required = false) String keyword) {
-        return ResponseEntity.ok(CommonResult.success(flavorService.getList(pageable, keyword)));
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(required = false) Integer billingType) {
+        return ResponseEntity.ok(CommonResult.success(flavorService.getList(pageable, keyword, billingType)));
     }
 
     @PutMapping("/v1/{id}")
@@ -46,5 +47,10 @@ public class FlavorController {
     @GetMapping("/v1/{id}")
     public ResponseEntity<CommonResult<?>> getById(@PathVariable("id") String id) {
         return ResponseEntity.ok(CommonResult.success(flavorService.getById(id)));
+    }
+
+    @GetMapping("/v1/aggregate")
+    public ResponseEntity<CommonResult<?>> getAggregate() {
+        return ResponseEntity.ok(CommonResult.success(flavorService.aggregate()));
     }
 }

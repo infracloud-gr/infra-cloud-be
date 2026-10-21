@@ -30,4 +30,7 @@ public interface VolumeRepository extends JpaRepository<Volume, String>{
             AND (:status IS NULL OR v.status = :status)
     """)
     List<Volume> findAllByKeyword(Integer status, String vmId);
+
+    @Query("SELECT COALESCE(SUM(v.sizeGB), 0) FROM Volume v WHERE v.createdUser = :userId AND v.status != -1")
+    Long sumSizeGbByUser(@org.springframework.data.repository.query.Param("userId") String userId);
 }

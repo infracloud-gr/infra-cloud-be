@@ -23,10 +23,16 @@ public class User extends BaseEntity {
     @Column(name = "full_name")
     private String fullName;
 
+    @Column(name = "phone", length = 20)
+    private String phone;
+
     private String avatar;
 
     @Column(name = "role_type")
     private Integer roleType;
 
     private int status;
+
+    @Column(name = "address", length = 255)
+    private String address;
 }

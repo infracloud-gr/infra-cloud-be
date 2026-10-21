@@ -17,7 +17,6 @@ import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.Status;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service

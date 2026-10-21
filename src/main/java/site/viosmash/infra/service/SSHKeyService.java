@@ -19,7 +19,6 @@ import site.viosmash.infra.util.enums.RoleType;
 
 import java.io.ByteArrayOutputStream;
 
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -63,7 +62,7 @@ public class SSHKeyService {
     }
 
     public Page<SSHKeyResponse> getList(Pageable pageable, String keyword) {
-        if(keyword != null) {
+        if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
         } else {
             keyword = "%%";

@@ -1,4 +1,4 @@
-﻿package site.viosmash.infra.service;
+package site.viosmash.infra.service;
 
 import jakarta.annotation.Resource;
 import lombok.AccessLevel;
@@ -25,9 +25,9 @@ import site.viosmash.infra.mq.event.VmEvacuationEvent;
 import site.viosmash.infra.mq.event.VmUpdateConfigEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.util.Util;
-import site.viosmash.infra.util.enums.*;
 import site.viosmash.infra.util.aspect.log.LogActivity;
 import site.viosmash.infra.util.enums.Module;
+import site.viosmash.infra.util.enums.*;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -84,6 +84,7 @@ public class VirtualMachineService {
     RebalanceConfig rebalanceConfig;
 
     @Transactional
+    @LogActivity(action = Action.CREATE, module = Module.VIRTUAL_MACHINE, description = "Tạo máy ảo #{#req.name}")
     public void create(VirtualMachineCreateRequest req) {
         String currentUserId = util.getUser().getId();
         UserWallet wallet = userWalletRepository.findByUserId(currentUserId).orElse(null);
@@ -320,6 +321,7 @@ public class VirtualMachineService {
     }
 
     @Transactional
+    @LogActivity(action = Action.DELETE, module = Module.VIRTUAL_MACHINE, description = "Xóa máy ảo #{#vmId}")
     public void delete(String vmId) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(vmId)
@@ -372,6 +374,7 @@ public class VirtualMachineService {
         return virtualMachineRepository.findAllByKeyword(pageable, keyword, status, userId);
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Tắt máy ảo #{#id}")
     public void turnOff(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("not found vm with id: " + id));
@@ -389,6 +392,7 @@ public class VirtualMachineService {
         // Session chỉ đóng khi VM bị XÓA.
     }
 
+    @LogActivity(action = Action.UPDATE, module = Module.VIRTUAL_MACHINE, description = "Bật máy ảo #{#id}")
     public void turnOn(String id) {
         VirtualMachine virtualMachine = this.virtualMachineRepository
                 .findById(id)

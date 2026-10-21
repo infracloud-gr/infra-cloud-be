@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import site.viosmash.infra.dto.request.ChangePasswordRequest;
 import site.viosmash.infra.dto.request.ResetPasswordRequest;
+import site.viosmash.infra.dto.request.UpdateProfileRequest;
 import site.viosmash.infra.dto.request.UserCreateRequest;
 import site.viosmash.infra.dto.response.UserResponse;
 import site.viosmash.infra.entity.User;
@@ -16,6 +17,9 @@ import site.viosmash.infra.entity.UserOtp;
 import site.viosmash.infra.repository.UserOtpRepository;
 import site.viosmash.infra.repository.UserRepository;
 import site.viosmash.infra.util.Util;
+import site.viosmash.infra.util.aspect.log.LogActivity;
+import site.viosmash.infra.util.enums.Action;
+import site.viosmash.infra.util.enums.Module;
 import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.Status;
 
@@ -79,9 +83,13 @@ public class UserService {
         return userRepository.findAllByKeyword(pageable, keyword, roleType, status);
     }
 
+    @Transactional
+    @LogActivity(action = Action.UPDATE, module = Module.USER, description = "Đổi mật khẩu tài khoản cá nhân")
     public void changePassword(ChangePasswordRequest req) {
         String userId = util.getUser().getId();
-        User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("not found user id: " + userId));
+        User user = userRepository
+                .findById(util.getUser().getId())
+                .orElseThrow(() -> new IllegalArgumentException("not found user id: " + userId));
 
         if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
             throw new IllegalArgumentException("Mật khẩu cũ không hợp lệ");
@@ -157,8 +165,38 @@ public class UserService {
         userOtpRepository.delete(userOtp);
     }
 
+    public void updateProfile(UpdateProfileRequest req) {
+        User entity = userRepository
+                .findById(util.getUser().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin tài khoản"));
+
+        if (req.getFullName() != null && !req.getFullName().isBlank()) {
+            entity.setFullName(req.getFullName().trim());
+        }
+
+        if (req.getPhone() != null) {
+            entity.setPhone(req.getPhone().trim());
+        }
+
+        if (req.getAvatar() != null) {
+            entity.setAvatar(req.getAvatar().trim());
+        }
+
+        if (req.getAddress() != null) {
+            entity.setAddress(req.getAddress().trim());
+        }
+
+        userRepository.save(entity);
+    }
+
     public UserResponse getCurrentUser() {
-        User user = util.getUser();
-        return new UserResponse(user.getId(), user.getEmail(), user.getFullName(), user.getAvatar(), user.getRoleType(), user.getStatus());
+//        User user = util.getUser();
+//        User entity = userRepository.findById(user.getId()).orElse(user);
+//        return new UserResponse(
+//                entity.getId(), entity.getEmail(), entity.getFullName(), entity.getPhone(),
+//                entity.getAvatar(), entity.getRoleType(), entity.getStatus(),
+//                entity.getAddress()
+//        );
+        return null;
     }
 }

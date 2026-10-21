@@ -6,7 +6,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import site.viosmash.infra.dto.request.FirewallRuleCreateRequest;
 import site.viosmash.infra.dto.request.FirewallRuleUpdateRequest;
-import site.viosmash.infra.dto.request.FirewallUpdateRequest;
 import site.viosmash.infra.dto.response.FirewallRuleResponse;
 import site.viosmash.infra.entity.FirewallRule;
 import site.viosmash.infra.repository.FirewallRuleRepository;

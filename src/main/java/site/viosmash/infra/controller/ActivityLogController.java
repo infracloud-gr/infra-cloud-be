@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 import site.viosmash.infra.dto.response.CommonResult;
 import site.viosmash.infra.service.ActivityLogService;
 
+import java.time.LocalDate;
+
 @RestController
 @RequestMapping("/api/activity-log")
 @RequiredArgsConstructor
@@ -22,11 +24,16 @@ public class ActivityLogController {
     ActivityLogService activityLogService;
 
     @GetMapping("/v1")
-    public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
-                                                   @RequestParam(required = false) String keyword,
-                                                   @RequestParam(required = false) Integer action,
-                                                   @RequestParam(required = false) Integer module,
-                                                   @RequestParam(required = false) Integer status) {
-        return ResponseEntity.ok(CommonResult.success(activityLogService.getList(pageable, keyword, action, module, status)));
+    public ResponseEntity<CommonResult<?>> getList(
+            @PageableDefault() Pageable pageable,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer action,
+            @RequestParam(required = false) Integer module,
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate) {
+        return ResponseEntity.ok(CommonResult.success(
+                activityLogService.getList(pageable, keyword, action, module, status, startDate, endDate)
+        ));
     }
 }

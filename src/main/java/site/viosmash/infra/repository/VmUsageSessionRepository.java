@@ -26,7 +26,7 @@ public interface VmUsageSessionRepository extends JpaRepository<VmUsageSession, 
         @Param("windowEnd") LocalDateTime windowEnd
     );
 
-    @Query("SELECT s FROM VmUsageSession s WHERE s.vmId = :vmId AND s.sessionStatus = 'RUNNING'")
+    @Query("SELECT s FROM VmUsageSession s WHERE s.vmId = :vmId AND s.sessionStatus = 'RUNNING' AND s.isFinal <> True")
     Optional<VmUsageSession> findCurrentRunningSession(@Param("vmId") String vmId);
 
     Optional<VmUsageSession> findFirstByVmIdAndSessionStatusOrderByStartedAtDesc(String vmId, String sessionStatus);

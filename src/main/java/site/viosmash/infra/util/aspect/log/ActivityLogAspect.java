@@ -18,9 +18,7 @@ import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import site.viosmash.infra.entity.ActivityLog;
 import site.viosmash.infra.mq.event.ActivityLogEvent;
-import site.viosmash.infra.repository.ActivityLogRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.Status;
 

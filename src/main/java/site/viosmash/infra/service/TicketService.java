@@ -16,9 +16,6 @@ import site.viosmash.infra.repository.TicketRepository;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.RoleType;
 import site.viosmash.infra.util.enums.TicketStatus;
-import java.util.UUID;
-import java.util.List;
-import java.util.ArrayList;
 
 @Slf4j
 @Service

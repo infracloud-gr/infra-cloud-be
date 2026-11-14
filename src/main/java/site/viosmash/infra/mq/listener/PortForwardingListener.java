@@ -12,14 +12,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import site.viosmash.infra.agent.Node;
 import site.viosmash.infra.dto.request.CloudflareRequest;
-import site.viosmash.infra.dto.response.SubnetResponse;
 import site.viosmash.infra.dto.response.VirtualMachineResponse;
 import site.viosmash.infra.entity.*;
 import site.viosmash.infra.mq.event.PortForwardingEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.CloudflareService;
 import site.viosmash.infra.service.PortForwardingService;
-import site.viosmash.infra.service.PortService;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
 import site.viosmash.infra.util.enums.*;
@@ -96,7 +94,10 @@ public class PortForwardingListener {
                 .orElseThrow(() -> new IllegalArgumentException("not found port forwarding ip"));
         Subnet subnet = subnetRepository.findById(forwadingPort.getSubnetId()).orElseThrow(() -> new IllegalArgumentException("not found subnet id: " + forwadingPort.getSubnetId()));
 
-        Server externalRouter = this.serverRepository.findAllByKeyword(ServerType.ROUTER.getValue(), null, Status.ACTIVE.getValue())
+        Server externalRouter = this.serverRepository.findAllByKeyword(
+                        ServerType.ROUTER.getValue(),
+                        null,
+                        Status.ACTIVE.getValue())
                 .stream()
                 .findAny()
                 .orElseThrow(() -> new IllegalArgumentException("not found external router"));
@@ -151,6 +152,7 @@ public class PortForwardingListener {
 
         portForwarding.setRouterId(router.getId());
         portForwarding.setRouterPortId(forwadingPort.getId());
+        portForwarding.setExternalRouterId(externalRouter.getId());
         if (!portForwarding.getIsHttp()) {
             portForwarding.setPrefixDomain(appDomain);
         }

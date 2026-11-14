@@ -1,5 +1,6 @@
 package site.viosmash.infra.repository;
 
+import org.jetbrains.annotations.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -162,4 +163,25 @@ public interface ServerRepository extends JpaRepository<Server, String> {
                              @Param("diffCpu") Integer diffCpu,
                              @Param("diffRam") Float diffRam,
                              @Param("diffDisk") Float diffDisk);
+
+    @Modifying
+    @Query("""
+        UPDATE Server s
+        SET s.usedCpu = s.usedCpu + :diffCpu,
+            s.usedRam = s.usedRam + :diffRam,
+            s.usedDisk = s.usedDisk + :diffDisk
+        WHERE s.id = :serverId
+    """)
+    int commitUsedResources(@Param("serverId") String serverId,
+                             @Param("diffCpu") Integer diffCpu,
+                             @Param("diffRam") Float diffRam,
+                             @Param("diffDisk") Float diffDisk);
+
+    @Query("""
+        SELECT s
+        FROM Server s
+        WHERE s.id = :id
+            AND s.status IN (:status)        
+    """)
+    Server findByIdAndStatusIn(String id, List<Integer> status);
 }

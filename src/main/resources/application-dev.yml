@@ -65,7 +65,7 @@ app:
     return-url: ${PAYOS_RETURN_URL:http://localhost:3000/infra/billing/success}
     cancel-url: ${PAYOS_CANCEL_URL:http://localhost:3000/infra/billing/cancel}
   cloudflare:
-    api-key:
+    api-key: cfut_ZMQKcpLu4pZ5qpkyU6TJs2WDr9BhWLiJFblFPIeKb3ab6e29
     domain-zone-id: 18ac08cd5b0900478f6789bdfacd34de
     api-url: https://api.cloudflare.com/client/v4/zones/${app.cloudflare.domain-zone-id}
     domain: viosmash.site

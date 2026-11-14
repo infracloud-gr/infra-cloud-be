@@ -1,3 +1,4 @@
+
 #!/bin/bash
 set -e
 
@@ -12,24 +13,24 @@ fi
 WORK_DIR=$(mktemp -d)
 XML_FILE="$WORK_DIR/ovs-libvirt.xml"
 
+trap 'rm -rf "$WORK_DIR"' EXIT
+
 echo "[INFO] Working directory: $WORK_DIR"
 
-# -------------------------------
+# --------------------------------
 # 1. Create OVS bridge if missing
-# -------------------------------
+# --------------------------------
 if ovs-vsctl br-exists "$OVS_NAME"; then
     echo "[INFO] OVS bridge '$OVS_NAME' already exists."
-    exit 0
 else
     echo "[INFO] Creating OVS bridge '$OVS_NAME'..."
     ovs-vsctl add-br "$OVS_NAME"
 fi
 
-
 # -----------------------------------------------
 # 2. Define and start libvirt network if missing
 # -----------------------------------------------
-if virsh net-list --all | grep -q "$OVS_LIBVIRT_NAME"; then
+if virsh net-list --all --name | grep -Fxq "$OVS_LIBVIRT_NAME"; then
     echo "[INFO] Libvirt network '$OVS_LIBVIRT_NAME' already exists."
 else
     echo "[INFO] Creating libvirt network '$OVS_LIBVIRT_NAME'..."
@@ -54,7 +55,8 @@ EOF
 fi
 
 echo ""
-echo "✔ Network '${OVS_LIBVIRT_NAME}' is defined and started using OVS bridge '${OVS_NAME}'."
-echo "✔ Temp directory removed: $WORK_DIR"
+echo "[SUCCESS] OVS bridge: $OVS_NAME"
+echo "[SUCCESS] Libvirt network: $OVS_LIBVIRT_NAME"
+echo ""
 
 rm -rf "$WORK_DIR"

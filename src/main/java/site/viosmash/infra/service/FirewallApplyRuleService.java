@@ -16,9 +16,7 @@ import site.viosmash.infra.util.aspect.log.LogActivity;
 import site.viosmash.infra.util.enums.Module;
 import site.viosmash.infra.util.enums.*;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -47,11 +45,18 @@ public class FirewallApplyRuleService {
 
     private final ServerRepository serverRepository;
 
+    private final PortForwardingRepository portForwardingRepository;
+
     private final Util util;
 
     @Transactional
     @LogActivity(action = Action.UPDATE, module = Module.FIREWALL, description = "Áp dụng bức tường lửa #{#firewallId} cho máy ảo #{#vmId}")
     public void apply(String vmId, String firewallId) {
+        boolean alreadyApplied = firewallApplyRulesRepository.existsByVmId(vmId);
+        if (alreadyApplied) {
+            throw new IllegalArgumentException("Mỗi máy ảo chỉ được gắn vào 1 tường lửa duy nhất, bạn nên cập nhật luật trong tường lửa đã dùng và click refresh đề làm mới");
+        }
+
         refresh(vmId, firewallId);
 
         FirewallApplyRule applyRule = new FirewallApplyRule();
@@ -96,6 +101,10 @@ public class FirewallApplyRuleService {
         for (Server server : servers) {
             sshService.executeCommand(util.copy(server, Node.class), fullCommand);
         }
+
+        // Clean up gateway firewall rules for port forwarding
+        removeRuleForPortForwarding(vm);
+
         firewallApplyRulesRepository.deleteByVmIdAndFirewallId(vmId, firewallId);
         log.info("Removed firewall for VM: {}, chain: {}, ipset: {}", vmId, vmChain, ipsetName);
     }
@@ -182,11 +191,6 @@ public class FirewallApplyRuleService {
             return;
         }
 
-        boolean alreadyApplied = firewallApplyRulesRepository.existsByVmId(vmId);
-        if (alreadyApplied) {
-            throw new IllegalArgumentException("Mỗi máy ảo chỉ được gắn vào 1 tường lửa duy nhất, bạn nên cập nhật luật trong tường lửa đã dùng và click refresh đề làm mới");
-        }
-
         List<FirewallRule> allFirewallRules = new ArrayList<>();
         allFirewallRules.addAll(firewallRuleRepository.findAllByFirewallId(firewallId));
         allFirewallRules.sort(Comparator.comparingInt(r -> r.getPriority() != null ? r.getPriority() : Integer.MAX_VALUE));
@@ -234,6 +238,185 @@ public class FirewallApplyRuleService {
             sshService.executeCommand(util.copy(server, Node.class), fullCommand);
         }
 
+        // check if firewall rule has restricted port forwarding
+        checkRuleForPortForwarding(vm, allFirewallRules);
+
         log.info("Applied firewall for VM: {}, chain: {}, ipset: {}, rules: {}", vmId, vmChain, ipsetName, allFirewallRules.size());
+    }
+
+    private void checkRuleForPortForwarding(VirtualMachineResponse vm, List<FirewallRule> rules) {
+        List<PortForwarding> portForwardings = this.portForwardingRepository.findAllByKeyword(vm.getId());
+        if (portForwardings.isEmpty()) {
+            return;
+        }
+
+        String computeServerIp = vm.getComputeServer().getIp();
+
+        String vmCode = vm.getId().replace("-", "").substring(0, 16);
+        String vmChain = "FW_" + vmCode;
+
+        // Group port forwardings by external router ID
+        Map<String, List<PortForwarding>> routerMap = portForwardings.stream()
+                .filter(p -> p.getExternalRouterId() != null)
+                .collect(Collectors.groupingBy(PortForwarding::getExternalRouterId));
+
+        for (Map.Entry<String, List<PortForwarding>> entry : routerMap.entrySet()) {
+            String externalRouterId = entry.getKey();
+            List<PortForwarding> pfs = entry.getValue();
+
+            Server server = this.serverRepository.findByIdAndStatusIn(
+                    externalRouterId,
+                    List.of(Status.ACTIVE.getValue(), Status.MAINTAIN.getValue())
+            );
+
+            if (server == null) {
+                log.warn("External router {} not found or inactive for VM: {}", externalRouterId, vm.getId());
+                continue;
+            }
+
+            List<String> commands = new ArrayList<>();
+
+            // 1. Create and flush VM chain on the gateway
+            commands.add("iptables -N " + vmChain + " 2>/dev/null || true");
+            commands.add("iptables -F " + vmChain);
+
+            // 2. Configure jump and rules for each port forwarding
+            for (PortForwarding pf : pfs) {
+                int serverPort = pf.getServerPort();
+
+                // Delete default unconditional ACCEPT rule added by PortForwardingListener
+                commands.add("iptables -D FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT 2>/dev/null || true");
+
+                // Ensure jump rule from FORWARD to vmChain exists
+                commands.add("iptables -C FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j " + vmChain + " 2>/dev/null || "
+                        + "iptables -I FORWARD 2 -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j " + vmChain + " 2>/dev/null || "
+                        + "iptables -A FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j " + vmChain);
+
+                // Collect rules matching this port forwarding
+                List<FirewallRule> matchedRules = rules.stream()
+                        .filter(rule -> matchesPortForwarding(rule, pf))
+                        .toList();
+
+                if (matchedRules.isEmpty()) {
+                    // No specific firewall rule for this port forwarding -> retain default access
+                    commands.add("iptables -A " + vmChain + " -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT");
+                } else {
+                    boolean hasAccept = false;
+                    boolean hasDrop = false;
+
+                    for (FirewallRule rule : matchedRules) {
+                        commands.add(buildGatewayChainRule(rule, vmChain, computeServerIp, serverPort));
+                        if ("ACCEPT".equalsIgnoreCase(rule.getAction())) {
+                            hasAccept = true;
+                        } else {
+                            hasDrop = true;
+                        }
+                    }
+
+                    // If user only configured ACCEPT rules (whitelist), drop unmatched traffic for this port
+                    if (hasAccept && !hasDrop) {
+                        commands.add("iptables -A " + vmChain + " -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j DROP");
+                    } else if (hasDrop && !hasAccept) {
+                        // If user only configured DROP rules (blacklist), accept unmatched traffic for this port
+                        commands.add("iptables -A " + vmChain + " -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT");
+                    }
+                }
+            }
+
+            commands.add("iptables -A " + vmChain + " -j RETURN");
+
+            String finals = String.join("; ", commands);
+            log.info("Applying gateway firewall rules on router {}: {}", server.getIp(), finals);
+            sshService.executeCommand(util.copy(server, Node.class), finals);
+        }
+    }
+
+    private void removeRuleForPortForwarding(VirtualMachineResponse vm) {
+        List<PortForwarding> portForwardings = this.portForwardingRepository.findAllByKeyword(vm.getId());
+        if (portForwardings.isEmpty()) {
+            return;
+        }
+
+        String computeServerIp = vm.getComputeServer().getIp();
+
+        String vmCode = vm.getId().replace("-", "").substring(0, 16);
+        String vmChain = "FW_" + vmCode;
+
+        Map<String, List<PortForwarding>> routerMap = portForwardings.stream()
+                .filter(p -> p.getExternalRouterId() != null)
+                .collect(Collectors.groupingBy(PortForwarding::getExternalRouterId));
+
+        for (Map.Entry<String, List<PortForwarding>> entry : routerMap.entrySet()) {
+            Server server = this.serverRepository.findByIdAndStatusIn(
+                    entry.getKey(),
+                    List.of(Status.ACTIVE.getValue(), Status.MAINTAIN.getValue())
+            );
+            if (server == null) continue;
+
+            List<String> commands = new ArrayList<>();
+            for (PortForwarding pf : entry.getValue()) {
+                int serverPort = pf.getServerPort();
+                commands.add("iptables -D FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j " + vmChain + " 2>/dev/null || true");
+                commands.add("iptables -C FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT 2>/dev/null || "
+                        + "iptables -A FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT");
+            }
+            commands.add("iptables -F " + vmChain + " 2>/dev/null || true");
+            commands.add("iptables -X " + vmChain + " 2>/dev/null || true");
+
+            String finals = String.join("; ", commands);
+            sshService.executeCommand(util.copy(server, Node.class), finals);
+            log.info("Removed gateway firewall rules for VM: {}, chain: {} on router: {}", vm.getId(), vmChain, server.getIp());
+        }
+    }
+
+    private boolean matchesPortForwarding(FirewallRule rule, PortForwarding pf) {
+        if (rule.getProtocol() != null && rule.getProtocol() != ProtocolType.TCP.getValue()) {
+            return false;
+        }
+
+        String portRange = rule.getPortRange();
+        if (portRange == null || portRange.trim().isEmpty() || portRange.trim().equalsIgnoreCase("all")) {
+            return true;
+        }
+
+        String pr = portRange.trim();
+        int vmPort = pf.getVmPort();
+
+        if (pr.contains("-")) {
+            String[] parts = pr.split("-");
+            try {
+                int start = Integer.parseInt(parts[0].trim());
+                int end = Integer.parseInt(parts[1].trim());
+                return vmPort >= start && vmPort <= end;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+
+        try {
+            int port = Integer.parseInt(pr);
+            return vmPort == port;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private String buildGatewayChainRule(FirewallRule rule, String vmChain, String computeServerIp, int serverPort) {
+        StringBuilder ruleSpec = new StringBuilder();
+        ruleSpec.append("-p tcp ");
+
+        if (rule.getSourceIp() != null && !rule.getSourceIp().trim().isEmpty()) {
+            ruleSpec.append("-s ").append(rule.getSourceIp().trim()).append(" ");
+        }
+
+        ruleSpec.append("-d ").append(computeServerIp).append(" ");
+        ruleSpec.append("--dport ").append(serverPort).append(" ");
+
+        String action = (rule.getAction() != null && !rule.getAction().trim().isEmpty())
+                ? rule.getAction().trim().toUpperCase()
+                : "ACCEPT";
+
+        ruleSpec.append("-j ").append(action);
+        return "iptables -A " + vmChain + " " + ruleSpec.toString().trim();
     }
 }

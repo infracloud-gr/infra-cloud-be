@@ -20,6 +20,7 @@ import site.viosmash.infra.entity.VirtualMachine;
 import site.viosmash.infra.mq.event.VmMigrationEvent;
 import site.viosmash.infra.repository.ServerRepository;
 import site.viosmash.infra.repository.VirtualMachineRepository;
+import site.viosmash.infra.service.ServerService;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.service.VirtualMachineService;
 import site.viosmash.infra.util.Util;
@@ -47,6 +48,8 @@ public class ServerSchedule {
     @NonFinal
     @Resource
     RebalanceConfig rebalanceConfig;
+
+    ServerService serverService;
 
     Util util;
 
@@ -96,6 +99,10 @@ public class ServerSchedule {
                 int status = sshService.isServerAlive(util.copy(server, Node.class), 1500);
                 if (server.getStatus() != status) {
                     serverRepository.updateStatus(server.getId(), status);
+                }
+
+                if (server.getStatus() != Status.ACTIVE.getValue() && status == Status.ACTIVE.getValue()) {
+                    serverService.refresh();
                 }
             }
         }
@@ -308,63 +315,44 @@ public class ServerSchedule {
         }
     }
 
-//    @Scheduled(fixedRate = 60000)
-//    public void clean() {
-//        List<Server> servers = serverRepository.findAllByKeyword(
-//                ServerType.COMPUTE.getValue(),
-//                null,
-//                Status.ACTIVE.getValue()
-//        );
-//
-//        for (Server server : servers) {
-//            try {
-//                // Get VM names from the compute server
-//                List<String> instanceIds = getInstanceIds(server);
-//
-//                List<String> vms = virtualMachineRepository
-//                        .findAllByServerId(server.getId())
-//                        .stream().map(v -> v.getId())
-//                        .toList();
-//
-//                // VM exists in DB but no longer exists on the compute server
-//                String command = instanceIds.stream()
-//                        .filter(id -> !vms.contains(id))
-//                        .map(vmId -> {
-//                            return String.format(
-//                                    "virsh destroy %s > /dev/null 2>&1 || true; virsh undefine %s > /dev/null 2>&1;",
-//                                    vmId,
-//                                    vmId
-//                            );
-//                        })
-//                        .collect(Collectors.joining("\n"));
-//
-//                if (!command.isEmpty()) {
-//                    sshService.executeCommand(util.copy(server, Node.class), command);
-//                }
-//            } catch (Exception e) {
-//                log.error(
-//                        "Failed to clean VMs for compute server {}",
-//                        server.getId(),
-//                        e
-//                );
-//            }
-//        }
-//    }
+    @Scheduled(fixedRate = 60000)
+    @Transactional
+    public void clean() {
+        List<Server> servers = serverRepository.findAllByKeyword(
+                ServerType.COMPUTE.getValue(),
+                null,
+                Status.ACTIVE.getValue()
+        );
 
-    private List<String> getInstanceIds(Server server) {
-        String command = "virsh list --all --name";
+        for (Server server : servers) {
+            try {
 
-        String output = sshService.executeCommand(util.copy(server, Node.class), command);
+                List<VirtualMachine> vms = virtualMachineRepository.findAllByPrevServerId(server.getId());
+                if (CollectionUtils.isEmpty(vms)) continue;
 
-        if (output == null || output.isBlank()) {
-            return new ArrayList<>();
+                // VM exists in DB but no longer exists on the compute server
+                String command = vms.stream()
+                        .map(vm -> {
+                            return String.format(
+                                    "virsh destroy %s > /dev/null 2>&1 || true; virsh undefine %s > /dev/null 2>&1;",
+                                    vm.getId(),
+                                    vm.getId()
+                            );
+                        })
+                        .collect(Collectors.joining("\n"));
+
+                if (!command.isEmpty()) {
+                    sshService.executeCommand(util.copy(server, Node.class), command);
+                }
+
+                virtualMachineRepository.updatePrevServerId(vms.stream().map(v -> v.getId()).toList(), null);
+            } catch (Exception e) {
+                log.error(
+                        "Failed to clean VMs for compute server {}",
+                        server.getId(),
+                        e
+                );
+            }
         }
-
-        return output.lines()
-                .map(String::trim)
-                .filter(line -> !line.isEmpty())
-                .toList();
     }
-
-
 }

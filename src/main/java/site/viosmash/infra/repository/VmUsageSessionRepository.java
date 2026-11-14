@@ -5,7 +5,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import site.viosmash.infra.entity.VmUsageSession;
-import site.viosmash.infra.mq.listener.VmUpdateConfigListener;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,16 +13,16 @@ import java.util.Optional;
 public interface VmUsageSessionRepository extends JpaRepository<VmUsageSession, String> {
 
     @Query("""
-        SELECT s FROM VmUsageSession s
-        WHERE s.userId = :userId
-          AND s.startedAt < :windowEnd
-          AND (s.stoppedAt IS NULL OR s.stoppedAt > :windowStart)
-          AND s.isLastCharge <> True
-    """)
+                SELECT s FROM VmUsageSession s
+                WHERE s.userId = :userId
+                  AND s.startedAt < :windowEnd
+                  AND (s.stoppedAt IS NULL OR s.stoppedAt > :windowStart)
+                  AND s.isLastCharge <> True
+            """)
     List<VmUsageSession> findOverlappingSessions(
-        @Param("userId") String userId,
-        @Param("windowStart") LocalDateTime windowStart,
-        @Param("windowEnd") LocalDateTime windowEnd
+            @Param("userId") String userId,
+            @Param("windowStart") LocalDateTime windowStart,
+            @Param("windowEnd") LocalDateTime windowEnd
     );
 
     @Query("SELECT s FROM VmUsageSession s WHERE s.vmId = :vmId AND s.sessionStatus = 'RUNNING' AND s.isFinal <> True")
@@ -37,10 +36,9 @@ public interface VmUsageSessionRepository extends JpaRepository<VmUsageSession, 
 
     @Modifying
     @Query(value = """
-        update
-            set is_final = TRUE
-        from vm_usage_session
-        WHERE vm_id = :vmId and is_final = FALSE
+        UPDATE vm_usage_session
+        SET is_final = TRUE
+        WHERE vm_id = :vmId AND is_final = FALSE
     """, nativeQuery = true)
-    int updateVmUsageSessionStatus(String vmId);
+    int updateVmUsageSessionStatus(@Param("vmId") String vmId);
 }

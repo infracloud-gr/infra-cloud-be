@@ -32,6 +32,14 @@ public interface PortForwardingRepository extends JpaRepository<PortForwarding, 
     """)
     Page<PortForwarding> findAllByKeyword(Pageable pageable, String vmId);
 
+    @Query("""
+        SELECT p
+        FROM PortForwarding p
+        WHERE p.vmId = :vmId
+            AND p.status <> -3
+    """)
+    List<PortForwarding> findAllByKeyword(String vmId);
+
     @Modifying
     void deleteAllByVmId(String vmId);
 }

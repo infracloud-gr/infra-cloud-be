@@ -1,5 +1,6 @@
 package site.viosmash.infra.repository;
 
+import jakarta.persistence.Column;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -152,5 +153,14 @@ public interface VirtualMachineRepository extends JpaRepository<VirtualMachine, 
 
     List<VirtualMachine> findAllByCreatedUserAndStatusNot(String createdUser, int status);
 
-    List<VirtualMachine> findAllByServerId(String id);
+    List<VirtualMachine> findAllByPrevServerId(String id);
+
+    @Modifying
+    @Query("""
+        UPDATE VirtualMachine vm
+        SET
+            vm.prevServerId = :prevServerId
+        WHERE vm.id IN (:vmIds)
+    """)
+    int updatePrevServerId(List<String> vmIds, String prevServerId);
 }

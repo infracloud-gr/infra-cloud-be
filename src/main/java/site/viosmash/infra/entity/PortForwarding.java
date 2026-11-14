@@ -35,4 +35,7 @@ public class PortForwarding extends BaseEntity {
 
     @Column(name = "prefix_domain")
     private String prefixDomain;
+
+    @Column(name = "external_router_id")
+    private String externalRouterId;
 }

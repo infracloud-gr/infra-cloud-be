@@ -280,6 +280,7 @@ public class VirtualMachineService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo"));
 
         vm.setServerId(desServerId);
+        vm.setPrevServerId(curServerId);
 
         Port port = portService.getPortRepository().findById(vm.getPortId()).orElse(null);
         if (port == null) {
@@ -432,7 +433,6 @@ public class VirtualMachineService {
                 .findById(request.getId())
                 .filter(r -> r.getStatus() == Status.ACTIVE.getValue())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy máy ảo" + request.getId()));
-        virtualMachine.setStatus(Status.UPDATING_CONFIG.getValue());
 
         if (virtualMachine.getRam().equals(flavor.getRam())
                 && virtualMachine.getVcpu().equals(flavor.getVcpu())
@@ -491,8 +491,6 @@ public class VirtualMachineService {
         );
 
         if (targetServers.isEmpty()) {
-            virtualMachine.setStatus(Status.ACTIVE.getValue());
-            virtualMachineRepository.save(virtualMachine);
             throw new IllegalArgumentException("Không tìm thấy máy chủ ảo hóa trong pool server đủ tài nguyên để migrate");
         }
 
@@ -505,8 +503,6 @@ public class VirtualMachineService {
         );
         
         if (updated == 0) {
-            virtualMachine.setStatus(Status.ACTIVE.getValue());
-            virtualMachineRepository.save(virtualMachine);
             throw new IllegalArgumentException("Lỗi xung đột dữ liệu: Không thể cấp phát tài nguyên trên máy chủ đích");
         }
 

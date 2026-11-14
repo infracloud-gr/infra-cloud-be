@@ -93,6 +93,7 @@ public class VmUpdateConfigListener {
         } catch (Exception e) {
             log.error("Error updating config for VM {}: {}", event.getVmId(), e.getMessage(), e);
             if (event.getDesServerId() != null && !event.getDesServerId().isEmpty()) {
+                serverRepository.commitUsedResources(event.getServerId(),event.getOldCpu(), Float.valueOf(event.getOldRam()), Float.valueOf(event.getOldDisk()));
                 serverRepository.releaseHoldingResources(event.getDesServerId(), event.getCpu(), Float.valueOf(event.getRam()), Float.valueOf(event.getDisk()));
             } else {
                 serverRepository.releaseHoldingResources(
@@ -130,6 +131,7 @@ public class VmUpdateConfigListener {
         virtualMachine.setRam(event.getRam());
         virtualMachine.setRootDisk(event.getDisk());
         virtualMachine.setServerId(server.getId());
+        virtualMachine.setFlavorId(event.getFlavorId());
         virtualMachine.setStatus(Status.ACTIVE.getValue());
         this.virtualMachineRepository.save(virtualMachine);
     }

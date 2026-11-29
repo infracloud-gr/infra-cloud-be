@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
+import java.time.LocalDate;
+
 @Data
 @Table(name = "user")
 @Entity
@@ -35,4 +37,19 @@ public class User extends BaseEntity {
 
     @Column(name = "address", length = 255)
     private String address;
+
+    @Column(name = "bio", length = 500)
+    private String bio;
+
+    @Column(name = "department", length = 150)
+    private String department;
+
+    @Column(name = "position", length = 150)
+    private String position;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;
+
+    @Column(name = "gender", length = 20)
+    private String gender;
 }

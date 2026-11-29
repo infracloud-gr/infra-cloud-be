@@ -29,9 +29,8 @@ public class FirewallController {
 
     @GetMapping("/v1")
     public ResponseEntity<CommonResult<?>> getList(@PageableDefault() Pageable pageable,
-                                                   @RequestParam(required = false) String keyword,
-                                                   @RequestParam(required = false) Integer isApply) {
-        return ResponseEntity.ok(CommonResult.success(firewallService.getList(pageable, keyword, isApply)));
+                                                   @RequestParam(required = false) String keyword) {
+        return ResponseEntity.ok(CommonResult.success(firewallService.getList(pageable, keyword)));
     }
 
     @PutMapping("/v1/{id}")
@@ -68,10 +67,10 @@ public class FirewallController {
     }
 
     @GetMapping("/v1/attach/refresh")
-    public CommonResult<CommonResult<?>> refresh(@RequestParam("vmId") String vmId,
-                                                 @RequestParam("firewallId") String firewallId) {
-        firewallApplyRuleService.refresh(vmId, firewallId);
-        return CommonResult.success(CommonResult.success(null));
+    public CommonResult<?> refresh(@RequestParam("vmId") String vmId,
+                                   @RequestParam("firewallId") String firewallId) {
+        firewallApplyRuleService.refreshManual(vmId, firewallId);
+        return CommonResult.success(true);
     }
 
     @GetMapping("/v1/apply")

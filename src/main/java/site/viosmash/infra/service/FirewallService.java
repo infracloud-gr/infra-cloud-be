@@ -57,7 +57,7 @@ public class FirewallService {
         this.firewallRuleRepository.deleteAllByFirewallId(firewallId);
     }
 
-    public Page<FirewallResponse> getList(Pageable pageable, String keyword, Integer isApply) {
+    public Page<FirewallResponse> getList(Pageable pageable, String keyword) {
         String userId = null;
         if (keyword != null) {
             keyword = "%" + keyword.toLowerCase() + "%";
@@ -70,7 +70,7 @@ public class FirewallService {
             userId = user.getId();
         }
 
-        return firewallRepository.findAllByKeyword(pageable, keyword, userId, isApply);
+        return firewallRepository.findAllByKeyword(pageable, keyword, userId);
     }
 
     public FirewallResponse getById(String firewallId) {

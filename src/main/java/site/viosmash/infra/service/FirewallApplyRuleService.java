@@ -25,6 +25,8 @@ import java.util.stream.Collectors;
 public class FirewallApplyRuleService {
 
     private static final String CLOUD_FW_CHAIN = "CLOUD_FW";
+    private static final String NGINX_FIREWALL_DIR = "/etc/nginx/firewall";
+    private static final String NGINX_CONF_DIR = "/etc/nginx/conf.d";
 
     @Getter
     private final FirewallApplyRuleRepository firewallApplyRulesRepository;
@@ -164,6 +166,10 @@ public class FirewallApplyRuleService {
                 + " -j " + rule.getAction();
     }
 
+    public void refreshManual(String vmId, String firewallId) {
+        refresh(vmId, firewallId);
+    }
+
     public void refresh(String vmId, String firewallId) {
         VirtualMachineResponse vm = virtualMachineRepository
                 .findOneById(vmId)
@@ -244,6 +250,21 @@ public class FirewallApplyRuleService {
         log.info("Applied firewall for VM: {}, chain: {}, ipset: {}, rules: {}", vmId, vmChain, ipsetName, allFirewallRules.size());
     }
 
+    public void syncGatewayRulesForVm(VirtualMachineResponse vm) {
+        List<FirewallApplyRuleResponse> appliedFirewalls = firewallApplyRulesRepository.findAllByVmId(vm.getId());
+        if (appliedFirewalls.isEmpty()) {
+            return;
+        }
+
+        List<FirewallRule> allFirewallRules = new ArrayList<>();
+        for (FirewallApplyRuleResponse fw : appliedFirewalls) {
+            allFirewallRules.addAll(firewallRuleRepository.findAllByFirewallId(fw.getId()));
+        }
+        allFirewallRules.sort(Comparator.comparingInt(r -> r.getPriority() != null ? r.getPriority() : Integer.MAX_VALUE));
+
+        checkRuleForPortForwarding(vm, allFirewallRules);
+    }
+
     private void checkRuleForPortForwarding(VirtualMachineResponse vm, List<FirewallRule> rules) {
         List<PortForwarding> portForwardings = this.portForwardingRepository.findAllByKeyword(vm.getId());
         if (portForwardings.isEmpty()) {
@@ -275,6 +296,7 @@ public class FirewallApplyRuleService {
             }
 
             List<String> commands = new ArrayList<>();
+            boolean hasHttpPortForwarding = false;
 
             // 1. Create and flush VM chain on the gateway
             commands.add("iptables -N " + vmChain + " 2>/dev/null || true");
@@ -321,9 +343,21 @@ public class FirewallApplyRuleService {
                         commands.add("iptables -A " + vmChain + " -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT");
                     }
                 }
+
+                // 3. Enforce per-domain firewall rules in Nginx for HTTP/HTTPS port forwarding
+                if (Boolean.TRUE.equals(pf.getIsHttp())
+                        && pf.getPrefixDomain() != null
+                        && !pf.getPrefixDomain().isBlank()) {
+                    hasHttpPortForwarding = true;
+                    commands.addAll(buildNginxFirewallCommands(pf.getPrefixDomain().trim(), matchedRules));
+                }
             }
 
             commands.add("iptables -A " + vmChain + " -j RETURN");
+
+            if (hasHttpPortForwarding) {
+                commands.add("nginx -t && nginx -s reload");
+            }
 
             String finals = String.join("; ", commands);
             log.info("Applying gateway firewall rules on router {}: {}", server.getIp(), finals);
@@ -354,19 +388,97 @@ public class FirewallApplyRuleService {
             if (server == null) continue;
 
             List<String> commands = new ArrayList<>();
+            boolean hasHttpPortForwarding = false;
+
             for (PortForwarding pf : entry.getValue()) {
                 int serverPort = pf.getServerPort();
                 commands.add("iptables -D FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j " + vmChain + " 2>/dev/null || true");
                 commands.add("iptables -C FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT 2>/dev/null || "
                         + "iptables -A FORWARD -p tcp -d " + computeServerIp + " --dport " + serverPort + " -j ACCEPT");
+
+                if (Boolean.TRUE.equals(pf.getIsHttp())
+                        && pf.getPrefixDomain() != null
+                        && !pf.getPrefixDomain().isBlank()) {
+                    hasHttpPortForwarding = true;
+                    String fwFile = NGINX_FIREWALL_DIR + "/" + pf.getPrefixDomain().trim() + ".conf";
+                    commands.add("mkdir -p " + NGINX_FIREWALL_DIR + " && : > " + fwFile);
+                }
             }
             commands.add("iptables -F " + vmChain + " 2>/dev/null || true");
             commands.add("iptables -X " + vmChain + " 2>/dev/null || true");
+
+            if (hasHttpPortForwarding) {
+                commands.add("nginx -t && nginx -s reload");
+            }
 
             String finals = String.join("; ", commands);
             sshService.executeCommand(util.copy(server, Node.class), finals);
             log.info("Removed gateway firewall rules for VM: {}, chain: {} on router: {}", vm.getId(), vmChain, server.getIp());
         }
+    }
+
+    private List<String> buildNginxFirewallCommands(String prefixDomain, List<FirewallRule> matchedRules) {
+        List<String> cmds = new ArrayList<>();
+        String fwFile = NGINX_FIREWALL_DIR + "/" + prefixDomain + ".conf";
+        String domainConf = NGINX_CONF_DIR + "/" + prefixDomain + ".conf";
+
+        cmds.add("mkdir -p " + NGINX_FIREWALL_DIR);
+
+        // Ensure existing domain nginx configs also include the per-domain firewall file
+        cmds.add("if [ -f " + domainConf + " ] && ! grep -q '" + fwFile + "' " + domainConf + "; then "
+                + "sed -i '/location \\//i \\    include " + fwFile.replace("/", "\\/") + ";' " + domainConf
+                + "; fi");
+
+        if (matchedRules.isEmpty()) {
+            cmds.add(": > " + fwFile);
+            return cmds;
+        }
+
+        List<String> directives = new ArrayList<>();
+        boolean hasAccept = false;
+        boolean hasDrop = false;
+
+        for (FirewallRule rule : matchedRules) {
+            boolean isAccept = "ACCEPT".equalsIgnoreCase(rule.getAction());
+            String directive = isAccept ? "allow" : "deny";
+            String source = normalizeNginxSource(rule.getSourceIp());
+            directives.add(directive + " " + source + ";");
+
+            if (isAccept) {
+                hasAccept = true;
+            } else {
+                hasDrop = true;
+            }
+        }
+
+        if (hasAccept && !hasDrop) {
+            directives.add("deny all;");
+        } else if (hasDrop && !hasAccept) {
+            directives.add("allow all;");
+        }
+
+        String printfArgs = directives.stream()
+                .map(d -> "'" + d + "'")
+                .collect(Collectors.joining(" "));
+
+        cmds.add("printf '%s\\n' " + printfArgs + " > " + fwFile);
+        return cmds;
+    }
+
+    private String normalizeNginxSource(String sourceIp) {
+        if (sourceIp == null || sourceIp.trim().isEmpty()) {
+            return "all";
+        }
+        String trimmed = sourceIp.trim();
+        if (trimmed.equals("0.0.0.0/0")
+                || trimmed.equals("::/0")
+                || trimmed.equalsIgnoreCase("any")
+                || trimmed.equalsIgnoreCase("all")) {
+            return "all";
+        }
+        // Sanitize to valid IP/CIDR characters only
+        String sanitized = trimmed.replaceAll("[^0-9a-fA-F.:/]", "");
+        return sanitized.isEmpty() ? "all" : sanitized;
     }
 
     private boolean matchesPortForwarding(FirewallRule rule, PortForwarding pf) {
@@ -380,14 +492,24 @@ public class FirewallApplyRuleService {
         }
 
         String pr = portRange.trim();
-        int vmPort = pf.getVmPort();
+        if (portMatchesRange(pf.getVmPort(), pr)) {
+            return true;
+        }
 
+        if (Boolean.TRUE.equals(pf.getIsHttp())) {
+            return portMatchesRange(80, pr) || portMatchesRange(443, pr);
+        }
+
+        return false;
+    }
+
+    private boolean portMatchesRange(int targetPort, String pr) {
         if (pr.contains("-")) {
             String[] parts = pr.split("-");
             try {
                 int start = Integer.parseInt(parts[0].trim());
                 int end = Integer.parseInt(parts[1].trim());
-                return vmPort >= start && vmPort <= end;
+                return targetPort >= start && targetPort <= end;
             } catch (NumberFormatException e) {
                 return false;
             }
@@ -395,7 +517,7 @@ public class FirewallApplyRuleService {
 
         try {
             int port = Integer.parseInt(pr);
-            return vmPort == port;
+            return targetPort == port;
         } catch (NumberFormatException e) {
             return false;
         }

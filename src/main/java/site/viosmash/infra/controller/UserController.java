@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import site.viosmash.infra.dto.request.ChangePasswordRequest;
 import site.viosmash.infra.dto.request.ResetPasswordRequest;
 import site.viosmash.infra.dto.request.UpdateProfileRequest;
@@ -37,8 +38,12 @@ public class UserController {
 
     @PutMapping("/v1/profile")
     public ResponseEntity<CommonResult<?>> updateProfile(@Valid @RequestBody UpdateProfileRequest req) {
-        userService.updateProfile(req);
-        return ResponseEntity.ok(CommonResult.success(null));
+        return ResponseEntity.ok(CommonResult.success(userService.updateProfile(req)));
+    }
+
+    @PostMapping("/v1/avatar")
+    public ResponseEntity<CommonResult<?>> updateAvatar(@RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(CommonResult.success(userService.updateAvatar(file)));
     }
 
     @PutMapping("/v1/password")

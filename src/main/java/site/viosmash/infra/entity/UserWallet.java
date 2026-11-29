@@ -34,9 +34,6 @@ public class UserWallet extends BaseEntity {
     @Column(name = "wallet_status", nullable = false, length = 30)
     private String walletStatus = "ACTIVE";
 
-    @Version
-    private Long version;
-
     @Column(name = "last_low_balance_warned_at")
     private LocalDateTime lastLowBalanceWarnedAt;
 }

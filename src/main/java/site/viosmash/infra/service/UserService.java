@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import site.viosmash.infra.dto.request.ChangePasswordRequest;
 import site.viosmash.infra.dto.request.ResetPasswordRequest;
 import site.viosmash.infra.dto.request.UpdateProfileRequest;
@@ -37,6 +38,8 @@ public class UserService {
     private final UserOtpRepository userOtpRepository;
 
     private final EmailService emailService;
+
+    private final FileService fileService;
 
     private final Util util;
 
@@ -165,7 +168,9 @@ public class UserService {
         userOtpRepository.delete(userOtp);
     }
 
-    public void updateProfile(UpdateProfileRequest req) {
+    @Transactional
+    @LogActivity(action = Action.UPDATE, module = Module.USER, description = "Cập nhật thông tin hồ sơ cá nhân")
+    public UserResponse updateProfile(UpdateProfileRequest req) {
         User entity = userRepository
                 .findById(util.getUser().getId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin tài khoản"));
@@ -186,17 +191,44 @@ public class UserService {
             entity.setAddress(req.getAddress().trim());
         }
 
-        userRepository.save(entity);
+        if (req.getBio() != null) {
+            entity.setBio(req.getBio().trim());
+        }
+
+        if (req.getDepartment() != null) {
+            entity.setDepartment(req.getDepartment().trim());
+        }
+
+        if (req.getPosition() != null) {
+            entity.setPosition(req.getPosition().trim());
+        }
+
+        entity.setDateOfBirth(req.getDateOfBirth());
+
+        if (req.getGender() != null) {
+            entity.setGender(req.getGender().trim());
+        }
+
+        User saved = userRepository.save(entity);
+        return UserResponse.fromEntity(saved);
+    }
+
+    @Transactional
+    @LogActivity(action = Action.UPDATE, module = Module.USER, description = "Cập nhật ảnh đại diện cá nhân")
+    public UserResponse updateAvatar(MultipartFile file) {
+        User entity = userRepository
+                .findById(util.getUser().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin tài khoản"));
+
+        String avatarUrl = fileService.uploadSingleImage(file);
+        entity.setAvatar(avatarUrl);
+        User saved = userRepository.save(entity);
+        return UserResponse.fromEntity(saved);
     }
 
     public UserResponse getCurrentUser() {
-//        User user = util.getUser();
-//        User entity = userRepository.findById(user.getId()).orElse(user);
-//        return new UserResponse(
-//                entity.getId(), entity.getEmail(), entity.getFullName(), entity.getPhone(),
-//                entity.getAvatar(), entity.getRoleType(), entity.getStatus(),
-//                entity.getAddress()
-//        );
-        return null;
+        User user = util.getUser();
+        User entity = userRepository.findById(user.getId()).orElse(user);
+        return UserResponse.fromEntity(entity);
     }
 }

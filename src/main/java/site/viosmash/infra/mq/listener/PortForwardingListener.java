@@ -17,6 +17,7 @@ import site.viosmash.infra.entity.*;
 import site.viosmash.infra.mq.event.PortForwardingEvent;
 import site.viosmash.infra.repository.*;
 import site.viosmash.infra.service.CloudflareService;
+import site.viosmash.infra.service.FirewallApplyRuleService;
 import site.viosmash.infra.service.PortForwardingService;
 import site.viosmash.infra.service.SshService;
 import site.viosmash.infra.util.Util;
@@ -51,6 +52,8 @@ public class PortForwardingListener {
 
     CloudflareService cloudflareService;
 
+    FirewallApplyRuleService firewallApplyRuleService;
+
     SubnetRepository subnetRepository;
 
     @Value("${app.cloudflare.domain}")
@@ -75,6 +78,7 @@ public class PortForwardingListener {
         } else {
             execute(vm, portForwarding);
             this.portForwardingRepository.save(portForwarding);
+            this.firewallApplyRuleService.syncGatewayRulesForVm(vm);
         }
     }
 
@@ -135,9 +139,11 @@ public class PortForwardingListener {
                 command = String.format("""
                         %s
                         
+                        mkdir -p /etc/nginx/firewall
+                        touch /etc/nginx/firewall/%s.conf
                         nginx -t
                         nginx -s reload
-                        """, command);
+                        """, command, portForwarding.getPrefixDomain());
             }
 
             sshService.executeCommand(util.copy(externalRouter, Node.class), command);
@@ -177,6 +183,7 @@ public class PortForwardingListener {
             String config = template
                     .replace("${DOMAIN}", prefixDomain + "." + appDomain)
                     .replace("${PARENT_DOMAIN}", appDomain)
+                    .replace("${PREFIX}", prefixDomain)
                     .replace("${VM_IP}", ip)
                     .replace("${PORT}", String.valueOf(port));
 
@@ -212,9 +219,10 @@ public class PortForwardingListener {
             command = String.format("""
                     %s
                     rm -f /etc/nginx/conf.d/%s
+                    rm -f /etc/nginx/firewall/%s
                     nginx -t
                     nginx -s reload
-                    """, command, domainConf);
+                    """, command, domainConf, domainConf);
         }
         sshService.executeCommand(util.copy(externalRouter, Node.class), command);
 

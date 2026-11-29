@@ -12,6 +12,8 @@ server {
     ssl_certificate     /etc/letsencrypt/live/${PARENT_DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${PARENT_DOMAIN}/privkey.pem;
 
+    include /etc/nginx/firewall/${PREFIX}.conf;
+
     location / {
         proxy_pass http://${VM_IP}:${PORT};
 

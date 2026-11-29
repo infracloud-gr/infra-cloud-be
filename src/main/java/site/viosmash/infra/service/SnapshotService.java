@@ -107,7 +107,7 @@ public class SnapshotService {
                 .fromImage(vm.getImage())
                 .action(SnapshotEvent.SnapshotAction.DELETE)
                 .snapshotId(snapshot.getId())
-                .serverId(snapshot.getId())
+                .serverId(vm.getServerId())
                 .build();
         context.publishEvent(event);
     }
@@ -124,7 +124,7 @@ public class SnapshotService {
         if (vm.getSnapshotId() != null && vm.getSnapshotId().equals(snapshot.getId())) {
             return;
         }
-        vm.setSnapshotId(vm.getSnapshotId());
+        vm.setSnapshotId(snapshot.getId());
         this.virtualMachineRepository.save(vm);
 
         SnapshotEvent event = SnapshotEvent.builder()

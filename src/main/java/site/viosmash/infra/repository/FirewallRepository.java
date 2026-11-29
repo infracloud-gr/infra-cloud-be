@@ -16,13 +16,11 @@ public interface FirewallRepository extends JpaRepository<Firewall, String> {
             f.id, f.name, f.createdAt, f.description
          )
          FROM Firewall f
-            LEFT JOIN FirewallApplyRule far ON f.id = far.firewallId
          WHERE (LOWER(f.name) LIKE :keyword
                 OR LOWER(f.description) LIKE :keyword)
              AND (:userId IS NULL OR f.createdUser = :userId)
-             AND (:isApply IS NULL OR far.id IS NOT NULL)
     """)
-    Page<FirewallResponse> findAllByKeyword(Pageable pageable, String keyword, String userId, Integer isApply);
+    Page<FirewallResponse> findAllByKeyword(Pageable pageable, String keyword, String userId);
 
     @Query("""
          SELECT new site.viosmash.infra.dto.response.FirewallResponse(

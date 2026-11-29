@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.time.LocalDate;
+
 @Data
 public class UpdateProfileRequest {
 
@@ -19,4 +21,18 @@ public class UpdateProfileRequest {
 
     @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự")
     private String address;
+
+    @Size(max = 500, message = "Giới thiệu bản thân tối đa 500 ký tự")
+    private String bio;
+
+    @Size(max = 150, message = "Phòng ban tối đa 150 ký tự")
+    private String department;
+
+    @Size(max = 150, message = "Chức vụ tối đa 150 ký tự")
+    private String position;
+
+    private LocalDate dateOfBirth;
+
+    @Size(max = 20, message = "Giới tính tối đa 20 ký tự")
+    private String gender;
 }

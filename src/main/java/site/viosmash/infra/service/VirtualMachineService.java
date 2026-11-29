@@ -87,13 +87,16 @@ public class VirtualMachineService {
     @LogActivity(action = Action.CREATE, module = Module.VIRTUAL_MACHINE, description = "Tạo máy ảo #{#req.name}")
     public void create(VirtualMachineCreateRequest req) {
         String currentUserId = util.getUser().getId();
-        UserWallet wallet = userWalletRepository.findByUserId(currentUserId).orElse(null);
-        if (wallet == null || wallet.getBalance().compareTo(BigDecimal.ZERO) <= 0 || !"ACTIVE".equals(wallet.getWalletStatus())) {
-            throw new IllegalArgumentException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi tạo máy ảo.");
-        }
 
         Flavor flavor = flavorRepository.findById(req.getFlavorId())
                 .orElseThrow(() -> new IllegalArgumentException("not found flavor: " + req.getFlavorId()));
+
+        UserWallet wallet = userWalletRepository.findByUserId(currentUserId).orElse(null);
+        if (wallet == null || wallet.getBalance().compareTo(BigDecimal.ZERO) <= 0
+                || wallet.getBalance().compareTo(flavor.getPrice()) <= 0
+                || !"ACTIVE".equals(wallet.getWalletStatus())) {
+            throw new IllegalArgumentException("Số dư ví không đủ hoặc ví đang bị tạm khóa. Vui lòng nạp tiền vào ví trước khi tạo máy ảo.");
+        }
 
         Server computeServer = this.serverRepository.findAllByKeyword(ServerType.COMPUTE.getValue(), null, Status.ACTIVE.getValue())
                 .stream()
